@@ -136,8 +136,8 @@ func GetNavigationMenuInternal() []models.MenuItem {
 				{
 					ID:         "about-history",
 					Title:      "ประวัติความเป็นมาและวิสัยทัศน์",
-					Path:       "history",
-					Type:       "route",
+					Path:       "/page/history",
+					Type:       "page",
 					Order:      1,
 					ShowInMenu: true,
 				},
@@ -152,8 +152,8 @@ func GetNavigationMenuInternal() []models.MenuItem {
 				{
 					ID:         "about-personnel",
 					Title:      "โครงสร้างและบุคลากร",
-					Path:       "about",
-					Type:       "route",
+					Path:       "/page/personnel",
+					Type:       "page",
 					Order:      3,
 					ShowInMenu: true,
 				},

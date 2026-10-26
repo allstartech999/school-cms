@@ -33,6 +33,7 @@ func main() {
 	if err := godotenv.Load(); err != nil {
 		log.Println("No .env file found, using system environment variables")
 	}
+	log.Println("Starting School CMS server with configured JWT...")
 
 	// 1. Initialize PostgreSQL Database via GORM
 	database, err := db.InitDB()

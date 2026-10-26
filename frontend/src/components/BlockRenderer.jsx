@@ -8,6 +8,8 @@ import PersonCardsBlock from './blocks/PersonCardsBlock';
 import RichTextBlock from './blocks/RichTextBlock';
 import ImageGalleryBlock from './blocks/ImageGalleryBlock';
 import SchoolBasicInfoBlock from './blocks/SchoolBasicInfoBlock';
+import SchoolHistoryBlock from './blocks/SchoolHistoryBlock';
+import SchoolPersonnelBlock from './blocks/SchoolPersonnelBlock';
 import AdaptiveContainer from './adaptive/AdaptiveContainer';
 
 const BLOCK_COMPONENTS = {
@@ -20,6 +22,8 @@ const BLOCK_COMPONENTS = {
   rich_text: RichTextBlock,
   image_gallery: ImageGalleryBlock,
   school_basic_info: SchoolBasicInfoBlock,
+  school_history: SchoolHistoryBlock,
+  school_personnel: SchoolPersonnelBlock,
 };
 
 export default function BlockRenderer({ blocks, pageId, onPageUpdated }) {

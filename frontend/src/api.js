@@ -358,6 +358,11 @@ export async function fetchUsers(token) {
       ...authHeaders(token),
     },
   });
+  if (res.status === 401) {
+    const err = new Error('เซสชันผู้ดูแลระบบหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
+    err.status = 401;
+    throw err;
+  }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error || 'Failed to fetch users');
@@ -418,6 +423,11 @@ export async function fetchAgentKeys(token) {
       ...authHeaders(token),
     },
   });
+  if (res.status === 401) {
+    const err = new Error('เซสชันผู้ดูแลระบบหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
+    err.status = 401;
+    throw err;
+  }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error || 'Failed to fetch agent keys');
@@ -516,8 +526,12 @@ export function getOptimizedImageUrl(src, { width, quality = 75, format } = {}) 
 
 export async function fetchExtensions(token) {
   const headers = {};
-  if (token) headers['X-Admin-Token'] = token;
+  if (token) {
+    headers['X-Admin-Token'] = token;
+    headers['Authorization'] = `Bearer ${token}`;
+  }
   const res = await fetch(`${API_BASE}/extensions`, { headers });
+  if (res.status === 401) throw new Error('เซสชันผู้ดูแลระบบหมดอายุ กรุณาออกจากระบบแล้วเข้าใหม่');
   if (!res.ok) throw new Error('Failed to fetch extensions');
   return res.json();
 }

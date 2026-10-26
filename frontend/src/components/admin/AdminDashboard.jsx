@@ -204,18 +204,27 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
 
   const loadAllData = async () => {
     setLoading(true);
+    let sessionExpired = false;
     try {
       const [statsData, postsData, categoriesData, pagesData, mediaData, homeData, settingsData, usersData, keysData] = await Promise.all([
-        fetchAdminStats(token).catch(() => null),
+        fetchAdminStats(token).catch(err => { if (err.status === 401) sessionExpired = true; return null; }),
         fetchPosts({ limit: 100 }).catch(() => []),
         fetchCategories().catch(() => []),
         fetchPages().catch(() => []),
         fetchMedia(100).catch(() => []),
         fetchHomepageConfig().catch(() => null),
         fetchSiteSettings().catch(() => null),
-        fetchUsers(token).catch(() => []),
-        fetchAgentKeys(token).catch(() => [])
+        fetchUsers(token).catch(err => { if (err.status === 401) sessionExpired = true; return []; }),
+        fetchAgentKeys(token).catch(err => { if (err.status === 401) sessionExpired = true; return []; })
       ]);
+
+      if (sessionExpired) {
+        showNotification('เซสชันผู้ดูแลระบบหมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่อีกครั้ง', 'error');
+        if (onLogout) {
+          setTimeout(() => onLogout(), 2500);
+        }
+        return;
+      }
 
       if (statsData) {
         setStats(statsData);

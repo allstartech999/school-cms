@@ -89,9 +89,9 @@ export default function App() {
       title: 'เกี่ยวกับโรงเรียน', 
       path: 'about',
       children: [
-        { id: 'about-history', title: 'ประวัติความเป็นมาและวิสัยทัศน์', path: 'history' },
+        { id: 'about-history', title: 'ประวัติความเป็นมาและวิสัยทัศน์', path: '/page/history' },
         { id: 'about-basic-info', title: 'ข้อมูลพื้นฐานโรงเรียน', path: '/page/basic-info' },
-        { id: 'about-personnel', title: 'โครงสร้างและบุคลากร', path: 'about' },
+        { id: 'about-personnel', title: 'โครงสร้างและบุคลากร', path: '/page/personnel' },
       ]
     },
     { id: 'eservice', title: 'ระบบ E-Service', path: 'eservice' },
@@ -221,9 +221,12 @@ export default function App() {
       }
 
       if (pathname === '/history' || pathname === '/history-vision' || hash === 'history' || hash === 'history-vision') {
-        setCurrentPage('history');
-        setActiveDynamicPage(null);
-        setReadingPost(null);
+        loadDynamicPage('history');
+        return;
+      }
+
+      if (pathname === '/personnel' || pathname === '/faculty' || hash === 'personnel' || hash === 'faculty') {
+        loadDynamicPage('personnel');
         return;
       }
 
@@ -301,12 +304,9 @@ export default function App() {
     } else if (target === 'basic-info' || target === '/basic-info') {
       loadDynamicPage('basic-info', true);
     } else if (target === 'history' || target === '/history' || target === 'history-vision' || target === '/history-vision') {
-      setCurrentPage('history');
-      if (window.history && window.history.pushState) {
-        window.history.pushState(null, '', '/history');
-      }
-      setActiveDynamicPage(null);
-      setReadingPost(null);
+      loadDynamicPage('history', true);
+    } else if (target === 'personnel' || target === '/personnel' || target === 'faculty' || target === '/faculty') {
+      loadDynamicPage('personnel', true);
     } else if (target.startsWith('http://') || target.startsWith('https://')) {
       window.open(target, '_blank');
     } else {
@@ -2586,9 +2586,9 @@ export default function App() {
 
             <div className="flex flex-wrap items-center gap-6 text-xs text-[#ECFDF5]/80 font-medium">
               <button onClick={() => navigateTo('home')} className="hover:text-[#34D399] transition cursor-pointer">หน้าแรก</button>
-              <button onClick={() => navigateTo('history')} className="hover:text-[#34D399] transition cursor-pointer">ประวัติและวิสัยทัศน์</button>
-              <button onClick={() => navigateTo('page/basic-info')} className="hover:text-[#34D399] transition cursor-pointer">ข้อมูลพื้นฐาน</button>
-              <button onClick={() => navigateTo('about')} className="hover:text-[#34D399] transition cursor-pointer">โครงสร้างและบุคลากร</button>
+              <button onClick={() => navigateTo('/page/history')} className="hover:text-[#34D399] transition cursor-pointer">ประวัติและวิสัยทัศน์</button>
+              <button onClick={() => navigateTo('/page/basic-info')} className="hover:text-[#34D399] transition cursor-pointer">ข้อมูลพื้นฐาน</button>
+              <button onClick={() => navigateTo('/page/personnel')} className="hover:text-[#34D399] transition cursor-pointer">โครงสร้างและบุคลากร</button>
               <button onClick={() => navigateTo('eservice')} className="hover:text-[#34D399] transition cursor-pointer">ระบบ E-Service</button>
               <button onClick={() => navigateTo('news')} className="hover:text-[#34D399] transition cursor-pointer">บทความ & ข่าวสาร</button>
               <button onClick={() => navigateTo('contact')} className="hover:text-[#34D399] transition cursor-pointer">ติดต่อเรา</button>

@@ -112,6 +112,7 @@ func main() {
 	// --- AI Agent API Key Management APIs (Protected by AdminAuth) ---
 	mux.HandleFunc("GET /api/v1/agent-keys", middleware.AdminAuth(handlers.ListAgentKeys))
 	mux.HandleFunc("POST /api/v1/agent-keys", middleware.AdminAuth(handlers.CreateAgentKey))
+	mux.HandleFunc("PUT /api/v1/agent-keys/{id}", middleware.AdminAuth(handlers.UpdateAgentKey))
 	mux.HandleFunc("DELETE /api/v1/agent-keys/{id}", middleware.AdminAuth(handlers.DeleteAgentKey))
 	mux.HandleFunc("PUT /api/v1/agent-keys/{id}/toggle", middleware.AdminAuth(handlers.ToggleAgentKey))
 
@@ -124,7 +125,8 @@ func main() {
 	mux.HandleFunc("PUT /api/v1/extensions/{id}/config", middleware.AdminAuth(handlers.UpdateExtensionConfig))
 	mux.HandleFunc("POST /api/v1/extensions/{id}/test", middleware.AdminAuth(handlers.TestExtension))
 
-	// Google Drive OAuth 2.0 flow
+	// Google Drive OAuth 2.0 flow & status
+	mux.HandleFunc("GET /api/v1/extensions/google-drive/status", middleware.AdminAuth(handlers.GetGoogleDriveStatus))
 	mux.HandleFunc("GET /api/v1/extensions/google-drive/oauth/url", middleware.AdminAuth(handlers.GetGoogleDriveOAuthURL))
 	mux.HandleFunc("GET /api/v1/extensions/google-drive/oauth/callback", handlers.HandleGoogleDriveOAuthCallback)
 	mux.HandleFunc("POST /api/v1/extensions/google-drive/disconnect", middleware.AdminAuth(handlers.DisconnectGoogleDrive))
@@ -138,16 +140,26 @@ func main() {
 	mux.HandleFunc("POST /api/v1/agent/pages", middleware.AgentAuth(handlers.AgentCreateOrUpdatePage))
 	mux.HandleFunc("DELETE /api/v1/agent/pages/{id}", middleware.AgentAuth(handlers.DeletePage))
 	mux.HandleFunc("POST /api/v1/agent/media/fetch", middleware.AgentAuth(handlers.AgentFetchMedia))
+	mux.HandleFunc("POST /api/v1/agent/media/batch", middleware.AgentAuth(handlers.AgentBatchMedia))
+	mux.HandleFunc("POST /api/v1/agent/media/upload", middleware.AgentAuth(handlers.AgentUploadMedia))
 
-	// --- MCP SSE Server (/mcp/sse & /mcp/messages) ---
+	// --- MCP Servers (Streamable HTTP at /mcp + legacy SSE at /mcp/sse & /mcp/messages) ---
 	mcpEngine := schoolmcp.NewSchoolMCPServer()
+	streamableServer := mcpserver.NewStreamableHTTPServer(
+		mcpEngine,
+		mcpserver.WithEndpointPath("/mcp"),
+		mcpserver.WithHeartbeatInterval(10*time.Second),
+	)
 	sseServer := mcpserver.NewSSEServer(
 		mcpEngine,
 		mcpserver.WithSSEEndpoint("/mcp/sse"),
 		mcpserver.WithMessageEndpoint("/mcp/messages"),
+		mcpserver.WithKeepAlive(true),
+		mcpserver.WithKeepAliveInterval(10*time.Second),
 	)
-	mux.HandleFunc("/mcp/sse", middleware.AgentAuth(sseServer.SSEHandler().ServeHTTP))
-	mux.HandleFunc("/mcp/messages", middleware.MCPAgentAuth(sseServer.MessageHandler().ServeHTTP))
+	mux.HandleFunc("/mcp", middleware.AgentAuth(middleware.NoWriteDeadline(streamableServer.ServeHTTP)))
+	mux.HandleFunc("/mcp/sse", middleware.AgentAuth(middleware.NoWriteDeadline(sseServer.SSEHandler().ServeHTTP)))
+	mux.HandleFunc("/mcp/messages", middleware.MCPAgentAuth(middleware.NoWriteDeadline(sseServer.MessageHandler().ServeHTTP)))
 
 	// 3. Static Web Handler (SPA Fallback + Static files with Cache-Control)
 	var distFS fs.FS
@@ -164,7 +176,7 @@ func main() {
 		path := r.URL.Path
 
 		// Never fallback for API paths
-		if strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/.well-known/") || strings.HasPrefix(path, "/mcp/") || path == "/register" {
+		if strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/.well-known/") || path == "/mcp" || strings.HasPrefix(path, "/mcp/") || path == "/register" {
 			handlers.WriteError(w, http.StatusNotFound, "API endpoint not found")
 			return
 		}

@@ -64,6 +64,7 @@ func CreateAgentKey(w http.ResponseWriter, r *http.Request) {
 		Name:        name,
 		Key:         rawKey,
 		Description: strings.TrimSpace(req.Description),
+		AuthorName:  strings.TrimSpace(req.AuthorName),
 		IsActive:    true,
 	}
 
@@ -141,6 +142,55 @@ func ToggleAgentKey(w http.ResponseWriter, r *http.Request) {
 	agentKey.IsActive = !agentKey.IsActive
 	if err := db.DB.Save(&agentKey).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to update agent key: "+err.Error())
+		return
+	}
+
+	WriteJSON(w, http.StatusOK, agentKey)
+}
+
+// UpdateAgentKey handles PUT /api/v1/agent-keys/{id} (AdminAuth)
+func UpdateAgentKey(w http.ResponseWriter, r *http.Request) {
+	requester := GetAuthenticatedUser(r)
+	if requester == nil || requester.Role != "admin" {
+		WriteError(w, http.StatusForbidden, "สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น")
+		return
+	}
+
+	idStr := r.PathValue("id")
+	id, err := strconv.ParseUint(idStr, 10, 64)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "Invalid key ID")
+		return
+	}
+
+	var req models.UpdateAgentKeyRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		WriteError(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		WriteError(w, http.StatusBadRequest, "กรุณาระบุชื่อเรียกสำหรับ API Key")
+		return
+	}
+
+	var agentKey models.AgentKey
+	if err := db.DB.First(&agentKey, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			WriteError(w, http.StatusNotFound, "ไม่พบ API Key ที่ระบุ")
+		} else {
+			WriteError(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+
+	agentKey.Name = name
+	agentKey.Description = strings.TrimSpace(req.Description)
+	agentKey.AuthorName = strings.TrimSpace(req.AuthorName)
+
+	if err := db.DB.Save(&agentKey).Error; err != nil {
+		WriteError(w, http.StatusInternalServerError, "ไม่สามารถอัปเดต API Key ได้: "+err.Error())
 		return
 	}
 

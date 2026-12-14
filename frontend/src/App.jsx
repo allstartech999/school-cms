@@ -39,11 +39,84 @@ import { useAdaptive } from './context/AdaptiveContext';
 import AdaptiveBottomNav from './components/adaptive/AdaptiveBottomNav';
 import AdaptiveModeSwitcher from './components/adaptive/AdaptiveModeSwitcher';
 import { NewsCardSkeleton, PostDetailSkeleton, DynamicPageSkeleton } from './components/skeleton';
+import ParticleHeroCanvas from './components/home/ParticleHeroCanvas';
+import { TiltCard, MagneticButton } from './components/home/MagneticTilt';
+import SpatialStorySection from './components/home/SpatialStorySection';
+import CampusExplorerSection from './components/home/CampusExplorerSection';
+import CommandPalette from './components/home/CommandPalette';
+import FloatingDock from './components/home/FloatingDock';
+
+const ACCENT_THEMES = [
+  {
+    topBar: 'from-emerald-500 to-teal-400',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    button: 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20',
+    link: 'text-emerald-600',
+    cardHover: 'hover:border-emerald-400',
+  },
+  {
+    topBar: 'from-sky-500 to-cyan-400',
+    badge: 'bg-sky-50 text-sky-700 border-sky-200',
+    button: 'bg-sky-600 hover:bg-sky-700 shadow-sky-500/20',
+    link: 'text-sky-600',
+    cardHover: 'hover:border-sky-400',
+  },
+  {
+    topBar: 'from-amber-500 to-orange-400',
+    badge: 'bg-amber-50 text-amber-700 border-amber-200',
+    button: 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20',
+    link: 'text-amber-600',
+    cardHover: 'hover:border-amber-400',
+  },
+  {
+    topBar: 'from-rose-500 to-pink-400',
+    badge: 'bg-rose-50 text-rose-700 border-rose-200',
+    button: 'bg-rose-500 hover:bg-rose-600 shadow-rose-500/20',
+    link: 'text-rose-600',
+    cardHover: 'hover:border-rose-400',
+  },
+  {
+    topBar: 'from-violet-500 to-purple-400',
+    badge: 'bg-violet-50 text-violet-700 border-violet-200',
+    button: 'bg-violet-600 hover:bg-violet-700 shadow-violet-500/20',
+    link: 'text-violet-600',
+    cardHover: 'hover:border-violet-400',
+  },
+];
+
+function getCategoryBadgeClass(category = '') {
+  const c = category.toLowerCase();
+  if (c.includes('วิชาการ') || c.includes('แนะแนว') || c.includes('เรียน')) {
+    return 'text-sky-700 bg-sky-50 border-sky-200';
+  }
+  if (c.includes('กิจกรรม') || c.includes('กีฬา') || c.includes('วันสำคัญ')) {
+    return 'text-amber-700 bg-amber-50 border-amber-200';
+  }
+  if (c.includes('รางวัล') || c.includes('ผลงาน') || c.includes('ดีเด่น')) {
+    return 'text-rose-700 bg-rose-50 border-rose-200';
+  }
+  if (c.includes('ประกาศ') || c.includes('รับสมัคร') || c.includes('นโยบาย')) {
+    return 'text-violet-700 bg-violet-50 border-violet-200';
+  }
+  return 'text-emerald-700 bg-emerald-50 border-emerald-200';
+}
 
 export default function App() {
   const { isMobile, isTablet, isForcedDesktop, isForcedMobile, setMode } = useAdaptive();
   const showMobileNav = (isMobile || isTablet) && !isForcedDesktop;
   const [currentPage, setCurrentPage] = useState('home'); // 'home' | 'about' | 'eservice' | 'news' | 'contact' | 'dynamic_page'
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCommandPalette((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
   const [posts, setPosts] = useState([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -119,6 +192,48 @@ export default function App() {
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => !!localStorage.getItem('school_admin_token'));
   const [showAdminLoginModal, setShowAdminLoginModal] = useState(false);
   const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [adminTab, setAdminTab] = useState('overview');
+
+  const ADMIN_TAB_TO_SLUG = {
+    overview: 'overview',
+    posts: 'posts',
+    pages: 'pages',
+    media: 'media',
+    extensions: 'extensions',
+    customizer: 'customizer',
+    users: 'users',
+    agent_keys: 'agent-keys',
+    settings: 'settings',
+  };
+
+  const SLUG_TO_ADMIN_TAB = {
+    '': 'overview',
+    overview: 'overview',
+    posts: 'posts',
+    pages: 'pages',
+    media: 'media',
+    extensions: 'extensions',
+    customizer: 'customizer',
+    users: 'users',
+    'agent-keys': 'agent_keys',
+    agent_keys: 'agent_keys',
+    settings: 'settings',
+  };
+
+  const parseAdminTab = (pathname, hash) => {
+    let sub = '';
+    if (pathname.startsWith('/admin/')) {
+      sub = pathname.slice('/admin/'.length).split('/')[0].split('?')[0];
+    } else if (hash.startsWith('admin/')) {
+      sub = hash.slice('admin/'.length).split('/')[0].split('?')[0];
+    }
+    return SLUG_TO_ADMIN_TAB[sub] || 'overview';
+  };
+
+  const getAdminRoutePath = (tab) => {
+    const slug = ADMIN_TAB_TO_SLUG[tab] || 'overview';
+    return `/admin/${slug}`;
+  };
 
   // Categories list (Dynamic)
   const [categoryList, setCategoryList] = useState(['วิชาการ', 'กิจกรรม', 'ประชาสัมพันธ์', 'ทั่วไป']);
@@ -130,7 +245,21 @@ export default function App() {
     setMustChangePassword(mustChange);
     setShowAdminLoginModal(false);
     setCurrentPage('admin');
-    window.location.hash = 'admin';
+    if (window.history && window.history.pushState) {
+      window.history.pushState(null, '', getAdminRoutePath(adminTab));
+    }
+  };
+
+  const handleAdminTabChange = (tab) => {
+    const normalized = SLUG_TO_ADMIN_TAB[tab] || 'overview';
+    setAdminTab(normalized);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.history && window.history.pushState) {
+      const nextPath = getAdminRoutePath(normalized);
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState(null, '', nextPath);
+      }
+    }
   };
 
   const handleAdminLogout = () => {
@@ -230,7 +359,9 @@ export default function App() {
         return;
       }
 
-      if (pathname === '/admin' || hash === 'admin' || hash === 'login') {
+      if (pathname === '/admin' || pathname.startsWith('/admin/') || hash === 'admin' || hash.startsWith('admin/') || hash === 'login') {
+        const parsedTab = parseAdminTab(pathname, hash);
+        setAdminTab(parsedTab);
         const token = localStorage.getItem('school_admin_token');
         if (token) {
           setIsAdminLoggedIn(true);
@@ -281,14 +412,23 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     if (!target) return;
-    if (target === 'admin' || target === '/admin' || target === 'login') {
+    if (
+      target === 'admin' ||
+      target === '/admin' ||
+      target.startsWith('admin/') ||
+      target.startsWith('/admin/') ||
+      target === 'login'
+    ) {
+      const normalizedPath = target.startsWith('/') ? target : `/${target}`;
+      const targetTab = target === 'login' ? 'overview' : parseAdminTab(normalizedPath, '');
+      setAdminTab(targetTab);
       const token = localStorage.getItem('school_admin_token');
       if (token) {
         setIsAdminLoggedIn(true);
         setAdminToken(token);
         setCurrentPage('admin');
         if (window.history && window.history.pushState) {
-          window.history.pushState(null, '', '/admin');
+          window.history.pushState(null, '', getAdminRoutePath(targetTab));
         }
         setActiveDynamicPage(null);
         setReadingPost(null);
@@ -767,6 +907,8 @@ export default function App() {
           }}
           token={adminToken}
           initialMustChangePassword={mustChangePassword}
+          activeTab={adminTab}
+          onTabChange={handleAdminTabChange}
         />
         <AdaptiveBottomNav
           menuItems={menuItems}
@@ -876,8 +1018,9 @@ export default function App() {
         </div>
       )}
 
-      {/* 1. Header (Akat Clean Layout with Fresh White & Emerald Tone) */}
+      {/* 1. Header (Vibrant Emerald-Primary Layout with Colorful Accent Strip) */}
       <header className={`bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] sticky ${isAdminLoggedIn ? 'top-[37px]' : 'top-0'} z-50 transition-all shadow-2xs`}>
+        <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-teal-400 via-sky-400 to-amber-400" />
         <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-6 lg:gap-10 ${isForcedDesktop ? 'w-[1200px] min-w-[1200px]' : ''}`}>
           
           {/* Logo & School Name */}
@@ -885,7 +1028,7 @@ export default function App() {
             className="flex items-center gap-3.5 cursor-pointer select-none group shrink-0 mr-4 lg:mr-8 xl:mr-12" 
             onClick={() => navigateTo('home')}
           >
-            <div className="w-12 h-12 rounded-2xl bg-[#F0FDF4] flex items-center justify-center p-1 border border-[#D1FAE5] shadow-xs shrink-0 overflow-hidden group-hover:scale-105 transition">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50 flex items-center justify-center p-1 border border-emerald-200/80 shadow-xs shrink-0 overflow-hidden group-hover:scale-105 transition">
               <img 
                 src={stats?.logo_url || "/uploads/2026/10/1792825601083477305-ai.png"} 
                 alt={`ตราสัญลักษณ์${stats?.school_name || 'โรงเรียนโพนงามพิทยานุกูล'}`} 
@@ -975,6 +1118,20 @@ export default function App() {
               );
             })}
           </nav>
+
+            {/* Instant Omnisearch Trigger (Ctrl+K) */}
+            <button
+              type="button"
+              onClick={() => setShowCommandPalette(true)}
+              className="h-9 px-3 rounded-full bg-slate-100/90 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200/80 hover:border-emerald-300 text-xs font-medium transition cursor-pointer inline-flex items-center gap-2 shrink-0"
+              title="ค้นหาด่วน (Ctrl+K หรือ ⌘K)"
+            >
+              <Search className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="hidden xl:inline">ค้นหา...</span>
+              <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold text-slate-500 bg-white rounded border border-slate-200">
+                ⌘K
+              </kbd>
+            </button>
 
             {/* Right Action Button (Login / Admin Portal) */}
             <button 
@@ -1093,45 +1250,52 @@ export default function App() {
           {currentPage === 'home' && (
             <div className="animate-in fade-in duration-200">
               
-              {/* Signature Hero (Deep Emerald BG + Floating Glass Chips + Center Glass Card) */}
-              <section className="relative min-h-[660px] pb-36 pt-16 flex items-center justify-center overflow-hidden bg-[#032017] text-center">
+              {/* Signature Hero (Vibrant Emerald-Teal BG + Color Glows + Multi-Color Floating Glass Chips + Center Glass Card) */}
+              <section className="relative min-h-[660px] pb-36 pt-16 flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#0F766E] text-center">
                 
-                {/* Background Photo with Gradient Tint & Atmosphere */}
+                {/* Background Photo with Fresh Emerald-Teal Gradient & Colorful Ambient Orbs */}
                 <div className="absolute inset-0 z-0">
                   {homepageConfig?.hero?.image_url && (
                     <img 
                       src={homepageConfig.hero.image_url} 
                       alt="บรรยากาศการเรียนรู้โรงเรียนโพนงามพิทยานุกูล"
-                      className="w-full h-full object-cover opacity-50 scale-105"
+                      className="w-full h-full object-cover opacity-40 scale-105"
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#032017] via-[#032017]/65 to-black/40"></div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#042F24]/95 via-[#047857]/55 to-[#0F766E]/45"></div>
+                  {/* Vibrant Ambient Glow Orbs */}
+                  <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-emerald-400/25 blur-3xl pointer-events-none" />
+                  <div className="absolute top-1/4 -right-20 w-80 h-80 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
+                  <div className="absolute -bottom-16 left-1/3 w-80 h-80 rounded-full bg-amber-300/20 blur-3xl pointer-events-none" />
                 </div>
 
-                {/* Floating Glass Chips (Emerald Theme) */}
+                {/* Interactive Particle Mesh Canvas */}
+                <ParticleHeroCanvas />
+
+                {/* Floating Multi-Color Glass Chips */}
                 <div className="absolute inset-0 z-1 pointer-events-none hidden md:block">
                   <span className="glass-chip-emerald px-4 py-2 rounded-2xl text-sm font-bold absolute left-[6%] top-[22%] shadow-lg">
                     🏫 พ.พ.ก.
                   </span>
-                  <span className="glass-chip-emerald px-4 py-2 rounded-2xl text-sm font-bold absolute right-[8%] top-[18%] shadow-lg">
+                  <span className="glass-chip-amber px-4 py-2 rounded-2xl text-sm font-bold absolute right-[8%] top-[18%] shadow-lg">
                     ✨ Active Learning
                   </span>
-                  <span className="glass-chip-emerald px-4 py-2 rounded-2xl text-sm font-bold absolute left-[9%] bottom-[38%] shadow-lg">
+                  <span className="glass-chip-sky px-4 py-2 rounded-2xl text-sm font-bold absolute left-[9%] bottom-[38%] shadow-lg">
                     🎓 100% ศึกษาต่อ
                   </span>
-                  <span className="glass-chip-emerald px-4 py-2 rounded-2xl text-sm font-bold absolute right-[9%] bottom-[34%] shadow-lg">
+                  <span className="glass-chip-rose px-4 py-2 rounded-2xl text-sm font-bold absolute right-[9%] bottom-[34%] shadow-lg">
                     🏆 15+ รางวัลเด่น
                   </span>
-                  <span className="glass-chip-emerald px-4 py-2 rounded-2xl text-sm font-bold absolute right-[26%] top-[12%] shadow-lg">
+                  <span className="glass-chip-violet px-4 py-2 rounded-2xl text-sm font-bold absolute right-[26%] top-[12%] shadow-lg">
                     ⚡ PPK SMART Model
                   </span>
                 </div>
 
-                {/* Center Glass Card */}
-                <div className="relative z-10 max-w-4xl mx-4 glass-hero-card rounded-[32px] p-8 sm:p-14 text-center shadow-2xl">
+                {/* Center 3D Tilt Glass Card */}
+                <TiltCard maxTilt={4} className="relative z-10 max-w-4xl mx-4 glass-hero-card rounded-[32px] p-8 sm:p-14 text-center shadow-2xl">
                   
                   {/* Eyebrow */}
-                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs sm:text-sm font-semibold mb-4 shadow-2xs">
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 border border-emerald-200 text-[#065F46] text-xs sm:text-sm font-semibold mb-4 shadow-2xs">
                     <span className="w-2 h-2 rounded-full bg-[#10B981] animate-ping"></span>
                     <span>มาเริ่มต้นเรียนรู้และเติบโตไปด้วยกันที่นี่ !</span>
                   </div>
@@ -1151,85 +1315,106 @@ export default function App() {
                     </p>
                   </div>
 
-                  {/* Scroll Down Circle Button */}
-                  <div className="mt-8">
-                    <a 
+                  {/* Magnetic Action Buttons */}
+                  <div className="mt-8 flex items-center justify-center gap-3 flex-wrap">
+                    <MagneticButton
                       href="#highlights"
-                      className="inline-flex w-12 h-12 rounded-full bg-[#10B981] hover:bg-[#059669] text-white items-center justify-center transition shadow-lg transform hover:scale-110"
+                      className="inline-flex w-12 h-12 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white items-center justify-center transition shadow-lg shadow-emerald-500/30 cursor-pointer"
+                      aria-label="เลื่อนลงเพื่อดูไฮไลต์"
                     >
                       <ChevronDown className="w-6 h-6" />
-                    </a>
+                    </MagneticButton>
+                    <MagneticButton
+                      onClick={() => setShowCommandPalette(true)}
+                      className="inline-flex h-12 px-5 rounded-full bg-white/90 hover:bg-emerald-50 text-emerald-800 border border-emerald-200/90 items-center gap-2 text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
+                    >
+                      <Search className="w-4 h-4 text-emerald-600" />
+                      <span>ค้นหาข้อมูลโรงเรียน</span>
+                      <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] bg-emerald-100/80 text-emerald-800 rounded">⌘K</kbd>
+                    </MagneticButton>
                   </div>
 
-                </div>
+                </TiltCard>
               </section>
 
-              {/* Overlapping 4-Pillars Card Grid (Clean Emerald Accent) */}
+              {/* Overlapping 4-Pillars Card Grid (Vibrant Multi-Color Identities with Emerald Primary) */}
               <section id="highlights" className="relative z-20 -mt-24 sm:-mt-28 max-w-6xl mx-auto px-4 sm:px-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                   
-                  {/* Card 1 */}
-                  <div className="akat-card p-8 flex flex-col items-center text-center justify-between">
-                    <div>
-                      <span className="inline-block px-3 py-1 rounded-xl bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] text-xs font-bold shadow-2xs mb-3">
-                        Active Learning
+                  {/* Card 1: Emerald */}
+                  <div className="akat-card overflow-hidden flex flex-col items-center text-center justify-between hover:border-emerald-400">
+                    <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 to-teal-400" />
+                    <div className="p-7 flex-1 flex flex-col items-center justify-between w-full">
+                      <div>
+                        <span className="inline-block px-3 py-1 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold shadow-2xs mb-3">
+                          Active Learning
+                        </span>
+                        <h3 className="text-lg font-bold text-[#0F172A]">กลุ่มบริหารวิชาการ</h3>
+                        <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
+                          ขับเคลื่อนหลักสูตรต้านทุจริตศึกษา ยกระดับการจัดการเรียนรู้เชิงรุก และส่งเสริมการใช้สื่อนวัตกรรม
+                        </p>
+                      </div>
+                      <span className="mt-5 text-xs font-bold text-emerald-600 hover:underline flex items-center gap-1 cursor-pointer" onClick={() => { navigateTo('about'); setTimeout(() => { document.getElementById('departments')?.scrollIntoView({ behavior: 'smooth' }); }, 100); }}>
+                        ดูข้อมูลฝ่ายวิชาการ →
                       </span>
-                      <h3 className="text-lg font-bold text-[#0F172A]">กลุ่มบริหารวิชาการ</h3>
-                      <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
-                        ขับเคลื่อนหลักสูตรต้านทุจริตศึกษา ยกระดับการจัดการเรียนรู้เชิงรุก และส่งเสริมการใช้สื่อนวัตกรรม
-                      </p>
                     </div>
-                    <span className="mt-5 text-xs font-bold text-[#059669] hover:underline flex items-center gap-1 cursor-pointer" onClick={() => { navigateTo('about'); setTimeout(() => { document.getElementById('departments')?.scrollIntoView({ behavior: 'smooth' }); }, 100); }}>
-                      ดูข้อมูลฝ่ายวิชาการ →
-                    </span>
                   </div>
 
-                  {/* Card 2 */}
-                  <div className="akat-card p-8 flex flex-col items-center text-center justify-between">
-                    <div>
-                      <span className="inline-block px-3 py-1 rounded-xl bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] text-xs font-bold shadow-2xs mb-3">
-                        PPK Model
+                  {/* Card 2: Sky Blue */}
+                  <div className="akat-card overflow-hidden flex flex-col items-center text-center justify-between hover:border-sky-400">
+                    <div className="h-1.5 w-full bg-gradient-to-r from-sky-500 to-cyan-400" />
+                    <div className="p-7 flex-1 flex flex-col items-center justify-between w-full">
+                      <div>
+                        <span className="inline-block px-3 py-1 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold shadow-2xs mb-3">
+                          PPK Model
+                        </span>
+                        <h3 className="text-lg font-bold text-[#0F172A]">กลุ่มบริหารงานบุคคล</h3>
+                        <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
+                          พัฒนาครูและบุคลากรทางการศึกษา เสริมสร้างวินัย คุณธรรมจริยธรรม และการมีส่วนร่วมของชุมชน
+                        </p>
+                      </div>
+                      <span className="mt-5 text-xs font-bold text-sky-600 hover:underline flex items-center gap-1 cursor-pointer" onClick={() => { navigateTo('about'); setTimeout(() => { document.getElementById('departments')?.scrollIntoView({ behavior: 'smooth' }); }, 100); }}>
+                        ดูข้อมูลฝ่ายบุคคล →
                       </span>
-                      <h3 className="text-lg font-bold text-[#0F172A]">กลุ่มบริหารงานบุคคล</h3>
-                      <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
-                        พัฒนาครูและบุคลากรทางการศึกษา เสริมสร้างวินัย คุณธรรมจริยธรรม และการมีส่วนร่วมของชุมชน
-                      </p>
                     </div>
-                    <span className="mt-5 text-xs font-bold text-[#059669] hover:underline flex items-center gap-1 cursor-pointer" onClick={() => { navigateTo('about'); setTimeout(() => { document.getElementById('departments')?.scrollIntoView({ behavior: 'smooth' }); }, 100); }}>
-                      ดูข้อมูลฝ่ายบุคคล →
-                    </span>
                   </div>
 
-                  {/* Card 3 */}
-                  <div className="akat-card p-8 flex flex-col items-center text-center justify-between">
-                    <div>
-                      <span className="inline-block px-3 py-1 rounded-xl bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] text-xs font-bold shadow-2xs mb-3">
-                        Transparency
+                  {/* Card 3: Amber Gold */}
+                  <div className="akat-card overflow-hidden flex flex-col items-center text-center justify-between hover:border-amber-400">
+                    <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 to-orange-400" />
+                    <div className="p-7 flex-1 flex flex-col items-center justify-between w-full">
+                      <div>
+                        <span className="inline-block px-3 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold shadow-2xs mb-3">
+                          Transparency
+                        </span>
+                        <h3 className="text-lg font-bold text-[#0F172A]">กลุ่มบริหารงบประมาณ</h3>
+                        <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
+                          บริหารงบประมาณโปร่งใส ตรวจสอบได้ตามหลักธรรมาภิบาล และการประเมินคุณธรรม ITA
+                        </p>
+                      </div>
+                      <span className="mt-5 text-xs font-bold text-amber-600 hover:underline flex items-center gap-1 cursor-pointer" onClick={() => { navigateTo('about'); setTimeout(() => { document.getElementById('departments')?.scrollIntoView({ behavior: 'smooth' }); }, 100); }}>
+                        ดูข้อมูลฝ่ายงบประมาณ →
                       </span>
-                      <h3 className="text-lg font-bold text-[#0F172A]">กลุ่มบริหารงบประมาณ</h3>
-                      <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
-                        บริหารงบประมาณโปร่งใส ตรวจสอบได้ตามหลักธรรมาภิบาล และการประเมินคุณธรรม ITA
-                      </p>
                     </div>
-                    <span className="mt-5 text-xs font-bold text-[#059669] hover:underline flex items-center gap-1 cursor-pointer" onClick={() => { navigateTo('about'); setTimeout(() => { document.getElementById('departments')?.scrollIntoView({ behavior: 'smooth' }); }, 100); }}>
-                      ดูข้อมูลฝ่ายงบประมาณ →
-                    </span>
                   </div>
 
-                  {/* Card 4 */}
-                  <div className="akat-card p-8 flex flex-col items-center text-center justify-between">
-                    <div>
-                      <span className="inline-block px-3 py-1 rounded-xl bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] text-xs font-bold shadow-2xs mb-3">
-                        Campus 32 ไร่
+                  {/* Card 4: Rose Coral */}
+                  <div className="akat-card overflow-hidden flex flex-col items-center text-center justify-between hover:border-rose-400">
+                    <div className="h-1.5 w-full bg-gradient-to-r from-rose-500 to-pink-400" />
+                    <div className="p-7 flex-1 flex flex-col items-center justify-between w-full">
+                      <div>
+                        <span className="inline-block px-3 py-1 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold shadow-2xs mb-3">
+                          Campus 32 ไร่
+                        </span>
+                        <h3 className="text-lg font-bold text-[#0F172A]">กลุ่มบริหารทั่วไป</h3>
+                        <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
+                          พัฒนาสภาพแวดล้อมและภูมิทัศน์สถานศึกษา ร่มรื่น ปลอดภัย น่าอยู่ และเอื้อต่อการเรียนรู้รอบด้าน
+                        </p>
+                      </div>
+                      <span className="mt-5 text-xs font-bold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer" onClick={() => { navigateTo('about'); setTimeout(() => { document.getElementById('departments')?.scrollIntoView({ behavior: 'smooth' }); }, 100); }}>
+                        ดูข้อมูลฝ่ายทั่วไป →
                       </span>
-                      <h3 className="text-lg font-bold text-[#0F172A]">กลุ่มบริหารทั่วไป</h3>
-                      <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
-                        พัฒนาสภาพแวดล้อมและภูมิทัศน์สถานศึกษา ร่มรื่น ปลอดภัย น่าอยู่ และเอื้อต่อการเรียนรู้รอบด้าน
-                      </p>
                     </div>
-                    <span className="mt-5 text-xs font-bold text-[#059669] hover:underline flex items-center gap-1 cursor-pointer" onClick={() => { navigateTo('about'); setTimeout(() => { document.getElementById('departments')?.scrollIntoView({ behavior: 'smooth' }); }, 100); }}>
-                      ดูข้อมูลฝ่ายทั่วไป →
-                    </span>
                   </div>
 
                 </div>
@@ -1238,7 +1423,7 @@ export default function App() {
                 <div className="text-center mt-10">
                   <button 
                     onClick={() => navigateTo('about')}
-                    className="px-8 py-3.5 rounded-full bg-[#059669] hover:bg-[#047857] text-white font-bold text-sm shadow-md transition transform hover:-translate-y-0.5 cursor-pointer inline-flex items-center gap-2"
+                    className="px-8 py-3.5 rounded-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white font-bold text-sm shadow-lg shadow-emerald-500/25 transition transform hover:-translate-y-0.5 cursor-pointer inline-flex items-center gap-2"
                   >
                     <span>ดูข้อมูลและโครงสร้างสถานศึกษาทั้งหมด</span>
                     <span>+</span>
@@ -1258,13 +1443,13 @@ export default function App() {
                     <p className="text-sm text-[#475569] mt-4 leading-relaxed">
                       โรงเรียนโพนงามพิทยานุกูล มุ่งเน้นการพัฒนาผู้เรียนเป็นสำคัญ สืบสานศาสตร์พระราชา และเสริมสร้างทักษะแห่งศตวรรษที่ 21 เพื่อเยาวชนในชุมชนตำบลโพนงามและอำเภอโกสุมพิสัย
                     </p>
-                    <hr className="w-24 border-0 border-t-3 border-[#10B981] mt-6" />
+                    <div className="w-28 h-1 rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-400 mt-6" />
                   </div>
 
                   {/* Center Column: Director Photo */}
                   <div className="lg:col-span-4 flex justify-center">
-                    <div className="relative w-full max-w-sm rounded-[32px] overflow-hidden bg-white shadow-xl border border-[#E2E8F0] p-3">
-                      <div className="rounded-[24px] overflow-hidden aspect-4/5 bg-[#F0FDF4]">
+                    <div className="relative w-full max-w-sm rounded-[32px] overflow-hidden bg-white shadow-xl border border-emerald-100 p-3">
+                      <div className="rounded-[24px] overflow-hidden aspect-4/5 bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
                         <OptimizedImage 
                           src="/uploads/2026/10/1792823594077728192-ai.jfif" 
                           alt="นายวัชรินทร์ ติดวงษา ผู้อำนวยการ"
@@ -1281,10 +1466,10 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Right Column: 3 Numbered Steps (Emerald Accents) */}
+                  {/* Right Column: 3 Numbered Steps (Vibrant Multi-Color Accents) */}
                   <div className="lg:col-span-4 space-y-6">
                     <div className="flex items-start gap-4">
-                      <div className="w-14 h-14 rounded-2xl bg-[#ECFDF5] text-[#047857] border-2 border-[#A7F3D0] font-bold text-2xl flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white font-bold text-2xl flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/25">
                         1
                       </div>
                       <div>
@@ -1296,7 +1481,7 @@ export default function App() {
                     </div>
 
                     <div className="flex items-start gap-4">
-                      <div className="w-14 h-14 rounded-2xl bg-[#ECFDF5] text-[#047857] border-2 border-[#A7F3D0] font-bold text-2xl flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white font-bold text-2xl flex items-center justify-center shrink-0 shadow-md shadow-amber-500/25">
                         2
                       </div>
                       <div>
@@ -1308,7 +1493,7 @@ export default function App() {
                     </div>
 
                     <div className="flex items-start gap-4">
-                      <div className="w-14 h-14 rounded-2xl bg-[#ECFDF5] text-[#047857] border-2 border-[#A7F3D0] font-bold text-2xl flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-500 text-white font-bold text-2xl flex items-center justify-center shrink-0 shadow-md shadow-sky-500/25">
                         3
                       </div>
                       <div>
@@ -1323,13 +1508,16 @@ export default function App() {
                 </div>
               </section>
 
-              {/* Clean E-Service Section */}
-              <section className="py-20 bg-gradient-to-b from-[#F4F8F5] to-white border-t border-[#E2E8F0]">
+              {/* Scroll-Driven Spatial Storytelling Showcase */}
+              <SpatialStorySection onNavigate={navigateTo} />
+
+              {/* Vibrant E-Service Section */}
+              <section className="py-20 bg-gradient-to-br from-[#ECFDF5]/70 via-white to-[#EFF6FF]/70 border-t border-[#E2E8F0]">
                 <div className="max-w-6xl mx-auto px-4 sm:px-6">
                   
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-12 gap-4">
                     <div>
-                      <span className="text-[#059669] text-xs font-bold uppercase tracking-wider bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-1 rounded-full">
+                      <span className="text-[#059669] text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 px-3.5 py-1 rounded-full">
                         ระบบสารสนเทศออนไลน์
                       </span>
                       <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] mt-2">
@@ -1338,7 +1526,7 @@ export default function App() {
                     </div>
                     <button 
                       onClick={() => navigateTo('eservice')}
-                      className="px-5 py-2.5 rounded-full bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#047857] border border-[#A7F3D0] font-bold text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      className="px-5 py-2.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer"
                     >
                       <span>ดูระบบทั้งหมด ({eServices.length})</span>
                       <ArrowUpRight className="w-4 h-4" />
@@ -1346,14 +1534,18 @@ export default function App() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {eServices.slice(0, 3).map((srv) => (
+                    {eServices.slice(0, 3).map((srv, idx) => {
+                      const theme = ACCENT_THEMES[idx % ACCENT_THEMES.length];
+                      return (
                       <div 
                         key={srv.id}
-                        className="akat-card p-6 flex flex-col justify-between"
+                        className={`akat-card overflow-hidden flex flex-col justify-between ${theme.cardHover}`}
                       >
+                        <div className={`h-1.5 w-full bg-gradient-to-r ${theme.topBar}`} />
+                        <div className="p-6 flex-1 flex flex-col justify-between">
                         <div>
                           <div className="flex items-center justify-between mb-4">
-                            <span className="text-[10px] font-bold text-[#047857] bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-1 rounded-lg">
+                            <span className={`text-[10px] font-bold border px-2.5 py-1 rounded-lg ${theme.badge}`}>
                               {srv.badge}
                             </span>
                             <span className="text-xs text-[#64748B] font-medium">
@@ -1373,7 +1565,7 @@ export default function App() {
                             href={srv.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-5 py-2 bg-[#059669] hover:bg-[#047857] text-white rounded-full text-xs font-bold transition inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                            className={`px-5 py-2 text-white rounded-full text-xs font-bold transition inline-flex items-center gap-1.5 shadow-sm cursor-pointer ${theme.button}`}
                           >
                             <span>เข้าสู่ระบบ</span>
                             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -1383,25 +1575,27 @@ export default function App() {
                               href={srv.manualUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-xs text-[#059669] hover:underline font-semibold"
+                              className={`text-xs hover:underline font-semibold ${theme.link}`}
                             >
                               คู่มือการใช้งาน
                             </a>
                           )}
                         </div>
+                        </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                 </div>
               </section>
 
-              {/* Clean News / Articles Section (เรื่องเล่าและข่าวสารจากโรงเรียน) */}
+              {/* Vibrant News / Articles Section (เรื่องเล่าและข่าวสารจากโรงเรียน) */}
               <section className="py-20 max-w-6xl mx-auto px-4 sm:px-6">
                 
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-12 gap-4">
                   <div>
-                    <span className="text-[#059669] text-xs font-bold uppercase tracking-wider bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-1 rounded-full">
+                    <span className="text-[#059669] text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-emerald-50 to-sky-50 border border-emerald-200 px-3.5 py-1 rounded-full">
                       บทความ & ข่าวสาร
                     </span>
                     <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] mt-2">
@@ -1410,7 +1604,7 @@ export default function App() {
                   </div>
                   <button 
                     onClick={() => navigateTo('news')}
-                    className="px-5 py-2.5 rounded-full bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#047857] border border-[#A7F3D0] font-bold text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                    className="px-5 py-2.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer"
                   >
                     <span>ดูบทความทั้งหมด</span>
                     <ArrowUpRight className="w-4 h-4" />
@@ -1431,7 +1625,7 @@ export default function App() {
                         onClick={() => handleOpenPost(post)}
                         className="akat-card overflow-hidden cursor-pointer flex flex-col justify-between group"
                       >
-                        <div className="aspect-16/10 w-full overflow-hidden bg-[#F0FDF4]">
+                        <div className="aspect-16/10 w-full overflow-hidden bg-gradient-to-br from-emerald-50 to-sky-50">
                           <OptimizedImage 
                             src={post.image_url || '/images/news-active-learning.jpg'} 
                             alt={post.title} 
@@ -1444,7 +1638,7 @@ export default function App() {
                         <div className="p-6 flex-1 flex flex-col justify-between">
                           <div>
                             <div className="flex items-center gap-2 text-xs text-[#64748B] mb-2.5">
-                              <span className="font-bold text-[#047857] bg-[#ECFDF5] border border-[#A7F3D0] px-2 py-0.5 rounded-md text-[10px]">
+                              <span className={`font-bold border px-2.5 py-0.5 rounded-md text-[10px] ${getCategoryBadgeClass(post.category)}`}>
                                 {post.category}
                               </span>
                               <span>•</span>
@@ -1467,6 +1661,9 @@ export default function App() {
                 </div>
 
               </section>
+
+              {/* Interactive 32-Rai Campus Explorer */}
+              <CampusExplorerSection onNavigate={navigateTo} />
 
               {/* Optional Custom Homepage Blocks Rendered from MCP / Site Editor */}
               {homepageConfig?.custom_blocks && (
@@ -2027,46 +2224,50 @@ export default function App() {
             <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 animate-in fade-in duration-200">
               
               <div className="text-center max-w-2xl mx-auto mb-12">
-                <span className="text-xs font-medium uppercase tracking-widest text-neutral-400">
+                <span className="inline-block text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1 rounded-full">
                   ระบบสารสนเทศออนไลน์
                 </span>
-                <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-neutral-950 mt-1.5">
+                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight site-emerald mt-3">
                   บริการอิเล็กทรอนิกส์ E-Service
                 </h2>
-                <p className="text-xs sm:text-sm text-neutral-500 mt-2">
+                <p className="text-xs sm:text-sm text-[#64748B] mt-2">
                   ศูนย์รวมระบบสารสนเทศ การประเมินผลการเรียน และบริการอิเล็กทรอนิกส์
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {eServices.map((service) => (
+                {eServices.map((service, idx) => {
+                  const theme = ACCENT_THEMES[idx % ACCENT_THEMES.length];
+                  return (
                   <div 
                     key={service.id} 
-                    className="bg-white rounded-3xl border border-neutral-200/80 p-6 flex flex-col justify-between hover:border-neutral-300 hover:shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition duration-200"
+                    className={`akat-card overflow-hidden flex flex-col justify-between ${theme.cardHover}`}
                   >
+                    <div className={`h-1.5 w-full bg-gradient-to-r ${theme.topBar}`} />
+                    <div className="p-6 flex-1 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-4">
-                        <span className="text-[10px] font-semibold text-neutral-600 bg-neutral-100 px-2.5 py-1 rounded-full uppercase tracking-wider border border-neutral-200/60">
+                        <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider border ${theme.badge}`}>
                           {service.badge}
                         </span>
-                        <span className="text-[11px] text-neutral-400 font-normal">
+                        <span className="text-[11px] text-[#64748B] font-medium">
                           {service.category}
                         </span>
                       </div>
-                      <h4 className="font-semibold text-base text-neutral-950 leading-snug">
+                      <h4 className="font-bold text-base text-[#0F172A] leading-snug">
                         {service.title}
                       </h4>
-                      <p className="text-xs text-neutral-500 mt-2 leading-relaxed">
+                      <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
                         {service.desc}
                       </p>
                     </div>
 
-                    <div className="mt-6 pt-4 border-t border-neutral-100 flex items-center justify-between">
+                    <div className="mt-6 pt-4 border-t border-[#E2E8F0] flex items-center justify-between">
                       <a 
                         href={service.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-4 py-2 bg-neutral-950 hover:bg-neutral-800 text-white rounded-full text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer"
+                        className={`px-4 py-2 text-white rounded-full text-xs font-bold transition inline-flex items-center gap-1.5 shadow-sm cursor-pointer ${theme.button}`}
                       >
                         <span>เข้าสู่ระบบ</span>
                         <ArrowUpRight className="w-3.5 h-3.5" />
@@ -2076,14 +2277,16 @@ export default function App() {
                           href={service.manualUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs text-neutral-500 hover:text-neutral-950 underline flex items-center gap-1 font-normal"
+                          className={`text-xs hover:underline flex items-center gap-1 font-semibold ${theme.link}`}
                         >
                           คู่มือการใช้งาน
                         </a>
                       )}
                     </div>
+                    </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -2095,28 +2298,28 @@ export default function App() {
             <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 animate-in fade-in duration-200">
               
               <div className="text-center max-w-2xl mx-auto mb-12">
-                <span className="text-xs font-medium uppercase tracking-widest text-neutral-400">
+                <span className="inline-block text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1 rounded-full">
                   ข่าวประชาสัมพันธ์
                 </span>
-                <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-neutral-950 mt-1.5">
+                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight site-emerald mt-3">
                   ข่าวสารและกิจกรรมโรงเรียน
                 </h2>
-                <p className="text-xs sm:text-sm text-neutral-500 mt-2">
+                <p className="text-xs sm:text-sm text-[#64748B] mt-2">
                   ติดตามประกาศ กิจกรรมวิชาการ และผลงานนักเรียนล่าสุด
                 </p>
               </div>
 
               {/* Filters */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-10 pb-6 border-b border-neutral-200/60">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-10 pb-6 border-b border-emerald-100">
                 <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
                   {categories.map((cat) => (
                     <button
                       key={cat}
                       onClick={() => setSelectedCategory(cat)}
-                      className={`px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap ${
+                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                         selectedCategory === cat
-                          ? 'bg-neutral-950 text-white shadow-xs'
-                          : 'bg-neutral-100 text-neutral-600 hover:text-neutral-950 hover:bg-neutral-200/70'
+                          ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-sm shadow-emerald-500/25'
+                          : 'bg-white text-[#475569] border border-slate-200 hover:text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50/50'
                       }`}
                     >
                       {cat}
@@ -2125,13 +2328,13 @@ export default function App() {
                 </div>
 
                 <div className="relative w-full sm:w-72">
-                  <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-emerald-600/70 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     placeholder="ค้นหาข่าวสาร..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 bg-neutral-50 rounded-full border border-neutral-200/80 text-xs focus:outline-none focus:border-neutral-400 transition"
+                    className="w-full pl-9 pr-4 py-2 bg-white rounded-full border border-slate-200 text-xs focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition"
                   />
                 </div>
               </div>
@@ -2148,40 +2351,42 @@ export default function App() {
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {paginatedPosts.map((post) => (
                       <article 
                         key={post.id}
                         onClick={() => handleOpenPost(post)}
-                        className="group cursor-pointer flex flex-col justify-between"
+                        className="akat-card overflow-hidden cursor-pointer flex flex-col justify-between group"
                       >
-                        <div className="aspect-16/10 w-full overflow-hidden rounded-2xl bg-neutral-100 border border-neutral-200/70 mb-4">
+                        <div className="aspect-16/10 w-full overflow-hidden bg-gradient-to-br from-emerald-50 to-sky-50">
                           <OptimizedImage 
                             src={post.image_url || '/images/news-active-learning.jpg'} 
                             alt={post.title} 
                             width={600}
                             quality={75}
                             responsive={true}
-                            className="w-full h-full object-cover group-hover:scale-103 transition duration-300"
+                            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                           />
                         </div>
-                        <div className="flex-1 flex flex-col justify-between">
+                        <div className="p-6 flex-1 flex flex-col justify-between">
                           <div>
-                            <div className="flex items-center gap-2 text-[11px] text-neutral-400 mb-2">
-                              <span className="font-medium text-neutral-900">{post.category}</span>
+                            <div className="flex items-center gap-2 text-[11px] text-[#64748B] mb-2.5">
+                              <span className={`font-bold border px-2.5 py-0.5 rounded-md text-[10px] ${getCategoryBadgeClass(post.category)}`}>
+                                {post.category}
+                              </span>
                               <span>•</span>
                               <span>{formatThaiDate(post.created_at)}</span>
                             </div>
-                            <h4 className="font-semibold text-base text-neutral-950 group-hover:text-neutral-600 transition leading-snug line-clamp-2">
+                            <h4 className="font-bold text-base text-[#0F172A] group-hover:text-[#059669] transition leading-snug line-clamp-2">
                               {post.title}
                             </h4>
-                            <p className="text-xs text-neutral-500 mt-2 line-clamp-2 leading-relaxed font-normal">
+                            <p className="text-xs text-[#64748B] mt-2 line-clamp-2 leading-relaxed font-normal">
                               {post.summary || post.content}
                             </p>
                           </div>
-                          <div className="mt-4 pt-3 border-t border-neutral-100 text-xs font-medium text-neutral-900 flex items-center justify-between">
+                          <div className="mt-4 pt-3 border-t border-[#E2E8F0] text-xs font-bold text-[#059669] flex items-center justify-between">
                             <span className="flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">อ่านต่อ <ArrowRight className="w-3.5 h-3.5" /></span>
-                            <span className="text-neutral-400 font-normal flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> {post.views || 0}</span>
+                            <span className="text-[#94A3B8] font-normal flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> {post.views || 0}</span>
                           </div>
                         </div>
                       </article>
@@ -2469,7 +2674,7 @@ export default function App() {
             className={`bg-white shadow-2xl border border-neutral-200 relative animate-in fade-in duration-200 overflow-y-auto ${
               isMobile && !isForcedDesktop
                 ? 'w-full rounded-t-3xl rounded-b-none max-h-[92vh] pb-8'
-                : 'rounded-3xl max-w-4xl lg:max-w-5xl w-full max-h-[90vh] my-auto'
+                : 'rounded-3xl max-w-2xl md:max-w-3xl w-full max-h-[90vh] my-auto'
             }`}
             onClick={(e) => e.stopPropagation()}
           >
@@ -2493,7 +2698,13 @@ export default function App() {
             ) : readingPost ? (
               <>
                 {readingPost.image_url && (
-                  <div className="w-full max-h-[360px] sm:max-h-[440px] md:max-h-[480px] overflow-hidden bg-neutral-100 flex items-center justify-center">
+                  <div className="relative w-full max-h-[440px] sm:max-h-[540px] overflow-hidden bg-neutral-100 flex items-center justify-center">
+                    <img
+                      src={readingPost.image_url}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-35 pointer-events-none select-none"
+                    />
                     <OptimizedImage 
                       src={readingPost.image_url} 
                       alt={readingPost.title} 
@@ -2501,7 +2712,7 @@ export default function App() {
                       quality={85}
                       priority={true}
                       responsive={true}
-                      className="w-full h-full object-cover object-center"
+                      className="relative z-10 w-full max-h-[440px] sm:max-h-[540px] object-contain"
                     />
                   </div>
                 )}
@@ -2557,8 +2768,9 @@ export default function App() {
         </div>
       )}
 
-      {/* 7. Footer (Akat Clean Layout with Deep Emerald Green) */}
-      <footer className={`border-t-2 border-[#10B981] bg-[#032017] py-14 px-4 sm:px-6 text-[#ECFDF5]/70 text-xs mt-auto ${isMobile && !isForcedDesktop ? 'pb-24' : ''}`}>
+      {/* 7. Footer (Vibrant Deep Emerald & Teal Gradient with Colorful Top Accent) */}
+      <footer className={`relative bg-gradient-to-br from-[#022C22] via-[#064E3B] to-[#065F46] py-14 px-4 sm:px-6 text-[#ECFDF5]/80 text-xs mt-auto ${isMobile && !isForcedDesktop ? 'pb-24' : ''}`}>
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-400 via-sky-400 to-amber-400" />
         <div className={`max-w-6xl mx-auto space-y-10 ${isForcedDesktop ? 'w-[1200px] min-w-[1200px]' : ''}`}>
           
           <div className="flex flex-col sm:flex-row items-start justify-between gap-8">
@@ -2631,6 +2843,27 @@ export default function App() {
         onNavigate={navigateTo}
         isAdminLoggedIn={isAdminLoggedIn}
         newsCount={posts?.length || 0}
+      />
+
+      {/* macOS-Style Floating Dock (Desktop) */}
+      {!isForcedMobile && (
+        <FloatingDock
+          currentPage={currentPage}
+          onNavigate={navigateTo}
+          onOpenSearch={() => setShowCommandPalette(true)}
+        />
+      )}
+
+      {/* Instant Omnisearch Command Palette (Ctrl+K / Cmd+K) */}
+      <CommandPalette
+        isOpen={showCommandPalette}
+        onClose={() => setShowCommandPalette(false)}
+        posts={posts}
+        eServices={eServices}
+        teachers={teachers}
+        menuItems={visibleMenuItems}
+        onOpenPost={handleOpenPost}
+        onNavigate={navigateTo}
       />
 
     </div>

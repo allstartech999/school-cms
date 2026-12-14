@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react';
+import {
+  Home,
+  Building2,
+  Laptop,
+  Newspaper,
+  MapPin,
+  Search,
+  ArrowUp,
+} from 'lucide-react';
+
+/**
+ * macOS-style Floating Bottom Dock for Desktop with cursor magnification
+ * and a circular scroll-progress indicator.
+ */
+export default function FloatingDock({ currentPage, onNavigate, onOpenSearch }) {
+  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const [scrollProgress, setScrollProgress] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      if (docHeight <= 0) {
+        setScrollProgress(0);
+        return;
+      }
+      setScrollProgress(Math.min(100, Math.max(0, (window.scrollY / docHeight) * 100)));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const items = [
+    { id: 'home', label: 'หน้าแรก', icon: Home, active: currentPage === 'home', action: () => onNavigate('home') },
+    { id: 'about', label: 'โครงสร้าง', icon: Building2, active: currentPage === 'about', action: () => onNavigate('about') },
+    { id: 'eservice', label: 'E-Service', icon: Laptop, active: currentPage === 'eservice', action: () => onNavigate('eservice') },
+    { id: 'news', label: 'ข่าวสาร', icon: Newspaper, active: currentPage === 'news', action: () => onNavigate('news') },
+    {
+      id: 'campus',
+      label: 'แผนที่ 32 ไร่',
+      icon: MapPin,
+      active: false,
+      action: () => {
+        if (currentPage !== 'home') {
+          onNavigate('home');
+          setTimeout(() => document.getElementById('campus-explorer')?.scrollIntoView({ behavior: 'smooth' }), 180);
+        } else {
+          document.getElementById('campus-explorer')?.scrollIntoView({ behavior: 'smooth' });
+        }
+      },
+    },
+    { id: 'search', label: 'ค้นหา (⌘K)', icon: Search, active: false, isSearch: true, action: onOpenSearch },
+  ];
+
+  const getScale = (idx) => {
+    if (hoveredIdx === null) return 1;
+    const dist = Math.abs(hoveredIdx - idx);
+    if (dist === 0) return 1.28;
+    if (dist === 1) return 1.12;
+    return 1;
+  };
+
+  const radius = 14;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (scrollProgress / 100) * circumference;
+
+  return (
+    <div className="hidden md:flex fixed bottom-5 left-1/2 -translate-x-1/2 z-40 items-center gap-1.5 px-3 py-2 rounded-3xl bg-white/85 backdrop-blur-xl border border-emerald-200/80 shadow-[0_14px_40px_-10px_rgba(5,150,105,0.28)]">
+      {items.map((item, idx) => {
+        const Icon = item.icon;
+        const scale = getScale(idx);
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onMouseEnter={() => setHoveredIdx(idx)}
+            onMouseLeave={() => setHoveredIdx(null)}
+            onClick={item.action}
+            style={{ transform: `scale(${scale}) translateY(${scale > 1 ? -4 : 0}px)` }}
+            className="relative group w-10 h-10 rounded-2xl flex items-center justify-center transition-transform duration-200 ease-out cursor-pointer"
+            aria-label={item.label}
+          >
+            <div
+              className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
+                item.isSearch
+                  ? 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-md shadow-emerald-500/25'
+                  : item.active
+                  ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
+                  : 'bg-slate-100/80 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+            </div>
+
+            {/* Tooltip */}
+            <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-lg bg-[#0F172A] text-white text-[10px] font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-md">
+              {item.label}
+            </span>
+
+            {item.active && (
+              <span className="absolute -bottom-1 w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            )}
+          </button>
+        );
+      })}
+
+      {/* Divider */}
+      <div className="w-px h-6 bg-slate-200 mx-1" />
+
+      {/* Scroll Progress Ring + Back to Top */}
+      <button
+        type="button"
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        className="relative w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-emerald-50 transition cursor-pointer group"
+        title="กลับขึ้นด้านบน"
+        aria-label="กลับขึ้นด้านบน"
+      >
+        <svg className="w-9 h-9 -rotate-90" viewBox="0 0 36 36">
+          <circle cx="18" cy="18" r={radius} fill="none" stroke="#E2E8F0" strokeWidth="2.5" />
+          <circle
+            cx="18"
+            cy="18"
+            r={radius}
+            fill="none"
+            stroke="#059669"
+            strokeWidth="2.5"
+            strokeDasharray={circumference}
+            strokeDashoffset={strokeDashoffset}
+            strokeLinecap="round"
+          />
+        </svg>
+        <ArrowUp className="w-3.5 h-3.5 text-emerald-700 absolute group-hover:-translate-y-0.5 transition-transform" />
+      </button>
+    </div>
+  );
+}

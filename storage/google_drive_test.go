@@ -2,7 +2,11 @@ package storage
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -81,5 +85,56 @@ func TestGoogleDriveProvider(t *testing.T) {
 	}
 	if token != "mock-valid-access-token" {
 		t.Errorf("Expected mock-valid-access-token, got %s", token)
+	}
+}
+
+func TestGoogleDriveServiceAccount(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("Failed to generate RSA key: %v", err)
+	}
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatalf("Failed to marshal PKCS8 key: %v", err)
+	}
+	pemBytes := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8})
+
+	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		if r.FormValue("grant_type") != "urn:ietf:params:oauth:grant-type:jwt-bearer" {
+			t.Errorf("unexpected grant_type: %s", r.FormValue("grant_type"))
+		}
+		if r.FormValue("assertion") == "" {
+			t.Errorf("missing jwt assertion")
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"access_token": "sa-mock-access-token",
+			"expires_in":   3600,
+		})
+	}))
+	defer tokenSrv.Close()
+
+	saJSON, _ := json.Marshal(map[string]string{
+		"type":         "service_account",
+		"client_email": "cms-bot@school-project.iam.gserviceaccount.com",
+		"private_key":  string(pemBytes),
+		"token_uri":    tokenSrv.URL,
+	})
+
+	p, err := NewGoogleDriveProvider(map[string]interface{}{
+		"service_account_json": string(saJSON),
+		"folder_id":            "shared_drive_folder_1",
+	})
+	if err != nil {
+		t.Fatalf("NewGoogleDriveProvider failed: %v", err)
+	}
+	p.client = tokenSrv.Client()
+
+	tok, err := p.EnsureValidAccessToken(context.Background())
+	if err != nil {
+		t.Fatalf("EnsureValidAccessToken failed: %v", err)
+	}
+	if tok != "sa-mock-access-token" {
+		t.Fatalf("expected sa-mock-access-token, got %s", tok)
 	}
 }

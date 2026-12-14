@@ -2,13 +2,92 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"school-cms/db"
 	"school-cms/models"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
+
+var agentPostCreateMu sync.Mutex
+
+// CreateOrDeduplicateAgentPost creates a new post or returns an existing duplicate
+// matched by idempotency_key, source_url, or (title + category) within the last 10 minutes.
+func CreateOrDeduplicateAgentPost(req models.AgentCreatePostRequest) (*models.Post, bool, error) {
+	title := strings.TrimSpace(req.Title)
+	content := strings.TrimSpace(req.Content)
+	if title == "" || content == "" {
+		return nil, false, fmt.Errorf("title and content are required")
+	}
+
+	category := strings.TrimSpace(req.Category)
+	if category == "" {
+		category = "ข่าวสาร AI"
+	}
+	agentName := strings.TrimSpace(req.AgentName)
+	if agentName == "" {
+		agentName = "AI Editorial Assistant"
+	}
+	author := strings.TrimSpace(req.Author)
+	if author == "" {
+		author = agentName
+	}
+	sourceURL := strings.TrimSpace(req.SourceURL)
+	idempotencyKey := strings.TrimSpace(req.IdempotencyKey)
+
+	status := "draft"
+	if req.Publish {
+		status = "published"
+	}
+
+	agentPostCreateMu.Lock()
+	defer agentPostCreateMu.Unlock()
+
+	var existing models.Post
+	if idempotencyKey != "" {
+		if err := db.DB.Where("idempotency_key = ?", idempotencyKey).First(&existing).Error; err == nil {
+			return &existing, true, nil
+		}
+	}
+
+	if sourceURL != "" {
+		if err := db.DB.Where("source_url = ?", sourceURL).Order("created_at DESC").First(&existing).Error; err == nil {
+			return &existing, true, nil
+		}
+	}
+
+	cutoff := time.Now().Add(-10 * time.Minute)
+	if err := db.DB.Where("title = ? AND category = ? AND created_at >= ?", title, category, cutoff).
+		Order("created_at DESC").First(&existing).Error; err == nil {
+		return &existing, true, nil
+	}
+
+	slug := GenerateSlug(title) + "-ai-" + strconv.FormatInt(time.Now().Unix(), 10)
+
+	post := models.Post{
+		Title:          title,
+		Slug:           slug,
+		Category:       category,
+		Summary:        req.Summary,
+		Content:        req.Content,
+		ImageURL:       req.ImageURL,
+		SourceURL:      sourceURL,
+		IdempotencyKey: idempotencyKey,
+		Author:         author,
+		CreatedByAgent: true,
+		AgentName:      agentName,
+		Status:         status,
+	}
+
+	if err := db.DB.Create(&post).Error; err != nil {
+		return nil, false, err
+	}
+
+	return &post, false, nil
+}
 
 // AgentCreatePost handles POST /api/v1/agent/posts
 // Protected by X-Agent-Key header
@@ -24,45 +103,34 @@ func AgentCreatePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Category == "" {
-		req.Category = "ข่าวสาร AI"
-	}
-	if req.AgentName == "" {
-		req.AgentName = "AI Editorial Assistant"
-	}
-
-	status := "draft"
-	if req.Publish {
-		status = "published"
+	if strings.TrimSpace(req.Author) == "" {
+		if ak := models.AgentKeyFromContext(r.Context()); ak != nil && strings.TrimSpace(ak.AuthorName) != "" {
+			req.Author = strings.TrimSpace(ak.AuthorName)
+		}
 	}
 
-	slug := GenerateSlug(req.Title) + "-ai-" + strconv.FormatInt(time.Now().Unix(), 10)
-
-	post := models.Post{
-		Title:          req.Title,
-		Slug:           slug,
-		Category:       req.Category,
-		Summary:        req.Summary,
-		Content:        req.Content,
-		ImageURL:       req.ImageURL,
-		Author:         req.AgentName,
-		CreatedByAgent: true,
-		AgentName:      req.AgentName,
-		Status:         status,
-	}
-
-	if err := db.DB.Create(&post).Error; err != nil {
+	post, deduplicated, err := CreateOrDeduplicateAgentPost(req)
+	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to insert agent post: "+err.Error())
 		return
 	}
 
-	WriteJSON(w, http.StatusCreated, map[string]any{
-		"message":          "AI Post processed successfully",
+	msg := "AI Post processed successfully"
+	httpStatus := http.StatusCreated
+	if deduplicated {
+		msg = "Duplicate post detected; returning existing post"
+		httpStatus = http.StatusOK
+	}
+
+	WriteJSON(w, httpStatus, map[string]any{
+		"message":          msg,
+		"deduplicated":     deduplicated,
 		"id":               post.ID,
-		"slug":             slug,
-		"status":           status,
+		"slug":             post.Slug,
+		"status":           post.Status,
+		"author":           post.Author,
 		"created_by_agent": true,
-		"agent_name":       req.AgentName,
+		"agent_name":       post.AgentName,
 	})
 }
 

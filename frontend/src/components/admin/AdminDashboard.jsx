@@ -73,8 +73,11 @@ import {
   deleteUser,
   fetchAgentKeys,
   createAgentKey,
+  updateAgentKey,
   deleteAgentKey,
-  toggleAgentKey
+  toggleAgentKey,
+  fetchGoogleDriveStatus,
+  fetchGoogleDriveOAuthURL
 } from '../../api';
 import {
   Skeleton,
@@ -83,8 +86,23 @@ import {
   MediaGridSkeleton
 } from '../skeleton';
 
-export default function AdminDashboard({ onLogout, onViewSite, token, initialMustChangePassword = false }) {
-  const [activeTab, setActiveTab] = useState('overview'); // overview, posts, pages, media, customizer, settings
+export default function AdminDashboard({
+  onLogout,
+  onViewSite,
+  token,
+  initialMustChangePassword = false,
+  activeTab: controlledActiveTab,
+  onTabChange
+}) {
+  const [internalActiveTab, setInternalActiveTab] = useState('overview'); // overview, posts, pages, media, customizer, settings
+  const activeTab = controlledActiveTab || internalActiveTab;
+  const setActiveTab = (tab) => {
+    if (onTabChange) {
+      onTabChange(tab);
+    } else {
+      setInternalActiveTab(tab);
+    }
+  };
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState(null);
@@ -169,9 +187,11 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
   // AI Agent API Keys State
   const [agentKeys, setAgentKeys] = useState([]);
   const [keyModalOpen, setKeyModalOpen] = useState(false);
+  const [editingKey, setEditingKey] = useState(null);
   const [keyFormData, setKeyFormData] = useState({
     name: '',
-    description: ''
+    description: '',
+    author_name: ''
   });
   const [newlyCreatedKey, setNewlyCreatedKey] = useState(null);
   const [submittingKey, setSubmittingKey] = useState(false);
@@ -194,6 +214,40 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
   const [submittingPage, setSubmittingPage] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [savingHomepage, setSavingHomepage] = useState(false);
+  const [driveStatus, setDriveStatus] = useState(null);
+  const [reconnectingDrive, setReconnectingDrive] = useState(false);
+
+  const handleReconnectGoogleDrive = async () => {
+    setReconnectingDrive(true);
+    try {
+      const targetExtId = driveStatus?.ext_id || 'storage-google-drive';
+      const res = await fetchGoogleDriveOAuthURL('', targetExtId, token);
+      if (!res?.auth_url) throw new Error('ไม่สามารถสร้าง URL เชื่อมต่อ Google Drive ได้');
+      const popup = window.open(res.auth_url, 'GoogleDriveOAuth', 'width=560,height=700');
+      const onMessage = async (event) => {
+        if (event.data?.type === 'GOOGLE_DRIVE_OAUTH_SUCCESS') {
+          window.removeEventListener('message', onMessage);
+          setReconnectingDrive(false);
+          const refreshed = await fetchGoogleDriveStatus(token).catch(() => null);
+          if (refreshed) setDriveStatus(refreshed);
+          showNotification('เชื่อมต่อ Google Drive ใหม่สำเร็จแล้ว!', 'success');
+        }
+      };
+      window.addEventListener('message', onMessage);
+      const timer = setInterval(async () => {
+        if (popup && popup.closed) {
+          clearInterval(timer);
+          window.removeEventListener('message', onMessage);
+          setReconnectingDrive(false);
+          const refreshed = await fetchGoogleDriveStatus(token).catch(() => null);
+          if (refreshed) setDriveStatus(refreshed);
+        }
+      }, 800);
+    } catch (err) {
+      setReconnectingDrive(false);
+      showNotification(err.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ Google Drive', 'error');
+    }
+  };
 
   const showNotification = (message, type = 'success') => {
     setNotification({ message, type });
@@ -206,7 +260,7 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
     setLoading(true);
     let sessionExpired = false;
     try {
-      const [statsData, postsData, categoriesData, pagesData, mediaData, homeData, settingsData, usersData, keysData] = await Promise.all([
+      const [statsData, postsData, categoriesData, pagesData, mediaData, homeData, settingsData, usersData, keysData, gdriveStatusData] = await Promise.all([
         fetchAdminStats(token).catch(err => { if (err.status === 401) sessionExpired = true; return null; }),
         fetchPosts({ limit: 100 }).catch(() => []),
         fetchCategories().catch(() => []),
@@ -215,7 +269,8 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
         fetchHomepageConfig().catch(() => null),
         fetchSiteSettings().catch(() => null),
         fetchUsers(token).catch(err => { if (err.status === 401) sessionExpired = true; return []; }),
-        fetchAgentKeys(token).catch(err => { if (err.status === 401) sessionExpired = true; return []; })
+        fetchAgentKeys(token).catch(err => { if (err.status === 401) sessionExpired = true; return []; }),
+        fetchGoogleDriveStatus(token).catch(() => null)
       ]);
 
       if (sessionExpired) {
@@ -240,6 +295,7 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
       if (settingsData) setSiteSettingsState(settingsData);
       if (usersData) setUsers(Array.isArray(usersData) ? usersData : []);
       if (keysData) setAgentKeys(Array.isArray(keysData) ? keysData : []);
+      if (gdriveStatusData) setDriveStatus(gdriveStatusData);
     } catch (err) {
       console.error('Error loading dashboard data:', err);
       showNotification('เกิดข้อผิดพลาดในการโหลดข้อมูล', 'error');
@@ -799,7 +855,19 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
 
   // Agent Key Handlers
   const handleOpenCreateKey = () => {
-    setKeyFormData({ name: '', description: '' });
+    setEditingKey(null);
+    setKeyFormData({ name: '', description: '', author_name: '' });
+    setNewlyCreatedKey(null);
+    setKeyModalOpen(true);
+  };
+
+  const handleOpenEditKey = (key) => {
+    setEditingKey(key);
+    setKeyFormData({
+      name: key.name || '',
+      description: key.description || '',
+      author_name: key.author_name || ''
+    });
     setNewlyCreatedKey(null);
     setKeyModalOpen(true);
   };
@@ -813,16 +881,24 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
 
     setSubmittingKey(true);
     try {
-      const res = await createAgentKey(keyFormData, token);
-      if (res.key) {
-        setNewlyCreatedKey(res.key);
-        setAgentKeys([res.key, ...agentKeys]);
-        showNotification('สร้าง API Key ใหม่สำเร็จ');
-        fetchAdminStats(token).then(s => setStats(s)).catch(() => {});
+      if (editingKey) {
+        const updated = await updateAgentKey(editingKey.id, keyFormData, token);
+        setAgentKeys(agentKeys.map(k => k.id === editingKey.id ? updated : k));
+        showNotification('อัปเดตข้อมูล API Key สำเร็จ');
+        setKeyModalOpen(false);
+        setEditingKey(null);
+      } else {
+        const res = await createAgentKey(keyFormData, token);
+        if (res.key) {
+          setNewlyCreatedKey(res.key);
+          setAgentKeys([res.key, ...agentKeys]);
+          showNotification('สร้าง API Key ใหม่สำเร็จ');
+          fetchAdminStats(token).then(s => setStats(s)).catch(() => {});
+        }
       }
     } catch (err) {
-      console.error('Error creating agent key:', err);
-      showNotification(err.message || 'สร้าง API Key ไม่สำเร็จ', 'error');
+      console.error('Error saving agent key:', err);
+      showNotification(err.message || (editingKey ? 'อัปเดต API Key ไม่สำเร็จ' : 'สร้าง API Key ไม่สำเร็จ'), 'error');
     } finally {
       setSubmittingKey(false);
     }
@@ -1063,6 +1139,45 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 pb-24 md:pb-8">
+        {/* Google Drive Token / Connection Alert Banner */}
+        {driveStatus?.enabled && driveStatus?.needs_reconnect && (
+          <div className="mb-4 sm:mb-6 p-4 rounded-2xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                <AlertCircle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-xs sm:text-sm font-bold text-red-900">
+                  การเชื่อมต่อ Google Drive หลุดหรือ Token หมดอายุ (อัปโหลดรูปภาพจะไม่ทำงาน)
+                </h3>
+                <p className="text-[11px] sm:text-xs text-red-700 mt-0.5 break-all">
+                  {driveStatus.error || 'OAuth Refresh Token หมดอายุหรือถูกเพิกถอน (invalid_grant) กรุณากด Re-connect หรือใช้ Service Account JSON'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {driveStatus.auth_mode !== 'service_account' && (
+                <button
+                  type="button"
+                  onClick={handleReconnectGoogleDrive}
+                  disabled={reconnectingDrive}
+                  className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+                >
+                  {reconnectingDrive ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                  <span>Re-connect Google Drive</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setActiveTab('extensions')}
+                className="px-3 py-2 rounded-xl bg-white hover:bg-neutral-50 border border-red-200 text-red-700 text-xs font-semibold transition cursor-pointer"
+              >
+                ตั้งค่า Extensions
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* ================= TAB 1: OVERVIEW ================= */}
         {activeTab === 'overview' && (
           <div className="space-y-4 sm:space-y-6">
@@ -2378,9 +2493,22 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
                         {k.description && (
                           <p className="text-xs text-neutral-500">{k.description}</p>
                         )}
+                        {k.author_name && (
+                          <p className="text-xs text-emerald-700 font-medium">
+                            ชื่อผู้เขียนเริ่มต้น (Author): <span className="font-semibold">{k.author_name}</span>
+                          </p>
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-2 self-end sm:self-auto">
+                      <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap">
+                        <button
+                          onClick={() => handleOpenEditKey(k)}
+                          className="px-3 py-1.5 rounded-xl text-xs font-medium bg-neutral-50 text-neutral-700 border border-neutral-200 hover:bg-neutral-100 flex items-center gap-1.5 cursor-pointer transition"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                          <span>แก้ไข</span>
+                        </button>
+
                         <button
                           onClick={() => handleToggleAgentKey(k)}
                           className={`px-3 py-1.5 rounded-xl text-xs font-medium border flex items-center gap-1.5 cursor-pointer transition ${
@@ -3560,10 +3688,12 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
                     </div>
                     <div>
                       <h3 className="text-sm sm:text-base font-bold text-neutral-900">
-                        สร้าง API Key สำหรับ AI Agent
+                        {editingKey ? 'แก้ไขข้อมูล API Key สำหรับ AI Agent' : 'สร้าง API Key สำหรับ AI Agent'}
                       </h3>
                       <p className="text-[11px] sm:text-xs text-neutral-500">
-                        ออกรหัสยืนยันตัวตนสำหรับ AI Agent หรือบอทภายนอก
+                        {editingKey
+                          ? 'ปรับปรุงชื่อเรียก คำอธิบาย และชื่อผู้เขียนเริ่มต้นของ API Key'
+                          : 'ออกรหัสยืนยันตัวตนสำหรับ AI Agent หรือบอทภายนอก'}
                       </p>
                     </div>
                   </div>
@@ -3603,6 +3733,22 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
                     />
                   </div>
 
+                  <div>
+                    <label className="block font-semibold text-neutral-700 mb-1">
+                      ชื่อผู้เขียนเริ่มต้น (Author Name) (ทางเลือก)
+                    </label>
+                    <input
+                      type="text"
+                      value={keyFormData.author_name}
+                      onChange={(e) => setKeyFormData({ ...keyFormData, author_name: e.target.value })}
+                      placeholder="เช่น งานประชาสัมพันธ์, ครูกิตติยศ, AI Reporter"
+                      className="w-full py-2.5 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                    />
+                    <p className="text-[11px] text-neutral-400 mt-1">
+                      ใช้เป็นชื่อผู้เขียนอัตโนมัติเมื่อ AI Agent หรือ MCP สร้างข่าวด้วยคีย์นี้โดยไม่ได้ระบุ author
+                    </p>
+                  </div>
+
                   <div className="flex items-center justify-end gap-2 pt-3 border-t border-neutral-100 mt-5">
                     <button
                       type="button"
@@ -3617,7 +3763,7 @@ export default function AdminDashboard({ onLogout, onViewSite, token, initialMus
                       className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
                     >
                       {submittingKey && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      <span>สร้างและออกคีย์ (Generate Key)</span>
+                      <span>{editingKey ? 'บันทึกการแก้ไข' : 'สร้างและออกคีย์ (Generate Key)'}</span>
                     </button>
                   </div>
                 </form>

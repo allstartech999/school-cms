@@ -160,12 +160,45 @@ func registerTools(s *server.MCPServer) {
 	// 1. Tool: upload_media_by_url
 	s.AddTool(
 		mcp.NewTool("upload_media_by_url",
-			mcp.WithDescription("ดาวน์โหลดรูปภาพจาก URL ภายนอก (เช่น จาก AI Image Generator หรือ Web) มาบันทึกเก็บในคลังสื่อของโรงเรียนถาวร และคืนค่า School URL สำหรับนำไปใช้ในหน้าเว็บ"),
+			mcp.WithDescription("ดาวน์โหลดรูปภาพจาก URL ภายนอก (เช่น จาก AI Image Generator หรือ Web) มาบันทึกเก็บในคลังสื่อของโรงเรียนถาวร (ย่อขนาดและแปลงเป็น .webp อัตโนมัติ) และคืนค่า School URL สำหรับนำไปใช้ในหน้าเว็บ"),
 			mcp.WithString("source_url", mcp.Required(), mcp.Description("URL ของไฟล์รูปภาพที่ต้องการดูดมาเก็บ")),
 			mcp.WithString("alt_text", mcp.Description("คำบรรยายรูปภาพภาษาไทย เพื่อ Accessibility และ SEO")),
 			mcp.WithString("agent_name", mcp.Description("ชื่อของ AI Agent ผู้เรียกใช้งาน")),
 		),
 		handleUploadMedia,
+	)
+
+	// 1b. Tool: upload_media_batch
+	s.AddTool(
+		mcp.NewTool("upload_media_batch",
+			mcp.WithDescription("ดาวน์โหลดและอัปโหลดรูปภาพหลายรายการพร้อมกันแบบ Concurrent (5-10 ไฟล์พร้อมกัน ย่อขนาดและแปลงเป็น .webp อัตโนมัติ) ในคำขอเดียว ไม่จำกัดจำนวนภาพต่อโพสต์"),
+			mcp.WithArray("items",
+				mcp.Required(),
+				mcp.Description("รายการรูปภาพที่ต้องการอัปโหลด [{source_url, alt_text}]"),
+				mcp.Items(map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"source_url": map[string]any{"type": "string", "description": "URL ของไฟล์รูปภาพ"},
+						"alt_text":   map[string]any{"type": "string", "description": "คำบรรยายรูปภาพ"},
+					},
+					"required": []string{"source_url"},
+				}),
+			),
+			mcp.WithString("agent_name", mcp.Description("ชื่อของ AI Agent ผู้เรียกใช้งาน")),
+		),
+		handleUploadMediaBatch,
+	)
+
+	// 1c. Tool: upload_media_base64
+	s.AddTool(
+		mcp.NewTool("upload_media_base64",
+			mcp.WithDescription("อัปโหลดไฟล์รูปภาพหรือเอกสารจากเครื่องโดยตรงแบบ Base64 (รองรับทั้ง raw base64 และ data URI) เพื่อลดปัญหาลิงก์ภายนอกหมดอายุหรือถูกบล็อก"),
+			mcp.WithString("filename", mcp.Required(), mcp.Description("ชื่อไฟล์พร้อมนามสกุล เช่น photo.jpg หรือ document.pdf")),
+			mcp.WithString("content_base64", mcp.Required(), mcp.Description("เนื้อหาไฟล์ที่เข้ารหัส Base64 (หรือ data:image/...;base64,...)")),
+			mcp.WithString("alt_text", mcp.Description("คำบรรยายรูปภาพภาษาไทย")),
+			mcp.WithString("agent_name", mcp.Description("ชื่อของ AI Agent ผู้เรียกใช้งาน")),
+		),
+		handleUploadMediaBase64,
 	)
 
 	// 2. Tool: list_media
@@ -233,12 +266,15 @@ func registerTools(s *server.MCPServer) {
 	// 7. Tool: create_school_post
 	s.AddTool(
 		mcp.NewTool("create_school_post",
-			mcp.WithDescription("สร้างข่าวสาร ประชาสัมพันธ์ หรือประกาศด่วนของโรงเรียน"),
+			mcp.WithDescription("สร้างข่าวสาร ประชาสัมพันธ์ หรือประกาศด่วนของโรงเรียน (รองรับ idempotency_key และ source_url เพื่อป้องกันการสร้างโพสต์ซ้ำอัตโนมัติ)"),
 			mcp.WithString("title", mcp.Required(), mcp.Description("หัวข้อข่าว")),
 			mcp.WithString("category", mcp.Description("หมวดหมู่ข่าว เช่น 'วิชาการ', 'กิจกรรม', 'ข่าวสาร AI', 'ทั่วไป'")),
 			mcp.WithString("summary", mcp.Description("เนื้อหาสรุปย่อ 2-3 บรรทัดสำหรับการแสดงบนการ์ดหน้าแรก")),
 			mcp.WithString("content", mcp.Required(), mcp.Description("เนื้อหาข่าวฉบับเต็ม (รองรับ Markdown)")),
 			mcp.WithString("image_url", mcp.Description("URL รูปภาพปกข่าว")),
+			mcp.WithString("source_url", mcp.Description("URL ต้นทางของข่าว (เช่น ลิงก์ Facebook หรือเว็บไซต์ต้นฉบับ) เพื่อป้องกันโพสต์ซ้ำ")),
+			mcp.WithString("idempotency_key", mcp.Description("คีย์อ้างอิงเฉพาะสำหรับป้องกันการสร้างโพสต์ซ้ำเมื่อมีการ Retry")),
+			mcp.WithString("author", mcp.Description("ชื่อผู้เขียน (Author Name) เช่น ชื่อครู ฝ่ายงาน หรือผู้เขียนบทความ (หากไม่ระบุจะใช้ชื่อ agent_name)")),
 			mcp.WithBoolean("publish", mcp.Description("เผยแพร่ทันที (true) หรือบันทึกเป็น draft (false)")),
 			mcp.WithString("agent_name", mcp.Description("ชื่อของ AI Agent")),
 		),
@@ -255,6 +291,7 @@ func registerTools(s *server.MCPServer) {
 			mcp.WithString("summary", mcp.Description("ข้อความสรุปย่อใหม่")),
 			mcp.WithString("content", mcp.Description("เนื้อหาข่าวฉบับเต็มใหม่")),
 			mcp.WithString("image_url", mcp.Description("URL รูปภาพปกข่าวใหม่")),
+			mcp.WithString("author", mcp.Description("ชื่อผู้เขียนใหม่ (หากต้องการเปลี่ยน)")),
 			mcp.WithBoolean("publish", mcp.Description("เปลี่ยนสถานะเป็น published (true) หรือ draft (false)")),
 		),
 		handleUpdatePost,
@@ -444,6 +481,68 @@ func handleUploadMedia(ctx context.Context, request mcp.CallToolRequest) (*mcp.C
 	return mcp.NewToolResultText(fmt.Sprintf("Media uploaded successfully!\nURL: %s\nID: %d\nDetails:\n%s", media.URL, media.ID, string(resJSON))), nil
 }
 
+func handleUploadMediaBatch(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	args := request.GetArguments()
+	rawItems, ok := args["items"]
+	if !ok || rawItems == nil {
+		return mcp.NewToolResultError("items parameter is required"), nil
+	}
+
+	rawBytes, err := json.Marshal(rawItems)
+	if err != nil {
+		return mcp.NewToolResultError("invalid items format: " + err.Error()), nil
+	}
+
+	var items []models.BatchMediaItem
+	if err := json.Unmarshal(rawBytes, &items); err != nil {
+		return mcp.NewToolResultError("items must be an array of {source_url, alt_text}: " + err.Error()), nil
+	}
+	if len(items) == 0 {
+		return mcp.NewToolResultError("items array cannot be empty"), nil
+	}
+
+	agentName := request.GetString("agent_name", "School AI Assistant")
+	results := handlers.SaveMediaBatch(ctx, items, agentName, 6)
+
+	succeeded := 0
+	for _, r := range results {
+		if r.Success {
+			succeeded++
+		}
+	}
+
+	payload := map[string]any{
+		"total":     len(results),
+		"succeeded": succeeded,
+		"failed":    len(results) - succeeded,
+		"results":   results,
+	}
+	resJSON, _ := json.MarshalIndent(payload, "", "  ")
+	return mcp.NewToolResultText(string(resJSON)), nil
+}
+
+func handleUploadMediaBase64(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	filename, err := request.RequireString("filename")
+	if err != nil {
+		return mcp.NewToolResultError("filename parameter is required"), nil
+	}
+	contentBase64, err := request.RequireString("content_base64")
+	if err != nil {
+		return mcp.NewToolResultError("content_base64 parameter is required"), nil
+	}
+
+	altText := request.GetString("alt_text", "ภาพประกอบจาก AI Agent")
+	agentName := request.GetString("agent_name", "School AI Assistant")
+
+	media, err := handlers.SaveMediaFromBase64(ctx, filename, contentBase64, "", altText, agentName)
+	if err != nil {
+		return mcp.NewToolResultError(fmt.Sprintf("Failed to upload base64 media: %v", err)), nil
+	}
+
+	resJSON, _ := json.MarshalIndent(media, "", "  ")
+	return mcp.NewToolResultText(fmt.Sprintf("Media uploaded successfully!\nURL: %s\nID: %d\nDetails:\n%s", media.URL, media.ID, string(resJSON))), nil
+}
+
 func handleListMedia(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	limit := 20
 	if l := request.GetInt("limit", 20); l > 0 && l <= 100 {
@@ -609,37 +708,36 @@ func handleCreatePost(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 		return mcp.NewToolResultError("content is required"), nil
 	}
 
-	category := request.GetString("category", "ข่าวสาร AI")
-	summary := request.GetString("summary", "")
-	imageURL := request.GetString("image_url", "")
-	publish := request.GetBool("publish", false)
-	agentName := request.GetString("agent_name", "AI Reporter")
-
-	status := "draft"
-	if publish {
-		status = "published"
+	author := strings.TrimSpace(request.GetString("author", ""))
+	if author == "" {
+		if ak := models.AgentKeyFromContext(ctx); ak != nil && strings.TrimSpace(ak.AuthorName) != "" {
+			author = strings.TrimSpace(ak.AuthorName)
+		}
 	}
 
-	slug := handlers.GenerateSlug(title) + "-ai-" + strconv.FormatInt(time.Now().Unix(), 10)
-
-	post := models.Post{
+	req := models.AgentCreatePostRequest{
 		Title:          title,
-		Slug:           slug,
-		Category:       category,
-		Summary:        summary,
+		Category:       request.GetString("category", "ข่าวสาร AI"),
+		Summary:        request.GetString("summary", ""),
 		Content:        content,
-		ImageURL:       imageURL,
-		Author:         agentName,
-		CreatedByAgent: true,
-		AgentName:      agentName,
-		Status:         status,
+		ImageURL:       request.GetString("image_url", ""),
+		SourceURL:      request.GetString("source_url", ""),
+		IdempotencyKey: request.GetString("idempotency_key", ""),
+		Author:         author,
+		Publish:        request.GetBool("publish", false),
+		AgentName:      request.GetString("agent_name", "AI Reporter"),
 	}
 
-	if err := db.DB.Create(&post).Error; err != nil {
+	post, deduplicated, err := handlers.CreateOrDeduplicateAgentPost(req)
+	if err != nil {
 		return mcp.NewToolResultError("Failed to create post: " + err.Error()), nil
 	}
 
-	return mcp.NewToolResultText(fmt.Sprintf("News post created successfully!\nID: %d\nSlug: %s\nStatus: %s", post.ID, post.Slug, post.Status)), nil
+	if deduplicated {
+		return mcp.NewToolResultText(fmt.Sprintf("Duplicate post detected (returning existing post).\nID: %d\nSlug: %s\nStatus: %s\nAuthor: %s\nDeduplicated: true", post.ID, post.Slug, post.Status, post.Author)), nil
+	}
+
+	return mcp.NewToolResultText(fmt.Sprintf("News post created successfully!\nID: %d\nSlug: %s\nStatus: %s\nAuthor: %s", post.ID, post.Slug, post.Status, post.Author)), nil
 }
 
 func handleUpdatePost(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -675,6 +773,9 @@ func handleUpdatePost(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 	if img := request.GetString("image_url", ""); img != "" {
 		post.ImageURL = img
 	}
+	if author := strings.TrimSpace(request.GetString("author", "")); author != "" {
+		post.Author = author
+	}
 
 	// Check if publish boolean was supplied
 	if args, ok := request.Params.Arguments.(map[string]any); ok {
@@ -694,7 +795,7 @@ func handleUpdatePost(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 		return mcp.NewToolResultError("Failed to update post: " + err.Error()), nil
 	}
 
-	return mcp.NewToolResultText(fmt.Sprintf("Post updated successfully!\nID: %d\nSlug: %s\nStatus: %s", post.ID, post.Slug, post.Status)), nil
+	return mcp.NewToolResultText(fmt.Sprintf("Post updated successfully!\nID: %d\nSlug: %s\nStatus: %s\nAuthor: %s", post.ID, post.Slug, post.Status, post.Author)), nil
 }
 
 func handleGetPost(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {

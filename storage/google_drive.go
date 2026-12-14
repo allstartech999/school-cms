@@ -3,7 +3,14 @@ package storage
 import (
 	"bytes"
 	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -17,17 +24,25 @@ import (
 	"time"
 )
 
-// GoogleDriveProvider implements Provider for Google Drive via OAuth 2.0
+type serviceAccountCreds struct {
+	ClientEmail string `json:"client_email"`
+	PrivateKey  string `json:"private_key"`
+	TokenURI    string `json:"token_uri"`
+}
+
+// GoogleDriveProvider implements Provider for Google Drive via Service Account or OAuth 2.0
 type GoogleDriveProvider struct {
 	clientID       string
 	clientSecret   string
 	refreshToken   string
 	accessToken    string
 	tokenExpiry    time.Time
+	serviceAccount *serviceAccountCreds
 	folderID       string
 	folderName     string
 	connectedEmail string
 	tokenMu        sync.Mutex
+	folderMu       sync.Mutex
 	client         *http.Client
 }
 
@@ -46,6 +61,28 @@ func NewGoogleDriveProvider(cfg map[string]interface{}) (*GoogleDriveProvider, e
 	folderID, _ := cfg["folder_id"].(string)
 	folderName, _ := cfg["folder_name"].(string)
 	connectedEmail, _ := cfg["connected_email"].(string)
+	saJSON, _ := cfg["service_account_json"].(string)
+	if strings.TrimSpace(saJSON) == "" {
+		saJSON = os.Getenv("GOOGLE_SERVICE_ACCOUNT_JSON")
+	}
+
+	var saCreds *serviceAccountCreds
+	if strings.TrimSpace(saJSON) != "" {
+		var parsed serviceAccountCreds
+		if err := json.Unmarshal([]byte(saJSON), &parsed); err != nil {
+			return nil, fmt.Errorf("invalid Google Service Account JSON: %w", err)
+		}
+		if parsed.ClientEmail == "" || parsed.PrivateKey == "" {
+			return nil, fmt.Errorf("Google Service Account JSON is missing client_email or private_key")
+		}
+		if parsed.TokenURI == "" {
+			parsed.TokenURI = "https://oauth2.googleapis.com/token"
+		}
+		saCreds = &parsed
+		if connectedEmail == "" {
+			connectedEmail = parsed.ClientEmail
+		}
+	}
 
 	if folderName == "" {
 		folderName = "School-CMS-Uploads"
@@ -56,8 +93,8 @@ func NewGoogleDriveProvider(cfg map[string]interface{}) (*GoogleDriveProvider, e
 		expiry = time.Unix(int64(exp), 0)
 	}
 
-	if refreshToken == "" {
-		return nil, fmt.Errorf("Google Drive ยังไม่ได้เชื่อมต่อบัญชีผ่าน OAuth 2.0 (กรุณากด 'เชื่อมต่อ Google Drive' ในหน้าตั้งค่า)")
+	if saCreds == nil && refreshToken == "" {
+		return nil, fmt.Errorf("Google Drive ยังไม่ได้เชื่อมต่อ (กรุณาใส่ Service Account JSON หรือกด 'เชื่อมต่อ Google Drive' ผ่าน OAuth 2.0)")
 	}
 
 	return &GoogleDriveProvider{
@@ -66,6 +103,7 @@ func NewGoogleDriveProvider(cfg map[string]interface{}) (*GoogleDriveProvider, e
 		refreshToken:   refreshToken,
 		accessToken:    accessToken,
 		tokenExpiry:    expiry,
+		serviceAccount: saCreds,
 		folderID:       folderID,
 		folderName:     folderName,
 		connectedEmail: connectedEmail,
@@ -83,7 +121,7 @@ func (p *GoogleDriveProvider) Name() string {
 	return "Google Drive Storage (OAuth 2.0)"
 }
 
-// EnsureValidAccessToken refreshes access_token if expired
+// EnsureValidAccessToken refreshes access_token using Service Account JWT or OAuth 2.0 refresh_token.
 func (p *GoogleDriveProvider) EnsureValidAccessToken(ctx context.Context) (string, error) {
 	p.tokenMu.Lock()
 	defer p.tokenMu.Unlock()
@@ -91,6 +129,10 @@ func (p *GoogleDriveProvider) EnsureValidAccessToken(ctx context.Context) (strin
 	// If token is still valid for at least 60 seconds, reuse it
 	if p.accessToken != "" && time.Now().Before(p.tokenExpiry.Add(-60*time.Second)) {
 		return p.accessToken, nil
+	}
+
+	if p.serviceAccount != nil {
+		return p.refreshServiceAccountToken(ctx)
 	}
 
 	if p.refreshToken == "" {
@@ -117,6 +159,9 @@ func (p *GoogleDriveProvider) EnsureValidAccessToken(ctx context.Context) (strin
 
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
+		if strings.Contains(string(body), "invalid_grant") {
+			return "", fmt.Errorf("invalid_grant: Google Drive OAuth token หมดอายุหรือถูกเพิกถอน กรุณากดเชื่อมต่อใหม่ (Re-connect): %s", string(body))
+		}
 		return "", fmt.Errorf("Google OAuth token refresh failed (HTTP %d): %s", resp.StatusCode, string(body))
 	}
 
@@ -139,8 +184,86 @@ func (p *GoogleDriveProvider) EnsureValidAccessToken(ctx context.Context) (strin
 	return p.accessToken, nil
 }
 
+func (p *GoogleDriveProvider) refreshServiceAccountToken(ctx context.Context) (string, error) {
+	block, _ := pem.Decode([]byte(p.serviceAccount.PrivateKey))
+	if block == nil {
+		return "", fmt.Errorf("failed to parse service account private_key PEM")
+	}
+
+	var rsaKey *rsa.PrivateKey
+	if parsedKey, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
+		var ok bool
+		rsaKey, ok = parsedKey.(*rsa.PrivateKey)
+		if !ok {
+			return "", fmt.Errorf("service account private_key is not an RSA key")
+		}
+	} else if parsedPKCS1, err2 := x509.ParsePKCS1PrivateKey(block.Bytes); err2 == nil {
+		rsaKey = parsedPKCS1
+	} else {
+		return "", fmt.Errorf("failed to parse service account RSA private key: %w", err)
+	}
+
+	now := time.Now()
+	headerJSON, _ := json.Marshal(map[string]string{"alg": "RS256", "typ": "JWT"})
+	claimsJSON, _ := json.Marshal(map[string]any{
+		"iss":   p.serviceAccount.ClientEmail,
+		"scope": "https://www.googleapis.com/auth/drive",
+		"aud":   p.serviceAccount.TokenURI,
+		"iat":   now.Unix(),
+		"exp":   now.Add(55 * time.Minute).Unix(),
+	})
+
+	signingInput := base64.RawURLEncoding.EncodeToString(headerJSON) + "." + base64.RawURLEncoding.EncodeToString(claimsJSON)
+	sum := sha256.Sum256([]byte(signingInput))
+	sig, err := rsa.SignPKCS1v15(rand.Reader, rsaKey, crypto.SHA256, sum[:])
+	if err != nil {
+		return "", fmt.Errorf("failed to sign service account JWT: %w", err)
+	}
+	assertion := signingInput + "." + base64.RawURLEncoding.EncodeToString(sig)
+
+	form := url.Values{}
+	form.Set("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer")
+	form.Set("assertion", assertion)
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.serviceAccount.TokenURI, strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	resp, err := p.client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("failed to exchange service account JWT: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("Google Service Account token request failed (HTTP %d): %s", resp.StatusCode, string(body))
+	}
+
+	var tokenResp struct {
+		AccessToken string `json:"access_token"`
+		ExpiresIn   int    `json:"expires_in"`
+	}
+	if err := json.Unmarshal(body, &tokenResp); err != nil || tokenResp.AccessToken == "" {
+		return "", fmt.Errorf("failed to parse service account token response")
+	}
+
+	p.accessToken = tokenResp.AccessToken
+	if tokenResp.ExpiresIn > 0 {
+		p.tokenExpiry = time.Now().Add(time.Duration(tokenResp.ExpiresIn) * time.Second)
+	} else {
+		p.tokenExpiry = time.Now().Add(50 * time.Minute)
+	}
+	return p.accessToken, nil
+}
+
 // EnsureFolderID checks if target folder exists or creates it
 func (p *GoogleDriveProvider) EnsureFolderID(ctx context.Context, token string) (string, error) {
+	p.folderMu.Lock()
+	defer p.folderMu.Unlock()
+
 	if p.folderID != "" {
 		return p.folderID, nil
 	}
@@ -148,7 +271,7 @@ func (p *GoogleDriveProvider) EnsureFolderID(ctx context.Context, token string) 
 	// 1. Search for existing folder by name
 	escapedName := strings.ReplaceAll(p.folderName, "'", "\\'")
 	query := fmt.Sprintf("name = '%s' and mimeType = 'application/vnd.google-apps.folder' and trashed = false", escapedName)
-	searchURL := fmt.Sprintf("https://www.googleapis.com/drive/v3/files?q=%s&fields=files(id,name)", url.QueryEscape(query))
+	searchURL := fmt.Sprintf("https://www.googleapis.com/drive/v3/files?q=%s&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true", url.QueryEscape(query))
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, searchURL, nil)
 	if err != nil {
@@ -257,7 +380,7 @@ func (p *GoogleDriveProvider) Save(ctx context.Context, uniqueName string, r io.
 	_, _ = filePart.Write(data)
 	_ = writer.Close()
 
-	uploadURL := "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webContentLink"
+	uploadURL := "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,webContentLink"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, bodyBuf)
 	if err != nil {
 		return "", 0, err
@@ -293,7 +416,7 @@ func (p *GoogleDriveProvider) Save(ctx context.Context, uniqueName string, r io.
 }
 
 func (p *GoogleDriveProvider) makeFilePublic(ctx context.Context, token, fileID string) error {
-	permURL := fmt.Sprintf("https://www.googleapis.com/drive/v3/files/%s/permissions", fileID)
+	permURL := fmt.Sprintf("https://www.googleapis.com/drive/v3/files/%s/permissions?supportsAllDrives=true", fileID)
 	payload := []byte(`{"role":"reader","type":"anyone"}`)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, permURL, bytes.NewReader(payload))
 	if err != nil {
@@ -334,7 +457,7 @@ func (p *GoogleDriveProvider) Delete(ctx context.Context, fileURL string) error 
 		return err
 	}
 
-	deleteURL := fmt.Sprintf("https://www.googleapis.com/drive/v3/files/%s", fileID)
+	deleteURL := fmt.Sprintf("https://www.googleapis.com/drive/v3/files/%s?supportsAllDrives=true", fileID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, deleteURL, nil)
 	if err != nil {
 		return err

@@ -35,43 +35,96 @@
   }
 }
 
-/* Akat Layout Signature with Clean Emerald Green Palette */
+/* Vibrant Green-Primary Palette + Harmonious School Accents */
 .site-emerald {
-  background: linear-gradient(105deg, #065F46 0%, #059669 40%, #10B981 70%, #047857 100%);
+  background: linear-gradient(110deg, #047857 0%, #059669 35%, #10B981 65%, #0EA5E9 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent !important;
 }
 
 .glass-hero-card {
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 30px 60px -10px rgba(5, 150, 105, 0.15), 0 20px 30px -10px rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 30px 60px -12px rgba(5, 150, 105, 0.22),
+    0 18px 36px -12px rgba(14, 165, 233, 0.14),
+    0 0 0 1px rgba(16, 185, 129, 0.12);
+}
+
+@keyframes float-gentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
 }
 
 .glass-chip-emerald {
-  background: rgba(236, 253, 245, 0.75);
+  background: rgba(236, 253, 245, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 10px 25px rgba(5, 150, 105, 0.18);
+  border: 1px solid rgba(167, 243, 208, 0.9);
+  box-shadow: 0 10px 25px rgba(5, 150, 105, 0.2);
   color: #065F46;
+  animation: float-gentle 5s ease-in-out infinite;
+}
+
+.glass-chip-amber {
+  background: rgba(254, 243, 199, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(253, 230, 138, 0.95);
+  box-shadow: 0 10px 25px rgba(245, 158, 11, 0.22);
+  color: #92400E;
+  animation: float-gentle 5.5s ease-in-out 0.6s infinite;
+}
+
+.glass-chip-sky {
+  background: rgba(224, 242, 254, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(186, 230, 253, 0.95);
+  box-shadow: 0 10px 25px rgba(14, 165, 233, 0.22);
+  color: #075985;
+  animation: float-gentle 6s ease-in-out 1.2s infinite;
+}
+
+.glass-chip-rose {
+  background: rgba(255, 228, 230, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(254, 205, 211, 0.95);
+  box-shadow: 0 10px 25px rgba(244, 63, 94, 0.2);
+  color: #9F1239;
+  animation: float-gentle 5.2s ease-in-out 0.9s infinite;
+}
+
+.glass-chip-violet {
+  background: rgba(237, 233, 254, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(221, 214, 254, 0.95);
+  box-shadow: 0 10px 25px rgba(139, 92, 246, 0.2);
+  color: #5B21B6;
+  animation: float-gentle 5.8s ease-in-out 0.3s infinite;
 }
 
 .akat-card {
   background: #ffffff;
   border-radius: 20px;
-  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(226, 232, 240, 0.85);
   transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
 .akat-card:hover {
   transform: translateY(-4px);
   border-color: #10B981;
-  box-shadow: 0 30px 50px -10px rgba(5, 150, 105, 0.12);
+  box-shadow: 0 24px 44px -12px rgba(5, 150, 105, 0.16);
 }
 
 /* Adaptive Web Design (AWD) Stage Utilities */

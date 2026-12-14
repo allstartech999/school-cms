@@ -1,6 +1,27 @@
 package models
 
-import "time"
+import (
+	"context"
+	"time"
+)
+
+type agentKeyContextKey struct{}
+
+// WithAgentKey attaches the authenticated AgentKey to the context.
+func WithAgentKey(ctx context.Context, key *AgentKey) context.Context {
+	return context.WithValue(ctx, agentKeyContextKey{}, key)
+}
+
+// AgentKeyFromContext retrieves the authenticated AgentKey from context, if any.
+func AgentKeyFromContext(ctx context.Context) *AgentKey {
+	if ctx == nil {
+		return nil
+	}
+	if key, ok := ctx.Value(agentKeyContextKey{}).(*AgentKey); ok {
+		return key
+	}
+	return nil
+}
 
 type Post struct {
 	ID             uint      `gorm:"primaryKey" json:"id"`
@@ -10,6 +31,8 @@ type Post struct {
 	Summary        string    `json:"summary"`
 	Content        string    `gorm:"not null" json:"content"`
 	ImageURL       string    `json:"image_url"`
+	SourceURL      string    `gorm:"index" json:"source_url,omitempty"`
+	IdempotencyKey string    `gorm:"index" json:"idempotency_key,omitempty"`
 	Author         string    `gorm:"default:'โรงเรียน'" json:"author"`
 	CreatedByAgent bool      `gorm:"default:false" json:"created_by_agent"`
 	AgentName      string    `json:"agent_name,omitempty"`
@@ -174,6 +197,7 @@ type AgentKey struct {
 	Name        string     `gorm:"not null" json:"name"`
 	Key         string     `gorm:"uniqueIndex;not null" json:"key"`
 	Description string     `json:"description"`
+	AuthorName  string     `json:"author_name"`
 	IsActive    bool       `gorm:"default:true" json:"is_active"`
 	LastUsedAt  *time.Time `json:"last_used_at"`
 	CreatedAt   time.Time  `json:"created_at"`
@@ -183,6 +207,13 @@ type AgentKey struct {
 type CreateAgentKeyRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	AuthorName  string `json:"author_name"`
+}
+
+type UpdateAgentKeyRequest struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	AuthorName  string `json:"author_name"`
 }
 
 type CreatePostRequest struct {
@@ -218,13 +249,44 @@ type UpdateCategoryRequest struct {
 }
 
 type AgentCreatePostRequest struct {
-	Title     string `json:"title"`
-	Category  string `json:"category"`
-	Summary   string `json:"summary"`
-	Content   string `json:"content"`
-	ImageURL  string `json:"image_url"`
-	AgentName string `json:"agent_name"`
-	Publish   bool   `json:"publish"` // If false, will create as draft
+	Title          string `json:"title"`
+	Category       string `json:"category"`
+	Summary        string `json:"summary"`
+	Content        string `json:"content"`
+	ImageURL       string `json:"image_url"`
+	SourceURL      string `json:"source_url"`
+	IdempotencyKey string `json:"idempotency_key"`
+	Author         string `json:"author"`
+	AgentName      string `json:"agent_name"`
+	Publish        bool   `json:"publish"` // If false, will create as draft
+}
+
+type BatchMediaItem struct {
+	SourceURL string `json:"source_url"`
+	AltText   string `json:"alt_text"`
+}
+
+type AgentBatchMediaRequest struct {
+	Items     []BatchMediaItem `json:"items"`
+	AgentName string           `json:"agent_name"`
+}
+
+type BatchMediaResult struct {
+	Index     int    `json:"index"`
+	SourceURL string `json:"source_url"`
+	Success   bool   `json:"success"`
+	Media     *Media `json:"media,omitempty"`
+	URL       string `json:"url,omitempty"`
+	ID        uint   `json:"id,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
+type AgentBase64MediaRequest struct {
+	Filename      string `json:"filename"`
+	ContentBase64 string `json:"content_base64"`
+	MimeType      string `json:"mime_type"`
+	AltText       string `json:"alt_text"`
+	AgentName     string `json:"agent_name"`
 }
 
 type CreatePageRequest struct {

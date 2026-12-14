@@ -813,14 +813,24 @@ export default function AdminExtensions({ token, showNotification }) {
                             </p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={handleDisconnectGoogleDrive}
-                          disabled={disconnectingGoogle}
-                          className="px-3 py-1.5 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-600 text-xs font-semibold transition cursor-pointer shrink-0 shadow-xs"
-                        >
-                          {disconnectingGoogle ? 'กำลังยกเลิก...' : 'ตัดการเชื่อมต่อ'}
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={handleConnectGoogleDrive}
+                            disabled={connectingGoogle}
+                            className="px-3 py-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-700 text-xs font-semibold transition cursor-pointer shadow-xs"
+                          >
+                            {connectingGoogle ? 'กำลังเชื่อมต่อ...' : 'Re-connect'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleDisconnectGoogleDrive}
+                            disabled={disconnectingGoogle}
+                            className="px-3 py-1.5 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-600 text-xs font-semibold transition cursor-pointer shadow-xs"
+                          >
+                            {disconnectingGoogle ? 'กำลังยกเลิก...' : 'ตัดการเชื่อมต่อ'}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ) : (

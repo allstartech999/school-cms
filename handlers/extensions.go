@@ -271,17 +271,26 @@ func DefaultExtensionCatalog() []models.ExtensionCatalogItem {
 			Installed:   false,
 			Enabled:     false,
 			Config: map[string]interface{}{
-				"client_id":       "",
-				"client_secret":   "",
-				"folder_name":     "School-CMS-Uploads",
-				"folder_id":       "",
-				"connected_email": "",
-				"connected_name":  "",
-				"refresh_token":   "",
-				"access_token":    "",
-				"token_expiry":    0,
+				"service_account_json": "",
+				"client_id":            "",
+				"client_secret":        "",
+				"folder_name":          "School-CMS-Uploads",
+				"folder_id":            "",
+				"connected_email":      "",
+				"connected_name":       "",
+				"refresh_token":        "",
+				"access_token":         "",
+				"token_expiry":         0,
 			},
 			ConfigSchema: []models.ExtensionFieldSchema{
+				{
+					Key:         "service_account_json",
+					Label:       "Service Account JSON (แนะนำ - ไม่หมดอายุ)",
+					Type:        "textarea",
+					Required:    false,
+					Placeholder: `{"type":"service_account","client_email":"...","private_key":"-----BEGIN PRIVATE KEY-----\n..."}`,
+					Description: "วาง JSON Key ของ Google Service Account เพื่อใช้งานถาวรโดยไม่ต้อง Re-connect OAuth (อย่าลืมแชร์โฟลเดอร์หรือ Shared Drive ให้ client_email ด้วย)",
+				},
 				{
 					Key:         "client_id",
 					Label:       "Google OAuth 2.0 Client ID",
@@ -1195,6 +1204,94 @@ func DisconnectGoogleDrive(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message":               "ยกเลิกการเชื่อมต่อบัญชี Google Drive สำเร็จ",
 		"active_storage_engine": "storage-local",
+	})
+}
+
+// GetGoogleDriveStatus handles GET /api/v1/extensions/google-drive/status
+// Checks whether Google Drive storage is enabled and whether its OAuth / Service Account token is healthy.
+func GetGoogleDriveStatus(w http.ResponseWriter, r *http.Request) {
+	activeID := GetActiveStorageExtensionID()
+	targetID := activeID
+	if targetID != "storage-google-drive" && targetID != "storage-filo" {
+		// Also check if storage-google-drive is installed & enabled
+		var gdriveExt models.Extension
+		if err := db.DB.Where("id = ? AND enabled = ?", "storage-google-drive", true).First(&gdriveExt).Error; err == nil {
+			targetID = "storage-google-drive"
+		} else {
+			WriteJSON(w, http.StatusOK, map[string]any{
+				"enabled":         false,
+				"ext_id":          activeID,
+				"auth_mode":       "none",
+				"connected":       false,
+				"needs_reconnect": false,
+			})
+			return
+		}
+	}
+
+	var ext models.Extension
+	if err := db.DB.Where("id = ?", targetID).First(&ext).Error; err != nil {
+		WriteJSON(w, http.StatusOK, map[string]any{
+			"enabled":         false,
+			"ext_id":          targetID,
+			"auth_mode":       "none",
+			"connected":       false,
+			"needs_reconnect": false,
+		})
+		return
+	}
+
+	var cfg map[string]interface{}
+	if ext.Config != "" {
+		_ = json.Unmarshal([]byte(ext.Config), &cfg)
+	}
+	if cfg == nil {
+		cfg = map[string]interface{}{}
+	}
+
+	connectedEmail, _ := cfg["connected_email"].(string)
+	saJSON, _ := cfg["service_account_json"].(string)
+	authMode := "oauth"
+	if strings.TrimSpace(saJSON) != "" || strings.TrimSpace(os.Getenv("GOOGLE_SERVICE_ACCOUNT_JSON")) != "" {
+		authMode = "service_account"
+	}
+
+	provider, err := storage.NewGoogleDriveProvider(cfg)
+	if err != nil {
+		WriteJSON(w, http.StatusOK, map[string]any{
+			"enabled":         ext.Enabled,
+			"ext_id":          targetID,
+			"auth_mode":       authMode,
+			"connected":       false,
+			"needs_reconnect": true,
+			"connected_email": connectedEmail,
+			"error":           err.Error(),
+		})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	if _, err := provider.EnsureValidAccessToken(ctx); err != nil {
+		WriteJSON(w, http.StatusOK, map[string]any{
+			"enabled":         ext.Enabled,
+			"ext_id":          targetID,
+			"auth_mode":       authMode,
+			"connected":       false,
+			"needs_reconnect": true,
+			"connected_email": connectedEmail,
+			"error":           err.Error(),
+		})
+		return
+	}
+
+	WriteJSON(w, http.StatusOK, map[string]any{
+		"enabled":         ext.Enabled,
+		"ext_id":          targetID,
+		"auth_mode":       authMode,
+		"connected":       true,
+		"needs_reconnect": false,
+		"connected_email": connectedEmail,
 	})
 }
 

@@ -34,7 +34,8 @@ func CORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Admin-Token, X-Agent-Key")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Admin-Token, X-Agent-Key, Mcp-Session-Id, Last-Event-ID")
+		w.Header().Set("Access-Control-Expose-Headers", "Mcp-Session-Id")
 
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusOK)
@@ -43,6 +44,14 @@ func CORS(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+// NoWriteDeadline disables the HTTP server's WriteTimeout for long-lived SSE / streaming connections.
+func NoWriteDeadline(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
+		next(w, r)
+	}
 }
 
 func validateUserToken(r *http.Request) bool {
@@ -96,8 +105,13 @@ func ExtractAgentKey(r *http.Request) string {
 // ValidateAgentKey checks if the provided key is valid and active in database.
 // Default legacy key 'agent-school-secret-key-2026' is explicitly disallowed.
 func ValidateAgentKey(key string) bool {
+	_, ok := validateAndLookupAgentKey(key)
+	return ok
+}
+
+func validateAndLookupAgentKey(key string) (*models.AgentKey, bool) {
 	if key == "" || key == "agent-school-secret-key-2026" {
-		return false
+		return nil, false
 	}
 
 	// 1. Check in AgentKey table
@@ -107,23 +121,26 @@ func ValidateAgentKey(key string) bool {
 			now := time.Now()
 			_ = db.DB.Model(&models.AgentKey{}).Where("id = ?", id).Update("last_used_at", &now)
 		}(agentKey.ID)
-		return true
+		return &agentKey, true
 	}
 
 	// 2. Check in legacy settings if custom and not the default
 	var setting models.Setting
 	if err := db.DB.Where("key = ?", "agent_key").First(&setting).Error; err == nil && setting.Value != "" && setting.Value != "agent-school-secret-key-2026" {
-		return key == setting.Value
+		return nil, key == setting.Value
 	}
 
-	return false
+	return nil, false
 }
 
 // MCPAgentAuth middleware verifies the X-Agent-Key or allows authenticated MCP session
 func MCPAgentAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		key := ExtractAgentKey(r)
-		if key != "" && ValidateAgentKey(key) {
+		if agentKey, ok := validateAndLookupAgentKey(key); ok {
+			if agentKey != nil {
+				r = r.WithContext(models.WithAgentKey(r.Context(), agentKey))
+			}
 			next(w, r)
 			return
 		}
@@ -147,11 +164,15 @@ func AgentAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		if !ValidateAgentKey(key) {
+		agentKey, ok := validateAndLookupAgentKey(key)
+		if !ok {
 			http.Error(w, `{"error": "Unauthorized: Invalid or revoked Agent Key"}`, http.StatusUnauthorized)
 			return
 		}
 
+		if agentKey != nil {
+			r = r.WithContext(models.WithAgentKey(r.Context(), agentKey))
+		}
 		next(w, r)
 	}
 }
@@ -166,7 +187,10 @@ func AgentOrAdminAuth(next http.HandlerFunc) http.HandlerFunc {
 
 		// Check Agent Key
 		key := ExtractAgentKey(r)
-		if key != "" && ValidateAgentKey(key) {
+		if agentKey, ok := validateAndLookupAgentKey(key); ok {
+			if agentKey != nil {
+				r = r.WithContext(models.WithAgentKey(r.Context(), agentKey))
+			}
 			next(w, r)
 			return
 		}

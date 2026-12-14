@@ -451,6 +451,22 @@ export async function createAgentKey(keyData, token) {
   return res.json();
 }
 
+export async function updateAgentKey(id, keyData, token) {
+  const res = await fetch(`${API_BASE}/agent-keys/${id}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(token),
+    },
+    body: JSON.stringify(keyData),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Failed to update agent key');
+  }
+  return res.json();
+}
+
 export async function deleteAgentKey(id, token) {
   const res = await fetch(`${API_BASE}/agent-keys/${id}`, {
     method: 'DELETE',
@@ -607,6 +623,17 @@ export async function testExtension(id, config, token) {
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
     throw new Error(errData.error || 'Failed to test extension connection');
+  }
+  return res.json();
+}
+
+export async function fetchGoogleDriveStatus(token) {
+  const headers = {};
+  if (token) headers['X-Admin-Token'] = token;
+  const res = await fetch(`${API_BASE}/extensions/google-drive/status`, { headers });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || 'Failed to fetch Google Drive status');
   }
   return res.json();
 }

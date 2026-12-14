@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,12 +17,18 @@ import (
 	"school-cms/storage"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/chai2010/webp"
+	"github.com/disintegration/imaging"
 )
 
 const (
-	UploadBaseDir = "./uploads"
-	MaxFileSize   = 25 << 20 // 25 MB
+	UploadBaseDir       = "./uploads"
+	MaxFileSize         = 25 << 20 // 25 MB
+	MaxUploadImageWidth = 1920
+	DefaultWebPQuality  = 82
 )
 
 // Allowed upload file extensions and their canonical MIME types
@@ -78,6 +86,92 @@ func isSafeURL(rawURL string) (*url.URL, error) {
 	}
 
 	return parsed, nil
+}
+
+// optimizeImageToWebP resizes oversized raster images (width > MaxUploadImageWidth)
+// and converts them to WebP to reduce bandwidth and storage usage.
+// Non-raster formats (e.g. .gif, .pdf) or decode errors fall back to original bytes.
+func optimizeImageToWebP(data []byte, ext, contentType string) ([]byte, string, string) {
+	switch strings.ToLower(ext) {
+	case ".jpg", ".jpeg", ".png", ".webp":
+	default:
+		return data, ext, contentType
+	}
+
+	img, err := imaging.Decode(bytes.NewReader(data), imaging.AutoOrientation(true))
+	if err != nil {
+		return data, ext, contentType
+	}
+
+	if img.Bounds().Dx() > MaxUploadImageWidth {
+		img = imaging.Resize(img, MaxUploadImageWidth, 0, imaging.Lanczos)
+	}
+
+	var buf bytes.Buffer
+	if err := webp.Encode(&buf, img, &webp.Options{Lossless: false, Quality: DefaultWebPQuality}); err != nil || buf.Len() == 0 {
+		return data, ext, contentType
+	}
+
+	return buf.Bytes(), ".webp", "image/webp"
+}
+
+func isUnsafeDetectedMime(detectedMime string) bool {
+	return strings.HasPrefix(detectedMime, "text/html") ||
+		strings.HasPrefix(detectedMime, "text/xml") ||
+		strings.HasPrefix(detectedMime, "application/javascript") ||
+		strings.HasPrefix(detectedMime, "application/x-executable")
+}
+
+func saveMediaBytes(ctx context.Context, rawBytes []byte, originalName, ext, contentType, altText, agentName string, createdByAgent bool) (*models.Media, error) {
+	if len(rawBytes) == 0 {
+		return nil, fmt.Errorf("empty file payload")
+	}
+	if len(rawBytes) > MaxFileSize {
+		return nil, fmt.Errorf("file exceeds maximum allowed size (25MB)")
+	}
+
+	sniffLen := len(rawBytes)
+	if sniffLen > 512 {
+		sniffLen = 512
+	}
+	if isUnsafeDetectedMime(http.DetectContentType(rawBytes[:sniffLen])) {
+		return nil, fmt.Errorf("ไฟล์ที่อัปโหลดไม่ปลอดภัยหรือมีเนื้อหาไม่ตรงกับนามสกุลไฟล์")
+	}
+
+	finalBytes, finalExt, finalMime := optimizeImageToWebP(rawBytes, ext, contentType)
+
+	tag := "upload"
+	if createdByAgent {
+		tag = "ai"
+	}
+	uniqueName := fmt.Sprintf("%d-%s%s", time.Now().UnixNano(), tag, finalExt)
+
+	provider := storage.GetActiveProvider()
+	publicURL, size, err := provider.Save(ctx, uniqueName, bytes.NewReader(finalBytes), int64(len(finalBytes)), finalMime)
+	if err != nil {
+		return nil, fmt.Errorf("failed to save media content: %w", err)
+	}
+
+	if altText == "" && createdByAgent {
+		altText = "ภาพประกอบจาก AI Agent"
+	}
+
+	media := models.Media{
+		Filename:       uniqueName,
+		OriginalName:   originalName,
+		URL:            publicURL,
+		MimeType:       finalMime,
+		SizeBytes:      size,
+		AltText:        altText,
+		CreatedByAgent: createdByAgent,
+		AgentName:      agentName,
+	}
+
+	if err := db.DB.Create(&media).Error; err != nil {
+		return nil, fmt.Errorf("failed to record media in database: %w", err)
+	}
+
+	return &media, nil
 }
 
 // SaveMediaFromURL downloads a file from external URL and stores it permanently with SSRF protection
@@ -143,36 +237,122 @@ func SaveMediaFromURL(sourceURL, altText, agentName string) (*models.Media, erro
 		}
 	}
 
-	uniqueName := fmt.Sprintf("%d-%s%s", time.Now().UnixNano(), "ai", ext)
-	provider := storage.GetActiveProvider()
-
-	// Read limited bytes to prevent DoS via huge downloads
-	limitReader := io.LimitReader(resp.Body, MaxFileSize)
-	publicURL, size, err := provider.Save(context.Background(), uniqueName, limitReader, resp.ContentLength, contentType)
+	rawBytes, err := io.ReadAll(io.LimitReader(resp.Body, MaxFileSize+1))
 	if err != nil {
-		return nil, fmt.Errorf("failed to save media content: %w", err)
+		return nil, fmt.Errorf("failed to read remote media: %w", err)
 	}
 
-	if altText == "" {
-		altText = "ภาพประกอบจาก AI Agent"
+	return saveMediaBytes(context.Background(), rawBytes, filepath.Base(sourceURL), ext, contentType, altText, agentName, true)
+}
+
+// SaveMediaFromBase64 decodes a base64-encoded file (or data URI) and stores it permanently.
+func SaveMediaFromBase64(ctx context.Context, filename, contentBase64, mimeType, altText, agentName string) (*models.Media, error) {
+	rawB64 := strings.TrimSpace(contentBase64)
+	if rawB64 == "" {
+		return nil, fmt.Errorf("content_base64 is required")
 	}
 
-	media := models.Media{
-		Filename:       uniqueName,
-		OriginalName:   filepath.Base(sourceURL),
-		URL:            publicURL,
-		MimeType:       contentType,
-		SizeBytes:      size,
-		AltText:        altText,
-		CreatedByAgent: true,
-		AgentName:      agentName,
+	// Support data URI format: data:image/png;base64,iVBOR...
+	if strings.HasPrefix(rawB64, "data:") {
+		if comma := strings.Index(rawB64, ","); comma != -1 {
+			meta := rawB64[5:comma]
+			if semi := strings.Index(meta, ";"); semi != -1 && mimeType == "" {
+				mimeType = strings.TrimSpace(meta[:semi])
+			}
+			rawB64 = rawB64[comma+1:]
+		}
 	}
 
-	if err := db.DB.Create(&media).Error; err != nil {
-		return nil, fmt.Errorf("failed to record media in database: %w", err)
+	rawBytes, err := base64.StdEncoding.DecodeString(rawB64)
+	if err != nil {
+		rawBytes, err = base64.RawStdEncoding.DecodeString(rawB64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid base64 content: %w", err)
+		}
 	}
 
-	return &media, nil
+	ext := strings.ToLower(filepath.Ext(strings.TrimSpace(filename)))
+	expectedMime, allowed := allowedUploadExtensions[ext]
+	if !allowed {
+		switch strings.ToLower(strings.TrimSpace(mimeType)) {
+		case "image/jpeg":
+			ext, expectedMime = ".jpg", "image/jpeg"
+		case "image/png":
+			ext, expectedMime = ".png", "image/png"
+		case "image/webp":
+			ext, expectedMime = ".webp", "image/webp"
+		case "image/gif":
+			ext, expectedMime = ".gif", "image/gif"
+		case "application/pdf":
+			ext, expectedMime = ".pdf", "application/pdf"
+		default:
+			return nil, fmt.Errorf("ประเภทไฟล์ไม่ได้รับอนุญาต (รองรับเฉพาะ JPG, PNG, WEBP, GIF, PDF)")
+		}
+	}
+
+	if filename == "" {
+		filename = "agent-upload" + ext
+	}
+	if agentName == "" {
+		agentName = "AI Media Assistant"
+	}
+
+	return saveMediaBytes(ctx, rawBytes, filename, ext, expectedMime, altText, agentName, true)
+}
+
+// SaveMediaBatch downloads and stores multiple media items concurrently using a worker pool.
+func SaveMediaBatch(ctx context.Context, items []models.BatchMediaItem, agentName string, concurrency int) []models.BatchMediaResult {
+	results := make([]models.BatchMediaResult, len(items))
+	if len(items) == 0 {
+		return results
+	}
+	if concurrency <= 0 {
+		concurrency = 6
+	}
+	if concurrency > len(items) {
+		concurrency = len(items)
+	}
+	if agentName == "" {
+		agentName = "AI Media Assistant"
+	}
+
+	jobs := make(chan int, len(items))
+	for i := range items {
+		jobs <- i
+	}
+	close(jobs)
+
+	var wg sync.WaitGroup
+	for w := 0; w < concurrency; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for idx := range jobs {
+				item := items[idx]
+				res := models.BatchMediaResult{
+					Index:     idx,
+					SourceURL: item.SourceURL,
+				}
+				if ctx.Err() != nil {
+					res.Error = ctx.Err().Error()
+					results[idx] = res
+					continue
+				}
+				media, err := SaveMediaFromURL(item.SourceURL, item.AltText, agentName)
+				if err != nil {
+					res.Error = err.Error()
+				} else {
+					res.Success = true
+					res.Media = media
+					res.URL = media.URL
+					res.ID = media.ID
+				}
+				results[idx] = res
+			}
+		}()
+	}
+	wg.Wait()
+	return results
 }
 
 // UploadMedia handles POST /api/v1/media/upload (Multipart form)
@@ -250,6 +430,58 @@ func UploadMedia(w http.ResponseWriter, r *http.Request) {
 
 	if err := db.DB.Create(&media).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to save media metadata: "+err.Error())
+		return
+	}
+
+	WriteJSON(w, http.StatusCreated, media)
+}
+
+// AgentBatchMedia handles POST /api/v1/agent/media/batch
+func AgentBatchMedia(w http.ResponseWriter, r *http.Request) {
+	var req models.AgentBatchMediaRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		WriteError(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	if len(req.Items) == 0 {
+		WriteError(w, http.StatusBadRequest, "items array is required")
+		return
+	}
+
+	results := SaveMediaBatch(r.Context(), req.Items, req.AgentName, 6)
+	succeeded := 0
+	for _, res := range results {
+		if res.Success {
+			succeeded++
+		}
+	}
+
+	WriteJSON(w, http.StatusOK, map[string]any{
+		"total":     len(results),
+		"succeeded": succeeded,
+		"failed":    len(results) - succeeded,
+		"results":   results,
+	})
+}
+
+// AgentUploadMedia handles POST /api/v1/agent/media/upload
+// Supports both multipart/form-data ("file") and application/json (Base64).
+func AgentUploadMedia(w http.ResponseWriter, r *http.Request) {
+	ct := strings.ToLower(r.Header.Get("Content-Type"))
+	if strings.HasPrefix(ct, "multipart/form-data") {
+		UploadMedia(w, r)
+		return
+	}
+
+	var req models.AgentBase64MediaRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		WriteError(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	media, err := SaveMediaFromBase64(r.Context(), req.Filename, req.ContentBase64, req.MimeType, req.AltText, req.AgentName)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 

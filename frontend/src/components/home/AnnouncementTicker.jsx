@@ -5,7 +5,7 @@ export default function AnnouncementTicker({ announcement, onViewNews }) {
   if (!text) return null;
 
   return (
-    <div className="bg-gradient-to-r from-[#022C22] via-[#064E3B] to-[#065F46] text-emerald-50 border-b border-emerald-700/40">
+    <div className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-800 text-emerald-50 border-b border-emerald-700/40">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-10 flex items-center gap-3 overflow-hidden">
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[11px] font-bold shrink-0 shadow-xs">
           <span className="relative flex h-2 w-2">

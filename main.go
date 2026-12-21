@@ -25,7 +25,16 @@ import (
 //go:embed all:dist
 var embeddedFS embed.FS
 
+// Build-time version metadata injected via -ldflags.
+var (
+	Version   = "dev"
+	Commit    = ""
+	BuildTime = ""
+)
+
 func main() {
+	handlers.SetBuildInfo(Version, Commit, BuildTime)
+
 	mcpStdio := flag.Bool("mcp-stdio", false, "Run in MCP Stdio mode for local AI Agent CLI / Claude Desktop")
 	flag.Parse()
 
@@ -104,6 +113,9 @@ func main() {
 	mux.HandleFunc("POST /api/v1/admin/change-password", middleware.AdminAuth(handlers.AdminChangePassword))
 	mux.HandleFunc("GET /api/v1/admin/backup/export", middleware.AdminAuth(handlers.ExportSchoolBackup))
 	mux.HandleFunc("POST /api/v1/admin/backup/import", middleware.AdminAuth(handlers.ImportSchoolBackup))
+	mux.HandleFunc("GET /api/v1/admin/update/check", middleware.AdminAuth(handlers.CheckSystemUpdate))
+	mux.HandleFunc("GET /api/v1/admin/update/status", middleware.AdminAuth(handlers.GetSystemUpdateStatus))
+	mux.HandleFunc("POST /api/v1/admin/update/apply", middleware.AdminAuth(handlers.ApplySystemUpdate))
 	mux.HandleFunc("POST /api/v1/posts", middleware.AdminAuth(handlers.CreatePost))
 	mux.HandleFunc("PUT /api/v1/posts/{id}", middleware.AdminAuth(handlers.UpdatePost))
 	mux.HandleFunc("DELETE /api/v1/posts/{id}", middleware.AdminAuth(handlers.DeletePost))

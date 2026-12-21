@@ -151,7 +151,7 @@ export default function CampusExplorerSection({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Interactive Map Canvas */}
-        <div className="lg:col-span-8 relative rounded-[28px] border border-emerald-200/80 bg-gradient-to-br from-[#ECFDF5] via-[#F0FDF4] to-[#E0F2FE] shadow-lg overflow-hidden min-h-[380px] sm:min-h-[440px] select-none">
+        <div className="lg:col-span-8 relative rounded-[28px] border border-emerald-200/80 bg-gradient-to-br from-emerald-50 via-emerald-50/40 to-[#E0F2FE] shadow-lg overflow-hidden min-h-[380px] sm:min-h-[440px] select-none">
           {/* Zoom Controls */}
           <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 bg-white/90 backdrop-blur-md p-1.5 rounded-2xl border border-slate-200/80 shadow-md">
             <button

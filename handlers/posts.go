@@ -142,11 +142,14 @@ func CreatePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if strings.TrimSpace(req.Title) == "" || strings.TrimSpace(req.Content) == "" {
+	if strings.TrimSpace(req.Title) == "" || (strings.TrimSpace(req.Content) == "" && strings.TrimSpace(req.LayoutData) == "") {
 		WriteError(w, http.StatusBadRequest, "Title and Content are required")
 		return
 	}
 
+	if req.LayoutType == "" {
+		req.LayoutType = "standard"
+	}
 	if req.Slug == "" {
 		req.Slug = GenerateSlug(req.Title)
 	}
@@ -165,6 +168,8 @@ func CreatePost(w http.ResponseWriter, r *http.Request) {
 		Slug:           req.Slug,
 		Category:       req.Category,
 		Summary:        req.Summary,
+		LayoutType:     req.LayoutType,
+		LayoutData:     req.LayoutData,
 		Content:        req.Content,
 		ImageURL:       req.ImageURL,
 		Author:         req.Author,
@@ -209,15 +214,20 @@ func UpdatePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.LayoutType == "" {
+		req.LayoutType = "standard"
+	}
 	updates := map[string]any{
-		"title":      req.Title,
-		"category":   req.Category,
-		"summary":    req.Summary,
-		"content":    req.Content,
-		"image_url":  req.ImageURL,
-		"author":     req.Author,
-		"status":     req.Status,
-		"updated_at": time.Now(),
+		"title":       req.Title,
+		"category":    req.Category,
+		"summary":     req.Summary,
+		"layout_type": req.LayoutType,
+		"layout_data": req.LayoutData,
+		"content":     req.Content,
+		"image_url":   req.ImageURL,
+		"author":      req.Author,
+		"status":      req.Status,
+		"updated_at":  time.Now(),
 	}
 	if req.Slug != "" {
 		updates["slug"] = req.Slug

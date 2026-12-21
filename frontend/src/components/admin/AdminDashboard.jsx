@@ -49,6 +49,7 @@ import AdminExtensions from './AdminExtensions';
 import AdminSchoolDataTab from './AdminSchoolDataTab';
 import AdminImagePickerField from './AdminImagePickerField';
 import AdminBackupCard from './AdminBackupCard';
+import AdminUpdateCard from './AdminUpdateCard';
 import { THEME_PRESETS, applySchoolTheme } from '../../utils/theme';
 import {
   fetchPosts,
@@ -82,7 +83,8 @@ import {
   deleteAgentKey,
   toggleAgentKey,
   fetchGoogleDriveStatus,
-  fetchGoogleDriveOAuthURL
+  fetchGoogleDriveOAuthURL,
+  checkSystemUpdate
 } from '../../api';
 import {
   Skeleton,
@@ -90,6 +92,10 @@ import {
   AdminTableSkeleton,
   MediaGridSkeleton
 } from '../skeleton';
+import VisualBlockEditor, {
+  extractTextFromBlocks,
+  convertMarkdownToUnifiedBlocks,
+} from './VisualBlockEditor';
 
 export default function AdminDashboard({
   onLogout,
@@ -141,6 +147,7 @@ export default function AdminDashboard({
   const [mediaList, setMediaList] = useState([]);
   const [homepageConfig, setHomepageConfigState] = useState(null);
   const [siteSettings, setSiteSettingsState] = useState(null);
+  const [schoolDataSection, setSchoolDataSection] = useState('eservices');
 
   // Posts Filters & Pagination
   const [postSearch, setPostSearch] = useState('');
@@ -161,6 +168,8 @@ export default function AdminDashboard({
     slug: '',
     category: 'วิชาการ',
     summary: '',
+    layout_type: 'standard',
+    layout_data: '[]',
     content: '',
     image_url: '',
     status: 'published',
@@ -172,6 +181,8 @@ export default function AdminDashboard({
   const [pageFormData, setPageFormData] = useState({
     title: '',
     slug: '',
+    layout_type: 'blocks',
+    layout_data: '[]',
     content: '',
     status: 'published',
     show_in_menu: false,
@@ -223,6 +234,8 @@ export default function AdminDashboard({
   const [savingHomepage, setSavingHomepage] = useState(false);
   const [driveStatus, setDriveStatus] = useState(null);
   const [reconnectingDrive, setReconnectingDrive] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState(null);
+  const [dismissUpdateBanner, setDismissUpdateBanner] = useState(false);
 
   const handleReconnectGoogleDrive = async () => {
     setReconnectingDrive(true);
@@ -306,6 +319,12 @@ export default function AdminDashboard({
       if (usersData) setUsers(Array.isArray(usersData) ? usersData : []);
       if (keysData) setAgentKeys(Array.isArray(keysData) ? keysData : []);
       if (gdriveStatusData) setDriveStatus(gdriveStatusData);
+      // Background non-blocking update check for admins
+      checkSystemUpdate(token, false)
+        .then((u) => {
+          if (u) setUpdateInfo(u);
+        })
+        .catch(() => {});
     } catch (err) {
       console.error('Error loading dashboard data:', err);
       showNotification('เกิดข้อผิดพลาดในการโหลดข้อมูล', 'error');
@@ -363,6 +382,8 @@ export default function AdminDashboard({
       slug: '',
       category: categories[0]?.name || 'วิชาการ',
       summary: '',
+      layout_type: 'blocks',
+      layout_data: '[]',
       content: '',
       image_url: '',
       status: 'published',
@@ -374,11 +395,21 @@ export default function AdminDashboard({
   const handleOpenEditPost = (post) => {
     setEditingPost(post);
     setPostContentTab('write');
+    const hasBlocks =
+      post.layout_type === 'blocks' &&
+      typeof post.layout_data === 'string' &&
+      post.layout_data.trim().length > 0 &&
+      post.layout_data.trim() !== '[]';
+    const layoutData = hasBlocks
+      ? post.layout_data
+      : JSON.stringify(convertMarkdownToUnifiedBlocks(post.content || ''));
     setPostFormData({
       title: post.title || '',
       slug: post.slug || '',
       category: post.category || categories[0]?.name || 'วิชาการ',
       summary: post.summary || '',
+      layout_type: 'blocks',
+      layout_data: layoutData,
       content: post.content || '',
       image_url: post.image_url || '',
       status: post.status || 'published',
@@ -401,6 +432,12 @@ export default function AdminDashboard({
         ...postFormData,
         slug: postFormData.slug.trim() || `post-${Date.now()}`
       };
+      if (payload.layout_type === 'blocks') {
+        const extracted = extractTextFromBlocks(payload.layout_data);
+        if (!payload.content?.trim() && extracted) {
+          payload.content = extracted;
+        }
+      }
 
       if (editingPost) {
         await updatePost(editingPost.id, payload, token);
@@ -589,6 +626,8 @@ export default function AdminDashboard({
     setPageFormData({
       title: '',
       slug: '',
+      layout_type: 'blocks',
+      layout_data: '[]',
       content: '',
       status: 'published',
       show_in_menu: false,
@@ -600,9 +639,19 @@ export default function AdminDashboard({
 
   const handleOpenEditPage = (page) => {
     setEditingPage(page);
+    const hasBlocks =
+      page.layout_type === 'blocks' &&
+      typeof page.layout_data === 'string' &&
+      page.layout_data.trim().length > 0 &&
+      page.layout_data.trim() !== '[]';
+    const layoutData = hasBlocks
+      ? page.layout_data
+      : JSON.stringify(convertMarkdownToUnifiedBlocks(page.content || ''));
     setPageFormData({
       title: page.title || '',
       slug: page.slug || '',
+      layout_type: 'blocks',
+      layout_data: layoutData,
       content: page.content || '',
       status: page.status || 'published',
       show_in_menu: !!page.show_in_menu,
@@ -621,11 +670,18 @@ export default function AdminDashboard({
 
     setSubmittingPage(true);
     try {
+      const payload = { ...pageFormData };
+      if (payload.layout_type === 'blocks') {
+        const extracted = extractTextFromBlocks(payload.layout_data);
+        if (!payload.content?.trim() && extracted) {
+          payload.content = extracted;
+        }
+      }
       if (editingPage) {
-        await updatePage(editingPage.id, pageFormData, token);
+        await updatePage(editingPage.id, payload, token);
         showNotification('แก้ไขหน้าเพจเรียบร้อยแล้ว');
       } else {
-        await createPage(pageFormData, token);
+        await createPage(payload, token);
         showNotification('สร้างหน้าเพจใหม่เรียบร้อยแล้ว');
       }
 
@@ -1066,22 +1122,22 @@ export default function AdminDashboard({
 
         {/* Tab Navigation Menu */}
         <div className="max-w-7xl mx-auto px-2 sm:px-6 flex overflow-x-auto scrollbar-none border-t border-neutral-800/80">
-          <nav className="flex space-x-1 py-1.5 min-w-max">
+          <nav className="flex flex-nowrap lg:flex-wrap items-center gap-1 py-1.5 min-w-max lg:min-w-0">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'overview'
                   ? 'bg-emerald-600 text-white'
                   : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
               }`}
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
-              <span>ภาพรวม (Overview)</span>
+              <span>ภาพรวม</span>
             </button>
 
             <button
               onClick={() => setActiveTab('posts')}
-              className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'posts'
                   ? 'bg-emerald-600 text-white'
                   : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
@@ -1093,7 +1149,7 @@ export default function AdminDashboard({
 
             <button
               onClick={() => setActiveTab('pages')}
-              className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'pages'
                   ? 'bg-emerald-600 text-white'
                   : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
@@ -1105,33 +1161,33 @@ export default function AdminDashboard({
 
             <button
               onClick={() => setActiveTab('media')}
-              className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'media'
                   ? 'bg-emerald-600 text-white'
                   : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
               }`}
             >
               <ImageIcon className="w-3.5 h-3.5" />
-              <span>คลังภาพและสื่อ ({mediaList.length})</span>
+              <span>คลังสื่อ ({mediaList.length})</span>
             </button>
 
             {(!currentUser || !currentUser.role || currentUser.role === 'admin' || currentUser.role === 'administrator') && (
               <button
                 onClick={() => setActiveTab('extensions')}
-                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                   activeTab === 'extensions'
                     ? 'bg-emerald-600 text-white'
                     : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
                 }`}
               >
                 <Puzzle className="w-3.5 h-3.5" />
-                <span>ปลั๊กอิน & ส่วนเสริม (Plugins)</span>
+                <span>ปลั๊กอิน</span>
               </button>
             )}
 
             <button
               onClick={() => setActiveTab('customizer')}
-              className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'customizer'
                   ? 'bg-emerald-600 text-white'
                   : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
@@ -1143,7 +1199,7 @@ export default function AdminDashboard({
 
             <button
               onClick={() => setActiveTab('school_data')}
-              className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'school_data'
                   ? 'bg-emerald-600 text-white'
                   : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
@@ -1156,7 +1212,7 @@ export default function AdminDashboard({
             {(!currentUser || currentUser.role === 'admin') && (
               <button
                 onClick={() => setActiveTab('users')}
-                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                   activeTab === 'users'
                     ? 'bg-emerald-600 text-white'
                     : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
@@ -1170,27 +1226,27 @@ export default function AdminDashboard({
             {(!currentUser || currentUser.role === 'admin') && (
               <button
                 onClick={() => setActiveTab('agent_keys')}
-                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                   activeTab === 'agent_keys'
                     ? 'bg-emerald-600 text-white'
                     : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
                 }`}
               >
                 <Bot className="w-3.5 h-3.5" />
-                <span>AI API Keys ({agentKeys.length})</span>
+                <span>API Keys ({agentKeys.length})</span>
               </button>
             )}
 
             <button
               onClick={() => setActiveTab('settings')}
-              className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'settings'
                   ? 'bg-emerald-600 text-white'
                   : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
               }`}
             >
               <Settings className="w-3.5 h-3.5" />
-              <span>ตั้งค่า & รหัสผ่าน</span>
+              <span>ตั้งค่า & ธีม</span>
             </button>
           </nav>
         </div>
@@ -1240,6 +1296,40 @@ export default function AdminDashboard({
         {/* ================= TAB 1: OVERVIEW ================= */}
         {activeTab === 'overview' && (
           <div className="space-y-4 sm:space-y-6">
+            {updateInfo?.has_update && !dismissUpdateBanner && (!currentUser || currentUser.role === 'admin') && (
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 shadow-xs">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <p className="font-bold">
+                      มีเวอร์ชันใหม่ {updateInfo.latest_version} พร้อมให้อัปเดต (ปัจจุบัน {updateInfo.current_version})
+                    </p>
+                    <p className="text-[11px] text-amber-800/90">
+                      {updateInfo.can_self_update
+                        ? 'สามารถกดอัปเดตได้จากหน้าตั้งค่า ระบบจะสำรองข้อมูลให้อัตโนมัติก่อนอัปเดต'
+                        : 'เปิดหน้าตั้งค่าเพื่อดูบันทึกการเปลี่ยนแปลงและคำสั่งอัปเดตสำหรับโหมด Docker'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('settings')}
+                    className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    ไปหน้าอัปเดต
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDismissUpdateBanner(true)}
+                    className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-100 cursor-pointer"
+                    aria-label="ปิดการแจ้งเตือน"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
             {/* 4 Stat Cards */}
             {loading ? (
               <AdminStatCardSkeleton count={4} />
@@ -2263,6 +2353,183 @@ export default function AdminDashboard({
                       className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-xs focus:border-emerald-500 outline-none"
                     />
                   </div>
+
+                  {/* Hero CTA Buttons */}
+                  <div className="pt-2 border-t border-neutral-200/70 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1">ข้อความปุ่มหลัก (Primary CTA)</label>
+                      <input
+                        type="text"
+                        placeholder="เข้าสู่ระบบ E-Service"
+                        value={homepageConfig.hero?.primary_cta || ''}
+                        onChange={(e) =>
+                          setHomepageConfigState({
+                            ...homepageConfig,
+                            hero: { ...homepageConfig.hero, primary_cta: e.target.value }
+                          })
+                        }
+                        className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-xs focus:border-emerald-500 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1">ลิงก์ปุ่มหลัก (เช่น eservice, #docs-section, https://...)</label>
+                      <input
+                        type="text"
+                        placeholder="eservice"
+                        value={homepageConfig.hero?.primary_url || ''}
+                        onChange={(e) =>
+                          setHomepageConfigState({
+                            ...homepageConfig,
+                            hero: { ...homepageConfig.hero, primary_url: e.target.value }
+                          })
+                        }
+                        className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-xs focus:border-emerald-500 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1">ข้อความปุ่มรอง (Secondary CTA)</label>
+                      <input
+                        type="text"
+                        placeholder="ข่าวและประกาศล่าสุด"
+                        value={homepageConfig.hero?.secondary_cta || ''}
+                        onChange={(e) =>
+                          setHomepageConfigState({
+                            ...homepageConfig,
+                            hero: { ...homepageConfig.hero, secondary_cta: e.target.value }
+                          })
+                        }
+                        className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-xs focus:border-emerald-500 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1">ลิงก์ปุ่มรอง (เช่น #news-section, news, https://...)</label>
+                      <input
+                        type="text"
+                        placeholder="#news-section"
+                        value={homepageConfig.hero?.secondary_url || ''}
+                        onChange={(e) =>
+                          setHomepageConfigState({
+                            ...homepageConfig,
+                            hero: { ...homepageConfig.hero, secondary_url: e.target.value }
+                          })
+                        }
+                        className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-xs focus:border-emerald-500 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Hero Education Effects & Floating Chips */}
+                  <div className="pt-3 border-t border-neutral-200/70 space-y-2.5">
+                    <label className="flex items-center gap-2.5 cursor-pointer py-0.5">
+                      <input
+                        type="checkbox"
+                        checked={homepageConfig.hero?.show_edu_effects !== false}
+                        onChange={(e) =>
+                          setHomepageConfigState({
+                            ...homepageConfig,
+                            hero: { ...homepageConfig.hero, show_edu_effects: e.target.checked }
+                          })
+                        }
+                        className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                      />
+                      <span className="text-neutral-700 font-medium">แสดงเอฟเฟกต์สูตรและไอคอนการเรียนรู้ในพื้นหลัง Hero</span>
+                    </label>
+                    <label className="flex items-center gap-2.5 cursor-pointer py-0.5">
+                      <input
+                        type="checkbox"
+                        checked={homepageConfig.hero?.show_chips !== false}
+                        onChange={(e) =>
+                          setHomepageConfigState({
+                            ...homepageConfig,
+                            hero: { ...homepageConfig.hero, show_chips: e.target.checked }
+                          })
+                        }
+                        className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                      />
+                      <span className="text-neutral-700 font-medium">แสดงป้ายข้อความลอย (Floating Glass Chips) รอบ Hero</span>
+                    </label>
+
+                    {homepageConfig.hero?.show_chips !== false && (() => {
+                      const defaultChips = [
+                        { emoji: '🏫', label: siteSettings?.school_short_name || 'สถานศึกษาคุณภาพ', color: 'emerald' },
+                        { emoji: '📚', label: 'Active Learning', color: 'amber' },
+                        { emoji: '🔬', label: 'STEM & นวัตกรรม', color: 'violet' },
+                        { emoji: '💻', label: 'ห้องเรียนดิจิทัล', color: 'rose' },
+                        { emoji: '🎓', label: 'ทักษะศตวรรษที่ 21', color: 'emerald' },
+                        { emoji: '🌿', label: siteSettings?.school_campus_label || 'พื้นที่แห่งการเรียนรู้', color: 'sky' },
+                      ];
+                      const currentChips = Array.isArray(homepageConfig.hero?.chips) && homepageConfig.hero.chips.length > 0
+                        ? homepageConfig.hero.chips
+                        : defaultChips;
+                      const updateChip = (idx, patch) => {
+                        const next = Array.from({ length: 6 }, (_, i) => ({
+                          ...(currentChips[i] || defaultChips[i]),
+                        }));
+                        next[idx] = { ...next[idx], ...patch };
+                        setHomepageConfigState({
+                          ...homepageConfig,
+                          hero: { ...homepageConfig.hero, chips: next }
+                        });
+                      };
+                      return (
+                        <div className="pt-2 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-semibold text-neutral-600">
+                              ปรับแต่งป้ายลอย (สูงสุด 6 ป้าย — 3 ซ้าย / 3 ขวา)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setHomepageConfigState({
+                                  ...homepageConfig,
+                                  hero: { ...homepageConfig.hero, chips: [] }
+                                })
+                              }
+                              className="text-[11px] text-emerald-700 hover:underline font-medium cursor-pointer"
+                            >
+                              รีเซ็ตค่าเริ่มต้น
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {Array.from({ length: 6 }, (_, idx) => {
+                              const chip = currentChips[idx] || defaultChips[idx];
+                              return (
+                                <div key={idx} className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-neutral-200">
+                                  <input
+                                    type="text"
+                                    value={chip.emoji || ''}
+                                    onChange={(e) => updateChip(idx, { emoji: e.target.value })}
+                                    className="w-9 py-1.5 px-1 text-center rounded-lg border border-neutral-200 text-xs outline-none focus:border-emerald-500"
+                                    placeholder="🏫"
+                                    aria-label={`Emoji ป้าย ${idx + 1}`}
+                                  />
+                                  <input
+                                    type="text"
+                                    value={chip.label || ''}
+                                    onChange={(e) => updateChip(idx, { label: e.target.value })}
+                                    className="flex-1 min-w-0 py-1.5 px-2 rounded-lg border border-neutral-200 text-xs outline-none focus:border-emerald-500"
+                                    placeholder={`ป้ายที่ ${idx + 1}`}
+                                  />
+                                  <select
+                                    value={chip.color || 'emerald'}
+                                    onChange={(e) => updateChip(idx, { color: e.target.value })}
+                                    className="py-1.5 px-1.5 rounded-lg border border-neutral-200 text-[11px] bg-neutral-50 outline-none focus:border-emerald-500 cursor-pointer"
+                                    aria-label={`สีป้าย ${idx + 1}`}
+                                  >
+                                    <option value="emerald">เขียว</option>
+                                    <option value="amber">ส้ม</option>
+                                    <option value="violet">ม่วง</option>
+                                    <option value="rose">ชมพู</option>
+                                    <option value="sky">ฟ้า</option>
+                                  </select>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
                 </div>
 
                 {/* Announcement Ticker */}
@@ -2667,6 +2934,7 @@ export default function AdminDashboard({
         {activeTab === 'school_data' && (
           <AdminSchoolDataTab
             siteSettings={siteSettings}
+            initialSection={schoolDataSection}
             dataVersion={dataVersion}
             onSavePatch={handleSaveSettingsPatch}
             saving={savingSettings}
@@ -3266,6 +3534,16 @@ export default function AdminDashboard({
                 </p>
               </div>
 
+              {/* System Update (WordPress-style check & one-click binary update) */}
+              {(!currentUser || currentUser.role === 'admin') && (
+                <AdminUpdateCard
+                  token={token}
+                  showNotification={showNotification}
+                  updateInfo={updateInfo}
+                  onUpdateInfoChange={setUpdateInfo}
+                />
+              )}
+
               {/* JSON Backup Export & Import (Admin Only) */}
               {(!currentUser || currentUser.role === 'admin') && (
                 <AdminBackupCard
@@ -3480,10 +3758,11 @@ export default function AdminDashboard({
       {postModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 md:p-6 overflow-y-auto"
-          onClick={() => setPostModalOpen(false)}
         >
           <div
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-neutral-200 relative my-auto animate-in fade-in zoom-in-95 duration-150 p-4 sm:p-6 md:p-8"
+            className={`bg-white rounded-2xl sm:rounded-3xl ${
+              postFormData.layout_type === 'blocks' ? 'max-w-[96vw] xl:max-w-7xl' : 'max-w-4xl'
+            } w-full max-h-[94vh] overflow-y-auto shadow-2xl border border-neutral-200 relative my-auto animate-in fade-in zoom-in-95 duration-150 p-4 sm:p-6 md:p-8`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-neutral-100 mb-4 sm:mb-5">
@@ -3602,109 +3881,26 @@ export default function AdminDashboard({
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <label className="block font-semibold text-neutral-700 text-xs">
-                    เนื้อหาข่าวฉบับเต็ม *
+                    เนื้อหาข่าวสาร (Unified Block Editor — 23 บล็อก) *
                   </label>
-
-                  {/* Editorial Helper Toolbar */}
-                  <div className="flex items-center gap-1.5">
-                    {/* Hidden file inputs */}
-                    <input
-                      type="file"
-                      ref={pdfFileInputRef}
-                      accept=".pdf,application/pdf"
-                      className="hidden"
-                      onChange={handlePdfUploadToPost}
-                    />
-                    <input
-                      type="file"
-                      ref={imgFileInputRef}
-                      accept="image/*"
-                      className="hidden"
-                      onChange={handleImgUploadToPost}
-                    />
-
-                    {/* Button: Attach PDF */}
-                    <button
-                      type="button"
-                      disabled={uploadingPostPdf}
-                      onClick={() => pdfFileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200/80 transition cursor-pointer disabled:opacity-50"
-                      title="อัปโหลดและฝังเอกสาร PDF ลงในเนื้อหาข่าว"
-                    >
-                      {uploadingPostPdf ? (
-                        <Loader2 className="w-3 h-3 animate-spin text-red-600" />
-                      ) : (
-                        <FileText className="w-3 h-3 text-red-600" />
-                      )}
-                      <span>{uploadingPostPdf ? 'กำลังอัปโหลด...' : 'แนบเอกสาร PDF'}</span>
-                    </button>
-
-                    {/* Button: Attach Image */}
-                    <button
-                      type="button"
-                      disabled={uploadingPostImg}
-                      onClick={() => imgFileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 transition cursor-pointer disabled:opacity-50"
-                      title="อัปโหลดและแทรกรูปภาพประกอบ"
-                    >
-                      {uploadingPostImg ? (
-                        <Loader2 className="w-3 h-3 animate-spin text-emerald-600" />
-                      ) : (
-                        <ImageIcon className="w-3 h-3 text-emerald-600" />
-                      )}
-                      <span>{uploadingPostImg ? 'กำลังอัปโหลด...' : 'แทรกรูป'}</span>
-                    </button>
-
-                    {/* Write / Preview Tabs */}
-                    <div className="flex items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-[11px] ml-1">
-                      <button
-                        type="button"
-                        onClick={() => setPostContentTab('write')}
-                        className={`px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
-                          postContentTab === 'write' ? 'bg-white text-neutral-900 shadow-2xs font-semibold' : 'text-neutral-500 hover:text-neutral-900'
-                        }`}
-                      >
-                        แก้ไข
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPostContentTab('preview')}
-                        className={`px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
-                          postContentTab === 'preview' ? 'bg-white text-emerald-700 shadow-2xs font-semibold' : 'text-neutral-500 hover:text-neutral-900'
-                        }`}
-                      >
-                        ดูตัวอย่าง
-                      </button>
-                    </div>
-                  </div>
+                  <span className="text-[11px] text-emerald-700 font-medium">
+                    ใช้ชุดบล็อกเดียวกับหน้าเพจ &amp; MCP
+                  </span>
                 </div>
-
-                {postContentTab === 'write' ? (
-                  <>
-                    <textarea
-                      rows="7"
-                      required
-                      value={postFormData.content}
-                      onChange={(e) => setPostFormData({ ...postFormData, content: e.target.value })}
-                      placeholder="เขียนเนื้อหาข่าว... สามารถกดปุ่ม 'แนบเอกสาร PDF' ด้านบนเพื่อฝังไฟล์เอกสารได้ทันที"
-                      className="w-full py-2.5 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none leading-relaxed font-mono"
-                    />
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-neutral-400">
-                      <span>รองรับ Markdown เช่น <code>[ชื่อเอกสาร.pdf](url)</code> หรือ <code>![รูป](url)</code></span>
-                      <span>{postFormData.content?.length || 0} ตัวอักษร</span>
-                    </div>
-                  </>
-                ) : (
-                  <div className="p-4 bg-neutral-50/70 rounded-xl border border-neutral-200 min-h-[180px] max-h-[380px] overflow-y-auto">
-                    {postFormData.content ? (
-                      <PostContent content={postFormData.content} />
-                    ) : (
-                      <div className="text-center py-8 text-neutral-400 text-xs">
-                        ยังไม่มีเนื้อหาข่าวสำหรับแสดงตัวอย่าง
-                      </div>
-                    )}
-                  </div>
-                )}
+                <VisualBlockEditor
+                  value={postFormData.layout_data || '[]'}
+                  onChange={(layout_data) => setPostFormData({ ...postFormData, layout_data })}
+                  siteSettings={siteSettings}
+                  token={token}
+                  mediaList={mediaList}
+                  onMediaUploaded={handleMediaUploadedFromField}
+                  showNotification={showNotification}
+                  onNavigateSchoolData={(targetSection) => {
+                    setPostModalOpen(false);
+                    setSchoolDataSection(targetSection || 'profile');
+                    setActiveTab('school_data');
+                  }}
+                />
               </div>
 
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-4 border-t border-neutral-100">
@@ -3732,10 +3928,9 @@ export default function AdminDashboard({
       {pageModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 md:p-6 overflow-y-auto"
-          onClick={() => setPageModalOpen(false)}
         >
           <div
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-neutral-200 relative my-auto animate-in fade-in zoom-in-95 duration-150 p-4 sm:p-6 md:p-8"
+            className="bg-white rounded-2xl sm:rounded-3xl max-w-[96vw] xl:max-w-7xl w-full max-h-[94vh] overflow-y-auto shadow-2xl border border-neutral-200 relative my-auto animate-in fade-in zoom-in-95 duration-150 p-4 sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-neutral-100 mb-4 sm:mb-5">
@@ -3881,14 +4076,27 @@ export default function AdminDashboard({
               </div>
 
               <div>
-                <label className="block font-semibold text-neutral-700 mb-1">เนื้อหาหน้าเพจ (Content) *</label>
-                <textarea
-                  rows="8"
-                  required
-                  value={pageFormData.content}
-                  onChange={(e) => setPageFormData({ ...pageFormData, content: e.target.value })}
-                  placeholder="เขียนเนื้อหาของหน้านี้ (รองรับข้อความ, HTML หรือ JSON Blocks)..."
-                  className="w-full py-2.5 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none leading-relaxed"
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label className="block font-semibold text-neutral-700">
+                    ออกแบบเนื้อหาหน้าเพจ (Unified Block Editor — 23 บล็อก)
+                  </label>
+                  <span className="text-[11px] text-emerald-700 font-medium">
+                    ใช้ชุดบล็อกเดียวกับข่าวสาร &amp; MCP
+                  </span>
+                </div>
+                <VisualBlockEditor
+                  value={pageFormData.layout_data || '[]'}
+                  onChange={(layout_data) => setPageFormData({ ...pageFormData, layout_data })}
+                  siteSettings={siteSettings}
+                  token={token}
+                  mediaList={mediaList}
+                  onMediaUploaded={handleMediaUploadedFromField}
+                  showNotification={showNotification}
+                  onNavigateSchoolData={(targetSection) => {
+                    setPageModalOpen(false);
+                    setSchoolDataSection(targetSection || 'profile');
+                    setActiveTab('school_data');
+                  }}
                 />
               </div>
 
@@ -3917,7 +4125,6 @@ export default function AdminDashboard({
       {userModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto"
-          onClick={() => setUserModalOpen(false)}
         >
           <div
             className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-neutral-200 relative my-auto animate-in fade-in zoom-in-95 duration-150 p-5 sm:p-7"
@@ -4049,9 +4256,6 @@ export default function AdminDashboard({
       {keyModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto"
-          onClick={() => {
-            if (!newlyCreatedKey) setKeyModalOpen(false);
-          }}
         >
           <div
             className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full shadow-2xl border border-neutral-200 relative my-auto animate-in fade-in zoom-in-95 duration-150 p-5 sm:p-7"

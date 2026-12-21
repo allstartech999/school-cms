@@ -1,0 +1,3298 @@
+import React, { useState } from 'react';
+import {
+  Plus,
+  Sparkles,
+  Type,
+  Columns2,
+  BarChart3,
+  LayoutGrid,
+  Images,
+  HelpCircle,
+  Users,
+  Building2,
+  BookOpen,
+  UserCheck,
+  MapPin,
+  ArrowUp,
+  ArrowDown,
+  Copy,
+  Trash2,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  Code2,
+  Blocks,
+  Columns3,
+  ExternalLink,
+  X,
+  AlertCircle,
+  FileText,
+  Megaphone,
+  Link2,
+  Newspaper,
+  Table2,
+  Upload,
+  Loader2,
+  Video,
+  Clock,
+  FolderKanban,
+  Phone,
+  Minus,
+  Paintbrush,
+  LayoutPanelLeft,
+} from 'lucide-react';
+import { uploadMedia } from '../../api';
+import BlockRenderer from '../BlockRenderer';
+import AdminImagePickerField from './AdminImagePickerField';
+
+const BLOCK_DEFS = [
+  {
+    type: 'hero_banner',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'Hero Banner',
+    description: 'ส่วนหัวหน้าขนาดใหญ่ พร้อมปุ่ม CTA และรูปภาพ',
+    icon: Sparkles,
+    defaultProps: {
+      variant: 'split',
+      badge: 'แนะนำ',
+      heading: 'หัวข้อหลักของหน้า',
+      subheading: 'คำอธิบายสั้นๆ เกี่ยวกับหน้านี้',
+      ctaText: 'ดูรายละเอียดเพิ่มเติม',
+      ctaUrl: '#',
+      imageUrl: '',
+    },
+  },
+  {
+    type: 'rich_text',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'Rich Text',
+    description: 'หัวข้อและเนื้อหาข้อความยาว',
+    icon: Type,
+    defaultProps: {
+      heading: 'หัวข้อเนื้อหา',
+      content: 'เขียนรายละเอียดเนื้อหาที่นี่...',
+      container: 'normal',
+    },
+  },
+  {
+    type: 'two_columns',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'Two Columns',
+    description: 'แบ่ง 2 คอลัมน์ ข้อความคู่กับรูปภาพ',
+    icon: Columns2,
+    defaultProps: {
+      badge: '',
+      heading: 'หัวข้อสองคอลัมน์',
+      content: 'รายละเอียดเนื้อหาประกอบภาพ...',
+      imageUrl: '',
+      imagePosition: 'right',
+    },
+  },
+  {
+    type: 'stats_bar',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'Stats Bar',
+    description: 'แถบตัวเลขสถิติสำคัญ',
+    icon: BarChart3,
+    defaultProps: {
+      title: 'ตัวเลขสำคัญ',
+      items: [
+        { value: '100+', label: 'นักเรียน' },
+        { value: '30+', label: 'บุคลากร' },
+      ],
+    },
+  },
+  {
+    type: 'feature_grid',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'Feature Grid',
+    description: 'การ์ดจุดเด่น / หัวข้อเป็นตาราง',
+    icon: LayoutGrid,
+    defaultProps: {
+      title: 'จุดเด่นของเรา',
+      subtitle: '',
+      columns: 3,
+      items: [
+        { icon: 'Sparkles', title: 'จุดเด่นที่ 1', description: 'คำอธิบายสั้นๆ' },
+        { icon: 'Rocket', title: 'จุดเด่นที่ 2', description: 'คำอธิบายสั้นๆ' },
+        { icon: 'Trophy', title: 'จุดเด่นที่ 3', description: 'คำอธิบายสั้นๆ' },
+      ],
+    },
+  },
+  {
+    type: 'image_gallery',
+    group: 'สื่อและบุคลากร',
+    label: 'Image Gallery',
+    description: 'แกลเลอรีรูปภาพหลายรูปพร้อมคำบรรยาย',
+    icon: Images,
+    defaultProps: {
+      title: 'ภาพกิจกรรม',
+      subtitle: '',
+      columns: 3,
+      images: [{ url: '', caption: '' }],
+    },
+  },
+  {
+    type: 'accordion_faq',
+    group: 'สื่อและบุคลากร',
+    label: 'FAQ (คำถามที่พบบ่อย)',
+    description: 'รายการคำถาม-คำตอบแบบกดเปิดปิดได้',
+    icon: HelpCircle,
+    defaultProps: {
+      title: 'คำถามที่พบบ่อย',
+      subtitle: '',
+      items: [{ question: 'คำถามตัวอย่าง?', answer: 'คำตอบสำหรับคำถามนี้...' }],
+    },
+  },
+  {
+    type: 'person_cards',
+    group: 'สื่อและบุคลากร',
+    label: 'Person Cards',
+    description: 'การ์ดแนะนำบุคคล ทีมงาน หรือผู้เชี่ยวชาญ',
+    icon: Users,
+    defaultProps: {
+      title: 'คณะทำงาน',
+      subtitle: '',
+      members: [{ name: 'ชื่อ-สกุล', role: 'ตำแหน่ง', position: '', photo: '' }],
+    },
+  },
+  {
+    type: 'school_basic_info',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'ข้อมูลพื้นฐานโรงเรียน',
+    description: 'ดึงข้อมูลจากเมนู "ข้อมูลโรงเรียน" อัตโนมัติ',
+    icon: Building2,
+    defaultProps: {},
+  },
+  {
+    type: 'school_history',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'ประวัติโรงเรียน',
+    description: 'แสดงประวัติความเป็นมาจากข้อมูลโรงเรียนอัตโนมัติ',
+    icon: BookOpen,
+    defaultProps: {},
+  },
+  {
+    type: 'school_personnel',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'ทำเนียบบุคลากร',
+    description: 'แสดงโครงสร้างบริหารและครูจากข้อมูลโรงเรียนอัตโนมัติ',
+    icon: UserCheck,
+    defaultProps: {},
+  },
+  {
+    type: 'school_map',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'แผนผังอาคารเรียน (2D/3D)',
+    description: 'แสดงแผนผังโรงเรียนแบบอินเทอร์แอกทีฟ',
+    icon: MapPin,
+    defaultProps: {},
+  },
+  {
+    type: 'callout_banner',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'ประกาศด่วน / CTA',
+    description: 'แถบข้อความไฮไลต์พร้อมสี ไอคอน และปุ่มลิงก์',
+    icon: Megaphone,
+    defaultProps: {
+      badge: 'ประกาศ',
+      heading: 'เปิดรับสมัครนักเรียนใหม่ ประจำปีการศึกษา',
+      description: 'สามารถตรวจสอบรายละเอียดและกรอกใบสมัครออนไลน์ได้ตั้งแต่วันนี้',
+      tone: 'emerald',
+      icon: 'Megaphone',
+      ctaText: 'ดูรายละเอียด',
+      ctaUrl: '#',
+    },
+  },
+  {
+    type: 'document_list',
+    group: 'สื่อและบุคลากร',
+    label: 'รายการเอกสาร / PDF',
+    description: 'รวมประกาศ คำสั่ง ระเบียบการ พร้อมปุ่มเปิดดูและดาวน์โหลด',
+    icon: FileText,
+    defaultProps: {
+      title: 'เอกสารดาวน์โหลด',
+      subtitle: 'รวบรวมประกาศ ระเบียบการ และแบบฟอร์มที่สำคัญ',
+      layout: 'list',
+      items: [{ title: 'ตัวอย่างประกาศ.pdf', description: '', category: 'ทั่วไป', date: '', url: '' }],
+    },
+  },
+  {
+    type: 'quick_links_grid',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'ปุ่มลัดบริการ / ลิงก์',
+    description: 'การ์ดไอคอนพร้อมลิงก์ไปยังระบบหรือหน่วยงานต่างๆ',
+    icon: Link2,
+    defaultProps: {
+      title: 'บริการและลิงก์ที่เกี่ยวข้อง',
+      subtitle: '',
+      columns: 3,
+      items: [
+        { icon: 'Globe', color: 'emerald', title: 'ระบบบริการออนไลน์', description: 'เข้าสู่ระบบบริการสำหรับนักเรียนและครู', url: '#' },
+      ],
+    },
+  },
+  {
+    type: 'news_feed',
+    group: 'สื่อและบุคลากร',
+    label: 'ข่าวสารล่าสุดอัตโนมัติ',
+    description: 'ดึงข่าวล่าสุดจากระบบมาแสดงตามหมวดหมู่และจำนวน',
+    icon: Newspaper,
+    defaultProps: {
+      title: 'ข่าวสารและประชาสัมพันธ์ล่าสุด',
+      subtitle: '',
+      category: '',
+      limit: 6,
+      layout: 'grid',
+    },
+  },
+  {
+    type: 'data_table',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'ตารางข้อมูล',
+    description: 'สร้างตารางกำหนดการ แผนการเรียน หรือข้อมูลเปรียบเทียบ',
+    icon: Table2,
+    defaultProps: {
+      title: 'ตารางข้อมูล',
+      subtitle: '',
+      striped: true,
+      caption: '',
+      headers: ['หัวข้อ', 'รายละเอียด', 'หมายเหตุ'],
+      rows: [['รายการที่ 1', 'ข้อมูลตัวอย่าง', '-']],
+    },
+  },
+  {
+    type: 'video_embed',
+    group: 'สื่อและบุคลากร',
+    label: 'ฝังวิดีโอ (YouTube/FB)',
+    description: 'แสดงวิดีโอแนะนำโรงเรียนหรือคลิปกิจกรรม',
+    icon: Video,
+    defaultProps: {
+      title: '',
+      subtitle: '',
+      url: '',
+      caption: '',
+      aspectRatio: '16/9',
+    },
+  },
+  {
+    type: 'timeline',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'ไทม์ไลน์ / กำหนดการ',
+    description: 'เรียงลำดับขั้นตอน วันที่ หรือเหตุการณ์สำคัญ',
+    icon: Clock,
+    defaultProps: {
+      title: 'กำหนดการสำคัญ',
+      subtitle: '',
+      items: [
+        { date: 'ระยะที่ 1', title: 'เปิดรับสมัคร', description: 'รายละเอียดขั้นตอนและเอกสารที่ต้องใช้' },
+      ],
+    },
+  },
+  {
+    type: 'tabs_section',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'แท็บสลับเนื้อหา',
+    description: 'แบ่งเนื้อหาเป็นหลายแท็บช่วยลดความยาวหน้าเว็บ',
+    icon: FolderKanban,
+    defaultProps: {
+      title: '',
+      subtitle: '',
+      tabs: [
+        { label: 'แท็บที่ 1', heading: 'หัวข้อแท็บที่ 1', content: 'รายละเอียดเนื้อหาในแท็บแรก...' },
+        { label: 'แท็บที่ 2', heading: 'หัวข้อแท็บที่ 2', content: 'รายละเอียดเนื้อหาในแท็บที่สอง...' },
+      ],
+    },
+  },
+  {
+    type: 'contact_card',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'ติดต่อ + แผนที่ Google Maps',
+    description: 'ดึงเบอร์โทร อีเมล ที่อยู่โรงเรียน พร้อมฝัง Google Maps',
+    icon: Phone,
+    defaultProps: {
+      title: 'ติดต่อโรงเรียน',
+      subtitle: '',
+      officeHours: 'จันทร์ – ศุกร์ เวลา 08.00 – 16.30 น.',
+      mapEmbedUrl: '',
+      externalMapUrl: '',
+    },
+  },
+  {
+    type: 'spacer_divider',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'ระยะห่าง / เส้นคั่น',
+    description: 'เพิ่มช่องว่างหรือเส้นแบ่งส่วนเพื่อจัดจังหวะหน้าเว็บ',
+    icon: Minus,
+    defaultProps: {
+      size: 'md',
+      style: 'solid',
+      label: '',
+    },
+  },
+  {
+    type: 'columns',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'คอลัมน์ซ้อนบล็อก (1–4)',
+    description: 'แบ่ง 1–4 คอลัมน์แล้ววางบล็อกย่อยข้างในได้อย่างอิสระ',
+    icon: LayoutPanelLeft,
+    defaultProps: {
+      layout: '2-equal',
+      gap: 'md',
+      align: 'top',
+      columns: [
+        [{ type: 'rich_text', props: { heading: 'คอลัมน์ซ้าย', content: 'ใส่เนื้อหาที่นี่...', container: 'normal' } }],
+        [{ type: 'rich_text', props: { heading: 'คอลัมน์ขวา', content: 'ใส่เนื้อหาที่นี่...', container: 'normal' } }],
+      ],
+    },
+  },
+];
+
+const BLOCK_MAP = Object.fromEntries(BLOCK_DEFS.map((d) => [d.type, d]));
+const FEATURE_ICONS = [
+  'Sparkles',
+  'Brain',
+  'Rocket',
+  'Trophy',
+  'Book',
+  'Cpu',
+  'Shield',
+  'Users',
+  'GraduationCap',
+  'CheckCircle',
+];
+
+function safeParseBlocks(layoutData) {
+  if (!layoutData) return [];
+  if (Array.isArray(layoutData)) return layoutData;
+  if (typeof layoutData === 'string') {
+    const trimmed = layoutData.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+/**
+ * Generates plain-text searchable fallback content from block array.
+ */
+export function extractTextFromBlocks(layoutData) {
+  const blocks = safeParseBlocks(layoutData);
+  const parts = [];
+  for (const b of blocks) {
+    const p = b?.props || {};
+    if (p.heading) parts.push(p.heading);
+    if (p.title) parts.push(p.title);
+    if (p.subheading) parts.push(p.subheading);
+    if (p.subtitle) parts.push(p.subtitle);
+    if (p.content) parts.push(p.content);
+    if (Array.isArray(p.items)) {
+      for (const it of p.items) {
+        if (it.title) parts.push(it.title);
+        if (it.description) parts.push(it.description);
+        if (it.question) parts.push(it.question);
+        if (it.answer) parts.push(it.answer);
+        if (it.label) parts.push(`${it.value || ''} ${it.label}`.trim());
+      }
+    }
+    if (Array.isArray(p.members)) {
+      for (const m of p.members) {
+        if (m.name) parts.push(`${m.name} ${m.role || ''}`.trim());
+      }
+    }
+  }
+  return parts.filter(Boolean).join('\n');
+}
+
+/**
+ * Converts legacy Markdown content into unified block JSON array so old Posts & Pages
+ * open seamlessly inside VisualBlockEditor without losing any text, images, or PDFs.
+ */
+export function convertMarkdownToUnifiedBlocks(markdown = '') {
+  if (!markdown || typeof markdown !== 'string' || !markdown.trim()) return [];
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const blocks = [];
+  let textBuf = [];
+  let currentHeading = '';
+  let imgBuf = [];
+  let docBuf = [];
+
+  const flushText = () => {
+    const txt = textBuf.join('\n').trim();
+    if (currentHeading || txt) {
+      blocks.push({
+        type: 'rich_text',
+        props: { heading: currentHeading, content: txt, container: 'normal' },
+      });
+      currentHeading = '';
+      textBuf = [];
+    }
+  };
+  const flushImages = () => {
+    if (imgBuf.length > 0) {
+      blocks.push({
+        type: 'image_gallery',
+        props: {
+          title: '',
+          subtitle: '',
+          columns: imgBuf.length === 1 ? 2 : imgBuf.length === 2 ? 2 : 3,
+          images: [...imgBuf],
+        },
+      });
+      imgBuf = [];
+    }
+  };
+  const flushDocs = () => {
+    if (docBuf.length > 0) {
+      blocks.push({
+        type: 'document_list',
+        props: { title: 'เอกสารแนบ', subtitle: '', layout: 'list', items: [...docBuf] },
+      });
+      docBuf = [];
+    }
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+
+    const explicitPdf = trimmed.match(/^[@!]\[pdf(?::(.*?))?\]\((.*?)\)$/i);
+    if (explicitPdf) {
+      flushText();
+      flushImages();
+      docBuf.push({
+        title: (explicitPdf[1] || 'เอกสารแนบ').trim(),
+        description: '',
+        category: '',
+        date: '',
+        url: (explicitPdf[2] || '').trim(),
+      });
+      continue;
+    }
+    const standalonePdf =
+      trimmed.match(/^\[(.*?)\]\((.*?\.pdf(?:\?[^)]*)?)\)$/i) ||
+      trimmed.match(/^\[(.*?\.pdf)\]\((.*?)\)$/i);
+    if (standalonePdf) {
+      flushText();
+      flushImages();
+      docBuf.push({
+        title: standalonePdf[1].trim(),
+        description: '',
+        category: '',
+        date: '',
+        url: standalonePdf[2].trim(),
+      });
+      continue;
+    }
+    const imgMatch = trimmed.match(/^!\[(.*?)\]\((.*?)\)$/);
+    if (imgMatch) {
+      flushText();
+      flushDocs();
+      imgBuf.push({ url: imgMatch[2] || '', caption: imgMatch[1] || '', alt: imgMatch[1] || '' });
+      continue;
+    }
+    if (trimmed === '---') {
+      flushText();
+      flushImages();
+      flushDocs();
+      blocks.push({ type: 'spacer_divider', props: { size: 'md', style: 'solid', label: '' } });
+      continue;
+    }
+    const hMatch = trimmed.match(/^#{1,3}\s+(.*)$/);
+    if (hMatch) {
+      flushText();
+      flushImages();
+      flushDocs();
+      currentHeading = hMatch[1].trim();
+      continue;
+    }
+    if (trimmed === '') {
+      flushImages();
+      flushDocs();
+      if (textBuf.length > 0) textBuf.push('');
+      continue;
+    }
+    flushImages();
+    flushDocs();
+    textBuf.push(rawLine);
+  }
+  flushText();
+  flushImages();
+  flushDocs();
+  return blocks;
+}
+
+function getBlockSummary(block) {
+  const p = block?.props || {};
+  return p.heading || p.title || p.badge || (p.content ? p.content.slice(0, 48) : '') || '';
+}
+
+const SCHOOL_DATA_LINKS = {
+  school_basic_info: { section: 'profile', label: 'แก้ไขตรา/เอกลักษณ์/คำขวัญโรงเรียน' },
+  school_history: { section: 'profile', label: 'แก้ไขประวัติโรงเรียน' },
+  school_personnel: { section: 'personnel', label: 'แก้ไขโครงสร้างและบุคลากร' },
+  school_map: { section: 'map', label: 'แก้ไขแผนที่โรงเรียน 3D' },
+};
+
+export default function VisualBlockEditor({
+  value = '[]',
+  onChange,
+  siteSettings,
+  token,
+  mediaList = [],
+  onMediaUploaded,
+  showNotification,
+  onNavigateSchoolData,
+}) {
+  const [mode, setMode] = useState('split'); // 'split' | 'visual' | 'preview' | 'json'
+  const [blocks, setBlocks] = useState(() => safeParseBlocks(value));
+  const [lastSynced, setLastSynced] = useState(value);
+  const [expandedIndex, setExpandedIndex] = useState(0);
+  const [inserterOpen, setInserterOpen] = useState(false);
+  const [jsonText, setJsonText] = useState(() => {
+    const parsed = safeParseBlocks(value);
+    return JSON.stringify(parsed, null, 2);
+  });
+  const [jsonError, setJsonError] = useState('');
+  const [uploadingDocKey, setUploadingDocKey] = useState(null);
+  const [openStyleIdx, setOpenStyleIdx] = useState(-1);
+
+  if (value !== lastSynced) {
+    setLastSynced(value);
+    const parsed = safeParseBlocks(value);
+    setBlocks(parsed);
+    setJsonText(JSON.stringify(parsed, null, 2));
+    setJsonError('');
+  }
+
+  const commit = (nextBlocks) => {
+    setBlocks(nextBlocks);
+    const serialized = JSON.stringify(nextBlocks);
+    setLastSynced(serialized);
+    setJsonText(JSON.stringify(nextBlocks, null, 2));
+    setJsonError('');
+    onChange?.(serialized);
+  };
+
+  const addBlock = (type) => {
+    const def = BLOCK_MAP[type];
+    const next = [
+      ...blocks,
+      { type, props: JSON.parse(JSON.stringify(def?.defaultProps || {})) },
+    ];
+    commit(next);
+    setExpandedIndex(next.length - 1);
+    setInserterOpen(false);
+  };
+
+  const updateBlockProps = (idx, patch) => {
+    const next = blocks.map((b, i) =>
+      i === idx ? { ...b, props: { ...(b.props || {}), ...patch } } : b
+    );
+    commit(next);
+  };
+
+  const updateBlockStyle = (idx, patch) => {
+    const next = blocks.map((b, i) => {
+      if (i !== idx) return b;
+      const merged = { ...(b.style || {}), ...patch };
+      // Clean empty/default keys to keep JSON tidy
+      if (!merged.bg || merged.bg === 'none') delete merged.bg;
+      if (!merged.width || merged.width === 'default') delete merged.width;
+      if (!merged.padding || merged.padding === 'default') delete merged.padding;
+      if (!merged.anchorId) delete merged.anchorId;
+      if (!merged.hideOnMobile) delete merged.hideOnMobile;
+      if (!merged.hideOnDesktop) delete merged.hideOnDesktop;
+      const copy = { ...b };
+      if (Object.keys(merged).length > 0) {
+        copy.style = merged;
+      } else {
+        delete copy.style;
+      }
+      return copy;
+    });
+    commit(next);
+  };
+
+  const moveBlock = (idx, dir) => {
+    const target = idx + dir;
+    if (target < 0 || target >= blocks.length) return;
+    const next = [...blocks];
+    const [item] = next.splice(idx, 1);
+    next.splice(target, 0, item);
+    commit(next);
+    setExpandedIndex(target);
+  };
+
+  const duplicateBlock = (idx) => {
+    const copy = JSON.parse(JSON.stringify(blocks[idx]));
+    const next = [...blocks];
+    next.splice(idx + 1, 0, copy);
+    commit(next);
+    setExpandedIndex(idx + 1);
+  };
+
+  const deleteBlock = (idx) => {
+    const next = blocks.filter((_, i) => i !== idx);
+    commit(next);
+    setExpandedIndex(next.length > 0 ? Math.min(idx, next.length - 1) : -1);
+  };
+
+  const handleJsonChange = (text) => {
+    setJsonText(text);
+    try {
+      const parsed = JSON.parse(text);
+      if (!Array.isArray(parsed)) {
+        setJsonError('JSON ต้องเป็น Array ของบล็อก เช่น [ { "type": "rich_text", "props": {} } ]');
+        return;
+      }
+      setJsonError('');
+      setBlocks(parsed);
+      const serialized = JSON.stringify(parsed);
+      setLastSynced(serialized);
+      onChange?.(serialized);
+    } catch (err) {
+      setJsonError(`รูปแบบ JSON ไม่ถูกต้อง: ${err.message}`);
+    }
+  };
+
+  const groups = ['เลย์เอาต์และเนื้อหา', 'สื่อและบุคลากร', 'ข้อมูลโรงเรียนอัตโนมัติ'];
+
+  const renderBlockFields = (block, idx) => {
+    const p = block.props || {};
+    const update = (patch) => updateBlockProps(idx, patch);
+    const pickerProps = { token, mediaList, onMediaUploaded, showNotification };
+
+    const inputCls =
+      'w-full py-2 px-3 bg-neutral-50 rounded-lg border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none';
+    const labelCls = 'block text-[11px] font-semibold text-neutral-600 mb-1';
+
+    switch (block.type) {
+      case 'hero_banner':
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>รูปแบบการแสดงผล</label>
+                <select
+                  value={p.variant || 'split'}
+                  onChange={(e) => update({ variant: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="split">2 คอลัมน์ (ข้อความซ้าย / รูปขวา)</option>
+                  <option value="centered">จัดกึ่งกลาง (Centered)</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>ป้ายกำกับด้านบน (Badge)</label>
+                <input
+                  type="text"
+                  value={p.badge || ''}
+                  onChange={(e) => update({ badge: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>หัวข้อหลัก (Heading)</label>
+              <input
+                type="text"
+                value={p.heading || ''}
+                onChange={(e) => update({ heading: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>คำอธิบายรอง (Subheading)</label>
+              <textarea
+                rows={2}
+                value={p.subheading || ''}
+                onChange={(e) => update({ subheading: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>ข้อความปุ่ม (CTA Text)</label>
+                <input
+                  type="text"
+                  value={p.ctaText || ''}
+                  onChange={(e) => update({ ctaText: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ลิงก์ปุ่ม (CTA URL)</label>
+                <input
+                  type="text"
+                  value={p.ctaUrl || ''}
+                  onChange={(e) => update({ ctaUrl: e.target.value })}
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+            </div>
+            <AdminImagePickerField
+              label="รูปภาพประกอบ (Image URL)"
+              value={p.imageUrl || ''}
+              onChange={(url) => update({ imageUrl: url })}
+              previewShape="banner"
+              {...pickerProps}
+            />
+          </div>
+        );
+
+      case 'rich_text':
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className={labelCls}>หัวข้อ (Heading)</label>
+                <input
+                  type="text"
+                  value={p.heading || ''}
+                  onChange={(e) => update({ heading: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ความกว้างกล่อง</label>
+                <select
+                  value={p.container || 'normal'}
+                  onChange={(e) => update({ container: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="normal">ปกติ (Normal)</option>
+                  <option value="narrow">แคบอ่านง่าย (Narrow)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>เนื้อหาข้อความ</label>
+              <textarea
+                rows={5}
+                value={p.content || ''}
+                onChange={(e) => update({ content: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+          </div>
+        );
+
+      case 'two_columns':
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>ตำแหน่งรูปภาพ</label>
+                <select
+                  value={p.imagePosition || 'right'}
+                  onChange={(e) => update({ imagePosition: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="right">รูปอยู่ด้านขวา</option>
+                  <option value="left">รูปอยู่ด้านซ้าย</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>ป้ายกำกับ (Badge)</label>
+                <input
+                  type="text"
+                  value={p.badge || ''}
+                  onChange={(e) => update({ badge: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>หัวข้อ</label>
+              <input
+                type="text"
+                value={p.heading || ''}
+                onChange={(e) => update({ heading: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>เนื้อหา</label>
+              <textarea
+                rows={4}
+                value={p.content || ''}
+                onChange={(e) => update({ content: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <AdminImagePickerField
+              label="รูปภาพประกอบ"
+              value={p.imageUrl || ''}
+              onChange={(url) => update({ imageUrl: url })}
+              previewShape="banner"
+              {...pickerProps}
+            />
+          </div>
+        );
+
+      case 'stats_bar': {
+        const items = Array.isArray(p.items) ? p.items : [];
+        return (
+          <div className="space-y-3">
+            <div>
+              <label className={labelCls}>หัวข้อแถบสถิติ (ไม่บังคับ)</label>
+              <input
+                type="text"
+                value={p.title || ''}
+                onChange={(e) => update({ title: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className={labelCls}>รายการตัวเลข</label>
+              {items.map((item, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="ค่า เช่น 500+"
+                    value={item.value || ''}
+                    onChange={(e) => {
+                      const next = items.map((it, j) =>
+                        j === i ? { ...it, value: e.target.value } : it
+                      );
+                      update({ items: next });
+                    }}
+                    className={`${inputCls} w-28 font-bold`}
+                  />
+                  <input
+                    type="text"
+                    placeholder="คำอธิบาย เช่น นักเรียนทั้งหมด"
+                    value={item.label || ''}
+                    onChange={(e) => {
+                      const next = items.map((it, j) =>
+                        j === i ? { ...it, label: e.target.value } : it
+                      );
+                      update({ items: next });
+                    }}
+                    className={inputCls}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => update({ items: items.filter((_, j) => j !== i) })}
+                    className="p-1.5 text-neutral-400 hover:text-red-600 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => update({ items: [...items, { value: '', label: '' }] })}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มตัวเลขสถิติ
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      case 'feature_grid': {
+        const items = Array.isArray(p.items) ? p.items : [];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className={labelCls}>หัวข้อ</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>จำนวนคอลัมน์</label>
+                <select
+                  value={p.columns || 3}
+                  onChange={(e) => update({ columns: Number(e.target.value) })}
+                  className={inputCls}
+                >
+                  <option value={2}>2 คอลัมน์</option>
+                  <option value={3}>3 คอลัมน์</option>
+                  <option value={4}>4 คอลัมน์</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>คำอธิบายรอง</label>
+              <input
+                type="text"
+                value={p.subtitle || ''}
+                onChange={(e) => update({ subtitle: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className={labelCls}>รายการการ์ดจุดเด่น</label>
+              {items.map((item, i) => (
+                <div
+                  key={i}
+                  className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={item.icon || 'Sparkles'}
+                      onChange={(e) => {
+                        const next = items.map((it, j) =>
+                          j === i ? { ...it, icon: e.target.value } : it
+                        );
+                        update({ items: next });
+                      }}
+                      className={`${inputCls} w-36`}
+                    >
+                      {FEATURE_ICONS.map((ic) => (
+                        <option key={ic} value={ic}>
+                          {ic}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="ชื่อจุดเด่น"
+                      value={item.title || ''}
+                      onChange={(e) => {
+                        const next = items.map((it, j) =>
+                          j === i ? { ...it, title: e.target.value } : it
+                        );
+                        update({ items: next });
+                      }}
+                      className={inputCls}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => update({ items: items.filter((_, j) => j !== i) })}
+                      className="p-1.5 text-neutral-400 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="คำอธิบายสั้นๆ"
+                    value={item.description || ''}
+                    onChange={(e) => {
+                      const next = items.map((it, j) =>
+                        j === i ? { ...it, description: e.target.value } : it
+                      );
+                      update({ items: next });
+                    }}
+                    className={inputCls}
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  update({
+                    items: [...items, { icon: 'Sparkles', title: '', description: '' }],
+                  })
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มการ์ด
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      case 'image_gallery': {
+        const images = Array.isArray(p.images) ? p.images : [];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className={labelCls}>หัวข้อแกลเลอรี</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>จำนวนคอลัมน์</label>
+                <select
+                  value={p.columns || 3}
+                  onChange={(e) => update({ columns: Number(e.target.value) })}
+                  className={inputCls}
+                >
+                  <option value={2}>2 รูป/แถว</option>
+                  <option value={3}>3 รูป/แถว</option>
+                  <option value={4}>4 รูป/แถว</option>
+                </select>
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              {images.map((img, i) => (
+                <div
+                  key={i}
+                  className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1">
+                      <AdminImagePickerField
+                        label={`รูปภาพที่ ${i + 1}`}
+                        value={img.url || ''}
+                        onChange={(url) => {
+                          const next = images.map((it, j) => (j === i ? { ...it, url } : it));
+                          update({ images: next });
+                        }}
+                        previewShape="banner"
+                        {...pickerProps}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => update({ images: images.filter((_, j) => j !== i) })}
+                      className="p-1.5 text-neutral-400 hover:text-red-600 cursor-pointer mt-5"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="คำบรรยายใต้ภาพ (Caption)"
+                    value={img.caption || ''}
+                    onChange={(e) => {
+                      const next = images.map((it, j) =>
+                        j === i ? { ...it, caption: e.target.value } : it
+                      );
+                      update({ images: next });
+                    }}
+                    className={inputCls}
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => update({ images: [...images, { url: '', caption: '' }] })}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มรูปภาพ
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      case 'accordion_faq': {
+        const items = Array.isArray(p.items) ? p.items : [];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>หัวข้อ</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>คำอธิบายรอง</label>
+                <input
+                  type="text"
+                  value={p.subtitle || ''}
+                  onChange={(e) => update({ subtitle: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              {items.map((item, i) => (
+                <div
+                  key={i}
+                  className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder={`คำถามที่ ${i + 1}`}
+                      value={item.question || ''}
+                      onChange={(e) => {
+                        const next = items.map((it, j) =>
+                          j === i ? { ...it, question: e.target.value } : it
+                        );
+                        update({ items: next });
+                      }}
+                      className={`${inputCls} font-semibold`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => update({ items: items.filter((_, j) => j !== i) })}
+                      className="p-1.5 text-neutral-400 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder="คำตอบ..."
+                    value={item.answer || ''}
+                    onChange={(e) => {
+                      const next = items.map((it, j) =>
+                        j === i ? { ...it, answer: e.target.value } : it
+                      );
+                      update({ items: next });
+                    }}
+                    className={inputCls}
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => update({ items: [...items, { question: '', answer: '' }] })}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มคำถาม
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      case 'person_cards': {
+        const members = Array.isArray(p.members) ? p.members : [];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>หัวข้อ</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>คำอธิบายรอง</label>
+                <input
+                  type="text"
+                  value={p.subtitle || ''}
+                  onChange={(e) => update({ subtitle: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              {members.map((m, i) => (
+                <div
+                  key={i}
+                  className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-neutral-500">
+                      บุคคลที่ {i + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => update({ members: members.filter((_, j) => j !== i) })}
+                      className="p-1 text-neutral-400 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      placeholder="ชื่อ-สกุล"
+                      value={m.name || ''}
+                      onChange={(e) => {
+                        const next = members.map((it, j) =>
+                          j === i ? { ...it, name: e.target.value } : it
+                        );
+                        update({ members: next });
+                      }}
+                      className={inputCls}
+                    />
+                    <input
+                      type="text"
+                      placeholder="บทบาท/ตำแหน่ง (เช่น ผู้อำนวยการ)"
+                      value={m.role || ''}
+                      onChange={(e) => {
+                        const next = members.map((it, j) =>
+                          j === i ? { ...it, role: e.target.value } : it
+                        );
+                        update({ members: next });
+                      }}
+                      className={inputCls}
+                    />
+                    <input
+                      type="text"
+                      placeholder="วิทยฐานะ/รายละเอียดเพิ่มเติม"
+                      value={m.position || ''}
+                      onChange={(e) => {
+                        const next = members.map((it, j) =>
+                          j === i ? { ...it, position: e.target.value } : it
+                        );
+                        update({ members: next });
+                      }}
+                      className={inputCls}
+                    />
+                    <input
+                      type="text"
+                      placeholder="กลุ่มงาน/ฝ่าย (เช่น ผู้บริหารสถานศึกษา)"
+                      value={m.group || ''}
+                      onChange={(e) => {
+                        const next = members.map((it, j) =>
+                          j === i ? { ...it, group: e.target.value } : it
+                        );
+                        update({ members: next });
+                      }}
+                      className={inputCls}
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder="คำขวัญ / วิสัยทัศน์ / คำอธิบายสั้นๆ (Quote)"
+                    value={m.quote || ''}
+                    onChange={(e) => {
+                      const next = members.map((it, j) =>
+                        j === i ? { ...it, quote: e.target.value } : it
+                      );
+                      update({ members: next });
+                    }}
+                    className={inputCls}
+                  />
+                  <AdminImagePickerField
+                    label="รูปถ่าย"
+                    value={m.photo || ''}
+                    onChange={(photo) => {
+                      const next = members.map((it, j) => (j === i ? { ...it, photo } : it));
+                      update({ members: next });
+                    }}
+                    previewShape="portrait"
+                    {...pickerProps}
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  update({
+                    members: [
+                      ...members,
+                      { name: '', role: '', position: '', group: '', quote: '', photo: '' },
+                    ],
+                  })
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มบุคคล
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      case 'school_basic_info': {
+        let profile = {};
+        try {
+          profile = siteSettings?.school_profile_json
+            ? JSON.parse(siteSettings.school_profile_json)
+            : {};
+        } catch {
+          profile = {};
+        }
+        const colorsObj = p.colors || {};
+        const paliObj = p.paliMotto || {};
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>หัวข้อหลัก</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  placeholder="ข้อมูลพื้นฐานโรงเรียน"
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>คำอธิบายรอง</label>
+                <input
+                  type="text"
+                  value={p.subtitle || ''}
+                  placeholder={profile.subtitle || siteSettings?.school_subtitle || ''}
+                  onChange={(e) => update({ subtitle: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>ชื่อเต็มโรงเรียน</label>
+                <input
+                  type="text"
+                  value={p.schoolFullName || ''}
+                  placeholder={profile.schoolFullName || siteSettings?.school_name || ''}
+                  onChange={(e) => update({ schoolFullName: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>อักษรย่อ</label>
+                <input
+                  type="text"
+                  value={p.abbreviation ?? ''}
+                  placeholder={profile.abbreviation || siteSettings?.school_short_name || ''}
+                  onChange={(e) => update({ abbreviation: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-neutral-100 space-y-2.5">
+              <div className="text-[11px] font-bold text-neutral-700">ตราสัญลักษณ์โรงเรียน</div>
+              <AdminImagePickerField
+                label="ตราโรงเรียน (2D Graphic)"
+                value={p.emblem2d || ''}
+                placeholder={profile.emblem2d || siteSettings?.logo_url || '/images/placeholder-logo.svg'}
+                onChange={(url) => update({ emblem2d: url })}
+                previewShape="square"
+                {...pickerProps}
+              />
+              <AdminImagePickerField
+                label="ตราโรงเรียน (3D / รูปที่สอง - เว้นว่างได้)"
+                value={p.emblem3d || ''}
+                placeholder={profile.emblem3d || ''}
+                onChange={(url) => update({ emblem3d: url })}
+                previewShape="square"
+                {...pickerProps}
+              />
+              <div>
+                <label className={labelCls}>ความหมายตราสัญลักษณ์</label>
+                <textarea
+                  rows={2}
+                  value={p.emblemMeaning || ''}
+                  placeholder={profile.emblemMeaning || ''}
+                  onChange={(e) => update({ emblemMeaning: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-neutral-100 space-y-2.5">
+              <div className="text-[11px] font-bold text-neutral-700">อัตลักษณ์ คำขวัญ และวิสัยทัศน์</div>
+              <div>
+                <label className={labelCls}>สีประจำโรงเรียน</label>
+                <input
+                  type="text"
+                  value={colorsObj.primary || ''}
+                  placeholder={profile.colors?.primary || 'เช่น เขียว - ขาว'}
+                  onChange={(e) =>
+                    update({ colors: { ...colorsObj, primary: e.target.value } })
+                  }
+                  className={inputCls}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className={labelCls}>คติพจน์ (บาลี/หลัก)</label>
+                  <input
+                    type="text"
+                    value={paliObj.pali || ''}
+                    placeholder={profile.paliMotto?.pali || ''}
+                    onChange={(e) =>
+                      update({ paliMotto: { ...paliObj, pali: e.target.value } })
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>ความหมายคติพจน์</label>
+                  <input
+                    type="text"
+                    value={paliObj.meaning || ''}
+                    placeholder={profile.paliMotto?.meaning || ''}
+                    onChange={(e) =>
+                      update({ paliMotto: { ...paliObj, meaning: e.target.value } })
+                    }
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>คำขวัญโรงเรียน</label>
+                <input
+                  type="text"
+                  value={p.motto || ''}
+                  placeholder={profile.basicMotto || profile.motto || siteSettings?.school_motto || ''}
+                  onChange={(e) => update({ motto: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>วิสัยทัศน์</label>
+                <textarea
+                  rows={2}
+                  value={p.vision || ''}
+                  placeholder={profile.vision || siteSettings?.school_vision || ''}
+                  onChange={(e) => update({ vision: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ที่ตั้ง / เขตพื้นที่บริการ</label>
+                <input
+                  type="text"
+                  value={p.serviceLocation || ''}
+                  placeholder={profile.serviceLocation || siteSettings?.school_address || ''}
+                  onChange={(e) => update({ serviceLocation: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            {onNavigateSchoolData && (
+              <div className="pt-2 border-t border-neutral-100 flex items-center justify-between gap-2 text-[11px] text-neutral-500">
+                <span>ค่าที่เว้นว่างจะดึงจาก &ldquo;ข้อมูลโรงเรียน&rdquo; อัตโนมัติ</span>
+                <button
+                  type="button"
+                  onClick={() => onNavigateSchoolData('profile')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold cursor-pointer"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span>แก้ไขข้อมูลกลาง</span>
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      case 'school_history': {
+        let profile = {};
+        try {
+          profile = siteSettings?.school_profile_json
+            ? JSON.parse(siteSettings.school_profile_json)
+            : {};
+        } catch {
+          profile = {};
+        }
+        const paragraphs = Array.isArray(p.historyParagraphs)
+          ? p.historyParagraphs
+          : Array.isArray(profile.historyParagraphs)
+          ? profile.historyParagraphs
+          : [''];
+        const missions = Array.isArray(p.missions)
+          ? p.missions
+          : Array.isArray(profile.missions)
+          ? profile.missions
+          : [''];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>หัวข้อหลัก</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  placeholder="ประวัติความเป็นมาและวิสัยทัศน์"
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ป้ายกำกับด้านบน (Badge)</label>
+                <input
+                  type="text"
+                  value={p.badge || ''}
+                  placeholder={profile.badge || ''}
+                  onChange={(e) => update({ badge: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>คำอธิบายรอง</label>
+              <input
+                type="text"
+                value={p.subtitle || ''}
+                placeholder={profile.historySubtitle || ''}
+                onChange={(e) => update({ subtitle: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+
+            <div className="pt-2 border-t border-neutral-100 space-y-2">
+              <label className={labelCls}>ย่อหน้าประวัติความเป็นมา</label>
+              {paragraphs.map((para, i) => (
+                <div key={i} className="flex items-start gap-1.5">
+                  <textarea
+                    rows={2}
+                    value={para}
+                    onChange={(e) => {
+                      const next = [...paragraphs];
+                      next[i] = e.target.value;
+                      update({ historyParagraphs: next });
+                    }}
+                    className={inputCls}
+                    placeholder={`ย่อหน้าที่ ${i + 1}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      update({
+                        historyParagraphs: paragraphs.filter((_, j) => j !== i),
+                      })
+                    }
+                    className="p-1.5 text-neutral-400 hover:text-red-600 cursor-pointer mt-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => update({ historyParagraphs: [...paragraphs, ''] })}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มย่อหน้า
+              </button>
+            </div>
+
+            <div className="pt-2 border-t border-neutral-100 space-y-2.5">
+              <div>
+                <label className={labelCls}>วิสัยทัศน์ (Vision)</label>
+                <textarea
+                  rows={2}
+                  value={p.vision || ''}
+                  placeholder={profile.vision || siteSettings?.school_vision || ''}
+                  onChange={(e) => update({ vision: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>คำขวัญ (Motto)</label>
+                <input
+                  type="text"
+                  value={p.motto || ''}
+                  placeholder={profile.motto || siteSettings?.school_motto || ''}
+                  onChange={(e) => update({ motto: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-neutral-100 space-y-2">
+              <label className={labelCls}>พันธกิจ (Missions)</label>
+              {missions.map((m, i) => (
+                <div key={i} className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={m}
+                    onChange={(e) => {
+                      const next = [...missions];
+                      next[i] = e.target.value;
+                      update({ missions: next });
+                    }}
+                    className={inputCls}
+                    placeholder={`พันธกิจข้อที่ ${i + 1}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      update({ missions: missions.filter((_, j) => j !== i) })
+                    }
+                    className="p-1.5 text-neutral-400 hover:text-red-600 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => update({ missions: [...missions, ''] })}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มพันธกิจ
+              </button>
+            </div>
+
+            {onNavigateSchoolData && (
+              <div className="pt-2 border-t border-neutral-100 flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => onNavigateSchoolData('profile')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span>แก้ไขไทม์ไลน์/ข้อมูลกลางเพิ่มเติม</span>
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      case 'school_personnel':
+      case 'school_map': {
+        const linkInfo = SCHOOL_DATA_LINKS[block.type];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>หัวข้อกำหนดเอง</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>คำอธิบายรองกำหนดเอง</label>
+                <input
+                  type="text"
+                  value={p.subtitle || ''}
+                  onChange={(e) => update({ subtitle: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70 text-[11px] text-emerald-800 leading-relaxed space-y-2">
+              <div>
+                รายการบุคลากรและอาคารแผนที่ 3D จัดการแบบตารางเฉพาะทางในแท็บ{' '}
+                <strong>&ldquo;ข้อมูลโรงเรียน&rdquo;</strong> และแสดงผลสดทางด้านขวา
+              </div>
+              {onNavigateSchoolData && linkInfo && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateSchoolData(linkInfo.section)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition cursor-pointer shadow-2xs"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{linkInfo.label}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      case 'callout_banner':
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className={labelCls}>โทนสี</label>
+                <select
+                  value={p.tone || 'emerald'}
+                  onChange={(e) => update({ tone: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="emerald">เขียวโรงเรียน (Emerald)</option>
+                  <option value="amber">เหลืองแจ้งเตือน (Amber)</option>
+                  <option value="blue">ฟ้าประชาสัมพันธ์ (Blue)</option>
+                  <option value="red">แดงด่วนมาก (Red)</option>
+                  <option value="dark">เข้มทันสมัย (Dark)</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>ไอคอน</label>
+                <select
+                  value={p.icon || 'Megaphone'}
+                  onChange={(e) => update({ icon: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="Megaphone">โทรโข่ง (Megaphone)</option>
+                  <option value="AlertTriangle">เตือน (AlertTriangle)</option>
+                  <option value="Info">ข้อมูล (Info)</option>
+                  <option value="CheckCircle2">สำเร็จ (CheckCircle)</option>
+                  <option value="Sparkles">เด่น (Sparkles)</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>ป้ายกำกับ (Badge)</label>
+                <input
+                  type="text"
+                  value={p.badge || ''}
+                  onChange={(e) => update({ badge: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>หัวข้อประกาศ</label>
+              <input
+                type="text"
+                value={p.heading || ''}
+                onChange={(e) => update({ heading: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>รายละเอียด</label>
+              <textarea
+                rows={2}
+                value={p.description || ''}
+                onChange={(e) => update({ description: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>ข้อความปุ่ม (CTA)</label>
+                <input
+                  type="text"
+                  value={p.ctaText || ''}
+                  onChange={(e) => update({ ctaText: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ลิงก์ปุ่ม (URL)</label>
+                <input
+                  type="text"
+                  value={p.ctaUrl || ''}
+                  onChange={(e) => update({ ctaUrl: e.target.value })}
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'document_list': {
+        const items = Array.isArray(p.items) ? p.items : [];
+        const handleUploadDoc = async (file, itemIdx) => {
+          if (!file) return;
+          const key = `${idx}-${itemIdx}`;
+          setUploadingDocKey(key);
+          try {
+            const fd = new FormData();
+            fd.append('file', file);
+            const res = await uploadMedia(fd, token);
+            if (!res?.url) throw new Error('ไม่ได้รับ URL ไฟล์จากเซิร์ฟเวอร์');
+            onMediaUploaded?.(res);
+            const cleanName = (file.name || '').replace(/\.pdf$/i, '');
+            const next = items.map((it, j) =>
+              j === itemIdx
+                ? { ...it, url: res.url, title: it.title && !it.title.startsWith('ตัวอย่าง') ? it.title : cleanName }
+                : it
+            );
+            update({ items: next });
+            showNotification?.('อัปโหลดเอกสารสำเร็จ');
+          } catch (err) {
+            showNotification?.(err.message || 'อัปโหลดเอกสารไม่สำเร็จ', 'error');
+          } finally {
+            setUploadingDocKey(null);
+          }
+        };
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="sm:col-span-2">
+                <label className={labelCls}>หัวข้อ</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>รูปแบบการแสดงผล</label>
+                <select
+                  value={p.layout || 'list'}
+                  onChange={(e) => update({ layout: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="list">รายการแถว (List)</option>
+                  <option value="grid">การ์ด 2 คอลัมน์ (Grid)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>คำอธิบายรอง</label>
+              <input
+                type="text"
+                value={p.subtitle || ''}
+                onChange={(e) => update({ subtitle: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div className="space-y-2.5">
+              {items.map((doc, i) => (
+                <div
+                  key={i}
+                  className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-neutral-500">เอกสารที่ {i + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() => update({ items: items.filter((_, j) => j !== i) })}
+                      className="p-1 text-neutral-400 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="ชื่อเอกสาร"
+                    value={doc.title || ''}
+                    onChange={(e) =>
+                      update({
+                        items: items.map((it, j) => (j === i ? { ...it, title: e.target.value } : it)),
+                      })
+                    }
+                    className={inputCls}
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      placeholder="หมวดหมู่ (เช่น วิชาการ, ITA)"
+                      value={doc.category || ''}
+                      onChange={(e) =>
+                        update({
+                          items: items.map((it, j) => (j === i ? { ...it, category: e.target.value } : it)),
+                        })
+                      }
+                      className={inputCls}
+                    />
+                    <input
+                      type="text"
+                      placeholder="วันที่ (เช่น 12 ธ.ค. 2569)"
+                      value={doc.date || ''}
+                      onChange={(e) =>
+                        update({
+                          items: items.map((it, j) => (j === i ? { ...it, date: e.target.value } : it)),
+                        })
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="URL ไฟล์ (/uploads/...pdf)"
+                      value={doc.url || ''}
+                      onChange={(e) =>
+                        update({
+                          items: items.map((it, j) => (j === i ? { ...it, url: e.target.value } : it)),
+                        })
+                      }
+                      className={`${inputCls} font-mono`}
+                    />
+                    <label className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold cursor-pointer shrink-0">
+                      {uploadingDocKey === `${idx}-${i}` ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      <span>อัปโหลด</span>
+                      <input
+                        type="file"
+                        accept=".pdf,application/pdf,.doc,.docx,.xls,.xlsx"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          handleUploadDoc(f, i);
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  update({
+                    items: [...items, { title: '', description: '', category: '', date: '', url: '' }],
+                  })
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มเอกสาร
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      case 'quick_links_grid': {
+        const items = Array.isArray(p.items) ? p.items : [];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="sm:col-span-2">
+                <label className={labelCls}>หัวข้อ</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>จำนวนคอลัมน์</label>
+                <select
+                  value={p.columns || 3}
+                  onChange={(e) => update({ columns: Number(e.target.value) })}
+                  className={inputCls}
+                >
+                  <option value={2}>2 คอลัมน์</option>
+                  <option value={3}>3 คอลัมน์</option>
+                  <option value={4}>4 คอลัมน์</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>คำอธิบายรอง</label>
+              <input
+                type="text"
+                value={p.subtitle || ''}
+                onChange={(e) => update({ subtitle: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div className="space-y-2">
+              {items.map((item, i) => (
+                <div
+                  key={i}
+                  className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={item.icon || 'Globe'}
+                      onChange={(e) =>
+                        update({
+                          items: items.map((it, j) => (j === i ? { ...it, icon: e.target.value } : it)),
+                        })
+                      }
+                      className={`${inputCls} w-32`}
+                    >
+                      {['Globe', 'GraduationCap', 'FileText', 'Users', 'BookOpen', 'Shield', 'Calendar', 'Phone', 'Sparkles', 'Award', 'Building2'].map((ic) => (
+                        <option key={ic} value={ic}>{ic}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={item.color || 'emerald'}
+                      onChange={(e) =>
+                        update({
+                          items: items.map((it, j) => (j === i ? { ...it, color: e.target.value } : it)),
+                        })
+                      }
+                      className={`${inputCls} w-28`}
+                    >
+                      <option value="emerald">เขียว</option>
+                      <option value="blue">ฟ้า</option>
+                      <option value="amber">เหลือง</option>
+                      <option value="purple">ม่วง</option>
+                      <option value="rose">ชมพู/แดง</option>
+                      <option value="slate">เทา</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => update({ items: items.filter((_, j) => j !== i) })}
+                      className="p-1.5 text-neutral-400 hover:text-red-600 cursor-pointer ml-auto"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="ชื่อปุ่มลัด/บริการ"
+                    value={item.title || ''}
+                    onChange={(e) =>
+                      update({
+                        items: items.map((it, j) => (j === i ? { ...it, title: e.target.value } : it)),
+                      })
+                    }
+                    className={inputCls}
+                  />
+                  <input
+                    type="text"
+                    placeholder="คำอธิบายสั้นๆ"
+                    value={item.description || ''}
+                    onChange={(e) =>
+                      update({
+                        items: items.map((it, j) => (j === i ? { ...it, description: e.target.value } : it)),
+                      })
+                    }
+                    className={inputCls}
+                  />
+                  <input
+                    type="text"
+                    placeholder="ลิงก์ปลายทาง (URL)"
+                    value={item.url || ''}
+                    onChange={(e) =>
+                      update({
+                        items: items.map((it, j) => (j === i ? { ...it, url: e.target.value } : it)),
+                      })
+                    }
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  update({
+                    items: [...items, { icon: 'Globe', color: 'emerald', title: '', description: '', url: '#' }],
+                  })
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มปุ่มลัด
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      case 'news_feed':
+        return (
+          <div className="space-y-3">
+            <div>
+              <label className={labelCls}>หัวข้อ</label>
+              <input
+                type="text"
+                value={p.title || ''}
+                onChange={(e) => update({ title: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>คำอธิบายรอง</label>
+              <input
+                type="text"
+                value={p.subtitle || ''}
+                onChange={(e) => update({ subtitle: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className={labelCls}>กรองหมวดหมู่</label>
+                <input
+                  type="text"
+                  placeholder="เว้นว่าง = ทั้งหมด"
+                  value={p.category || ''}
+                  onChange={(e) => update({ category: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>จำนวนข่าว</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={24}
+                  value={p.limit || 6}
+                  onChange={(e) => update({ limit: Number(e.target.value) || 6 })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>รูปแบบ</label>
+                <select
+                  value={p.layout || 'grid'}
+                  onChange={(e) => update({ layout: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="grid">การ์ด (Grid)</option>
+                  <option value="list">รายการ (List)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'data_table': {
+        const headers = Array.isArray(p.headers) ? p.headers : [];
+        const rows = Array.isArray(p.rows) ? p.rows : [];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>หัวข้อตาราง</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>หมายเหตุใต้ตาราง (Caption)</label>
+                <input
+                  type="text"
+                  value={p.caption || ''}
+                  onChange={(e) => update({ caption: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={p.striped !== false}
+                onChange={(e) => update({ striped: e.target.checked })}
+                className="rounded text-emerald-600"
+              />
+              <span>สลับสีแถวให้อ่านง่าย (Striped rows)</span>
+            </label>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className={labelCls}>หัวคอลัมน์ ({headers.length})</label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    update({
+                      headers: [...headers, `คอลัมน์ ${headers.length + 1}`],
+                      rows: rows.map((r) => [...(Array.isArray(r) ? r : []), '']),
+                    })
+                  }
+                  className="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  + เพิ่มคอลัมน์
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {headers.map((h, cIdx) => (
+                  <div key={cIdx} className="flex items-center gap-1 bg-neutral-100 rounded-lg px-2 py-1">
+                    <input
+                      type="text"
+                      value={h}
+                      onChange={(e) =>
+                        update({
+                          headers: headers.map((hv, j) => (j === cIdx ? e.target.value : hv)),
+                        })
+                      }
+                      className="bg-transparent text-xs font-semibold w-24 outline-none"
+                    />
+                    {headers.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          update({
+                            headers: headers.filter((_, j) => j !== cIdx),
+                            rows: rows.map((r) => (Array.isArray(r) ? r.filter((_, j) => j !== cIdx) : [])),
+                          })
+                        }
+                        className="text-neutral-400 hover:text-red-600 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className={labelCls}>แถวข้อมูล ({rows.length})</label>
+              {rows.map((row, rIdx) => {
+                const cells = Array.isArray(row) ? row : [];
+                return (
+                  <div
+                    key={rIdx}
+                    className="p-2 rounded-xl bg-neutral-50 border border-neutral-200 flex items-start gap-2"
+                  >
+                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                      {headers.map((h, cIdx) => (
+                        <input
+                          key={cIdx}
+                          type="text"
+                          placeholder={h}
+                          value={cells[cIdx] ?? ''}
+                          onChange={(e) => {
+                            const nextRow = headers.map((_, j) => (j === cIdx ? e.target.value : cells[j] ?? ''));
+                            update({
+                              rows: rows.map((rv, j) => (j === rIdx ? nextRow : rv)),
+                            });
+                          }}
+                          className={inputCls}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => update({ rows: rows.filter((_, j) => j !== rIdx) })}
+                      className="p-1.5 text-neutral-400 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => update({ rows: [...rows, headers.map(() => '')] })}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มแถว
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      case 'video_embed':
+        return (
+          <div className="space-y-3">
+            <div>
+              <label className={labelCls}>ลิงก์วิดีโอ (YouTube, Facebook, Vimeo หรือไฟล์ .mp4)</label>
+              <input
+                type="text"
+                placeholder="https://www.youtube.com/watch?v=..."
+                value={p.url || ''}
+                onChange={(e) => update({ url: e.target.value })}
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="sm:col-span-2">
+                <label className={labelCls}>หัวข้อ (ไม่บังคับ)</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>อัตราส่วน</label>
+                <select
+                  value={p.aspectRatio || '16/9'}
+                  onChange={(e) => update({ aspectRatio: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="16/9">16:9 (Widescreen)</option>
+                  <option value="4/3">4:3 (Standard)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>คำบรรยายใต้คลิป</label>
+              <input
+                type="text"
+                value={p.caption || ''}
+                onChange={(e) => update({ caption: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+          </div>
+        );
+
+      case 'timeline': {
+        const items = Array.isArray(p.items) ? p.items : [];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>หัวข้อไทม์ไลน์</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>คำอธิบายรอง</label>
+                <input
+                  type="text"
+                  value={p.subtitle || ''}
+                  onChange={(e) => update({ subtitle: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              {items.map((item, i) => (
+                <div
+                  key={i}
+                  className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="วันที่/ช่วงเวลา เช่น พ.ศ. 2569"
+                      value={item.date || ''}
+                      onChange={(e) =>
+                        update({
+                          items: items.map((it, j) => (j === i ? { ...it, date: e.target.value } : it)),
+                        })
+                      }
+                      className={`${inputCls} w-36 font-semibold`}
+                    />
+                    <input
+                      type="text"
+                      placeholder="ชื่อเหตุการณ์"
+                      value={item.title || ''}
+                      onChange={(e) =>
+                        update({
+                          items: items.map((it, j) => (j === i ? { ...it, title: e.target.value } : it)),
+                        })
+                      }
+                      className={inputCls}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => update({ items: items.filter((_, j) => j !== i) })}
+                      className="p-1.5 text-neutral-400 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder="รายละเอียด..."
+                    value={item.description || ''}
+                    onChange={(e) =>
+                      update({
+                        items: items.map((it, j) => (j === i ? { ...it, description: e.target.value } : it)),
+                      })
+                    }
+                    className={inputCls}
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => update({ items: [...items, { date: '', title: '', description: '' }] })}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มรายการ
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      case 'tabs_section': {
+        const tabs = Array.isArray(p.tabs) ? p.tabs : [];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>หัวข้อรวม (ไม่บังคับ)</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>คำอธิบายรอง</label>
+                <input
+                  type="text"
+                  value={p.subtitle || ''}
+                  onChange={(e) => update({ subtitle: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              {tabs.map((tab, i) => (
+                <div
+                  key={i}
+                  className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="ชื่อปุ่มแท็บ"
+                      value={tab.label || ''}
+                      onChange={(e) =>
+                        update({
+                          tabs: tabs.map((t, j) => (j === i ? { ...t, label: e.target.value } : t)),
+                        })
+                      }
+                      className={`${inputCls} w-36 font-bold`}
+                    />
+                    <input
+                      type="text"
+                      placeholder="หัวข้อในแท็บ"
+                      value={tab.heading || ''}
+                      onChange={(e) =>
+                        update({
+                          tabs: tabs.map((t, j) => (j === i ? { ...t, heading: e.target.value } : t)),
+                        })
+                      }
+                      className={inputCls}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => update({ tabs: tabs.filter((_, j) => j !== i) })}
+                      className="p-1.5 text-neutral-400 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <textarea
+                    rows={3}
+                    placeholder="เนื้อหาภายในแท็บ..."
+                    value={tab.content || ''}
+                    onChange={(e) =>
+                      update({
+                        tabs: tabs.map((t, j) => (j === i ? { ...t, content: e.target.value } : t)),
+                      })
+                    }
+                    className={inputCls}
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  update({
+                    tabs: [...tabs, { label: `แท็บที่ ${tabs.length + 1}`, heading: '', content: '' }],
+                  })
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> เพิ่มแท็บ
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      case 'contact_card':
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>หัวข้อ</label>
+                <input
+                  type="text"
+                  value={p.title || ''}
+                  placeholder="ติดต่อโรงเรียน"
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>เวลาทำการ</label>
+                <input
+                  type="text"
+                  value={p.officeHours || ''}
+                  onChange={(e) => update({ officeHours: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>ที่อยู่ (เว้นว่าง = ดึงจากข้อมูลโรงเรียน)</label>
+              <textarea
+                rows={2}
+                value={p.address || ''}
+                placeholder={siteSettings?.school_address || ''}
+                onChange={(e) => update({ address: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>เบอร์โทรศัพท์</label>
+                <input
+                  type="text"
+                  value={p.phone || ''}
+                  placeholder={siteSettings?.school_phone || ''}
+                  onChange={(e) => update({ phone: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>อีเมล</label>
+                <input
+                  type="text"
+                  value={p.email || ''}
+                  placeholder={siteSettings?.school_email || ''}
+                  onChange={(e) => update({ email: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>ลิงก์ฝัง Google Maps (URL หรือวาง &lt;iframe&gt;)</label>
+              <input
+                type="text"
+                placeholder="https://www.google.com/maps/embed?..."
+                value={p.mapEmbedUrl || ''}
+                onChange={(e) => update({ mapEmbedUrl: e.target.value })}
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>ลิงก์เปิดนำทาง Google Maps (ไม่บังคับ)</label>
+              <input
+                type="text"
+                placeholder="https://maps.google.com/..."
+                value={p.externalMapUrl || ''}
+                onChange={(e) => update({ externalMapUrl: e.target.value })}
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+          </div>
+        );
+
+      case 'spacer_divider':
+        return (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className={labelCls}>ความสูงช่องว่าง</label>
+              <select
+                value={p.size || 'md'}
+                onChange={(e) => update({ size: e.target.value })}
+                className={inputCls}
+              >
+                <option value="sm">เล็ก (SM)</option>
+                <option value="md">กลาง (MD)</option>
+                <option value="lg">ใหญ่ (LG)</option>
+                <option value="xl">ใหญ่มาก (XL)</option>
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>สไตล์เส้นคั่น</label>
+              <select
+                value={p.style || 'solid'}
+                onChange={(e) => update({ style: e.target.value })}
+                className={inputCls}
+              >
+                <option value="solid">เส้นทึบ (Solid)</option>
+                <option value="dashed">เส้นประ (Dashed)</option>
+                <option value="emerald">เส้นสีเขียว (Emerald)</option>
+                <option value="none">ช่องว่างเปล่า (None)</option>
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>ข้อความกลางเส้น (ไม่บังคับ)</label>
+              <input
+                type="text"
+                value={p.label || ''}
+                onChange={(e) => update({ label: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+          </div>
+        );
+
+      case 'columns': {
+        const colCounts = {
+          '1': 1,
+          '2-equal': 2,
+          '2-left-wide': 2,
+          '2-right-wide': 2,
+          '3-equal': 3,
+          '4-equal': 4,
+        };
+        const layoutVal = p.layout || '2-equal';
+        const colCount = colCounts[layoutVal] || 2;
+        const currentCols = Array.isArray(p.columns) ? p.columns : [];
+        const normalizedCols = Array.from({ length: colCount }, (_, cIdx) =>
+          Array.isArray(currentCols[cIdx]) ? currentCols[cIdx] : []
+        );
+        const childOptions = BLOCK_DEFS.filter((d) => d.type !== 'columns');
+
+        const setColBlocks = (colIdx, nextChildList) => {
+          const nextCols = normalizedCols.map((arr, i) => (i === colIdx ? nextChildList : arr));
+          update({ columns: nextCols });
+        };
+
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label className={labelCls}>รูปแบบคอลัมน์</label>
+                <select
+                  value={layoutVal}
+                  onChange={(e) => {
+                    const nextLayout = e.target.value;
+                    const nextCount = colCounts[nextLayout] || 2;
+                    const nextCols = Array.from({ length: nextCount }, (_, cIdx) =>
+                      Array.isArray(currentCols[cIdx]) ? currentCols[cIdx] : []
+                    );
+                    update({ layout: nextLayout, columns: nextCols });
+                  }}
+                  className={inputCls}
+                >
+                  <option value="1">1 คอลัมน์</option>
+                  <option value="2-equal">2 คอลัมน์ (เท่ากัน 50/50)</option>
+                  <option value="2-left-wide">2 คอลัมน์ (ซ้ายกว้าง 66/33)</option>
+                  <option value="2-right-wide">2 คอลัมน์ (ขวากว้าง 33/66)</option>
+                  <option value="3-equal">3 คอลัมน์ (เท่ากัน)</option>
+                  <option value="4-equal">4 คอลัมน์ (เท่ากัน)</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>ช่องว่างระหว่างคอลัมน์</label>
+                <select
+                  value={p.gap || 'md'}
+                  onChange={(e) => update({ gap: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="sm">แคบ (SM)</option>
+                  <option value="md">กลาง (MD)</option>
+                  <option value="lg">กว้าง (LG)</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>การจัดแนวตั้ง</label>
+                <select
+                  value={p.align || 'top'}
+                  onChange={(e) => update({ align: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="top">ชิดบน (Top)</option>
+                  <option value="center">กึ่งกลาง (Center)</option>
+                  <option value="stretch">ยืดเต็มความสูง (Stretch)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              {normalizedCols.map((childList, colIdx) => (
+                <div
+                  key={colIdx}
+                  className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-neutral-700">
+                      คอลัมน์ที่ {colIdx + 1} ({childList.length} บล็อกย่อย)
+                    </span>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const childType = e.target.value;
+                        if (!childType) return;
+                        const def = BLOCK_MAP[childType];
+                        setColBlocks(colIdx, [
+                          ...childList,
+                          { type: childType, props: JSON.parse(JSON.stringify(def?.defaultProps || {})) },
+                        ]);
+                      }}
+                      className="py-1 px-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold outline-none cursor-pointer"
+                    >
+                      <option value="">+ เพิ่มบล็อกย่อย...</option>
+                      {childOptions.map((opt) => (
+                        <option key={opt.type} value={opt.type}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {childList.length === 0 ? (
+                    <div className="text-[11px] text-neutral-400 text-center py-3 border border-dashed border-neutral-200 rounded-lg bg-white">
+                      ยังไม่มีบล็อกในคอลัมน์นี้ — เลือกจากปุ่ม &ldquo;+ เพิ่มบล็อกย่อย&rdquo; ด้านขวาบน
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {childList.map((child, cBlockIdx) => {
+                        const childDef = BLOCK_MAP[child.type];
+                        return (
+                          <div
+                            key={cBlockIdx}
+                            className="bg-white rounded-lg border border-neutral-200 overflow-hidden"
+                          >
+                            <div className="flex items-center justify-between gap-1 px-2.5 py-1.5 bg-neutral-100/70 border-b border-neutral-100">
+                              <span className="text-[11px] font-bold text-neutral-700 truncate">
+                                {childDef?.label || child.type}
+                              </span>
+                              <div className="flex items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  disabled={cBlockIdx === 0}
+                                  onClick={() => {
+                                    const next = [...childList];
+                                    const [m] = next.splice(cBlockIdx, 1);
+                                    next.splice(cBlockIdx - 1, 0, m);
+                                    setColBlocks(colIdx, next);
+                                  }}
+                                  className="p-0.5 text-neutral-500 disabled:opacity-30 cursor-pointer"
+                                >
+                                  <ArrowUp className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={cBlockIdx === childList.length - 1}
+                                  onClick={() => {
+                                    const next = [...childList];
+                                    const [m] = next.splice(cBlockIdx, 1);
+                                    next.splice(cBlockIdx + 1, 0, m);
+                                    setColBlocks(colIdx, next);
+                                  }}
+                                  className="p-0.5 text-neutral-500 disabled:opacity-30 cursor-pointer"
+                                >
+                                  <ArrowDown className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setColBlocks(
+                                      colIdx,
+                                      childList.filter((_, j) => j !== cBlockIdx)
+                                    )
+                                  }
+                                  className="p-0.5 text-neutral-400 hover:text-red-600 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className="p-2.5">
+                              {child.type === 'rich_text' ? (
+                                <div className="space-y-1.5">
+                                  <input
+                                    type="text"
+                                    placeholder="หัวข้อ"
+                                    value={child.props?.heading || ''}
+                                    onChange={(e) =>
+                                      setColBlocks(
+                                        colIdx,
+                                        childList.map((it, j) =>
+                                          j === cBlockIdx
+                                            ? { ...it, props: { ...(it.props || {}), heading: e.target.value } }
+                                            : it
+                                        )
+                                      )
+                                    }
+                                    className={inputCls}
+                                  />
+                                  <textarea
+                                    rows={2}
+                                    placeholder="เนื้อหา"
+                                    value={child.props?.content || ''}
+                                    onChange={(e) =>
+                                      setColBlocks(
+                                        colIdx,
+                                        childList.map((it, j) =>
+                                          j === cBlockIdx
+                                            ? { ...it, props: { ...(it.props || {}), content: e.target.value } }
+                                            : it
+                                        )
+                                      )
+                                    }
+                                    className={inputCls}
+                                  />
+                                </div>
+                              ) : (
+                                <textarea
+                                  rows={3}
+                                  defaultValue={JSON.stringify(child.props || {}, null, 2)}
+                                  onBlur={(e) => {
+                                    try {
+                                      const parsed = JSON.parse(e.target.value);
+                                      setColBlocks(
+                                        colIdx,
+                                        childList.map((it, j) =>
+                                          j === cBlockIdx ? { ...it, props: parsed } : it
+                                        )
+                                      );
+                                    } catch {
+                                      showNotification?.('JSON ของบล็อกย่อยไม่ถูกต้อง', 'error');
+                                    }
+                                  }}
+                                  className={`${inputCls} font-mono text-[10px]`}
+                                  spellCheck={false}
+                                />
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      default:
+        return (
+          <div className="space-y-2">
+            <div className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+              บล็อกประเภท <code>{block.type}</code> ยังไม่มีฟอร์ม GUI เฉพาะ สามารถแก้ไขผ่านแท็บ JSON ได้
+            </div>
+          </div>
+        );
+    }
+  };
+
+  const renderBlockList = () => (
+    <div className="p-3 space-y-2.5 min-h-[260px] max-h-[62vh] overflow-y-auto">
+      {blocks.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-12 text-center bg-white rounded-xl border border-dashed border-neutral-300 px-4">
+          <Blocks className="w-9 h-9 text-neutral-300 mb-2" />
+          <p className="text-xs font-semibold text-neutral-700 mb-1">
+            หน้าเพจนี้ยังไม่มีบล็อกเนื้อหา
+          </p>
+          <p className="text-[11px] text-neutral-400 mb-4 max-w-md">
+            กดปุ่ม &ldquo;เพิ่มบล็อก&rdquo; เพื่อประกอบหน้าเพจแบบ WordPress Gutenberg หรือให้ AI Agent
+            สร้างผ่าน MCP ได้ทันที
+          </p>
+          <button
+            type="button"
+            onClick={() => setInserterOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+          >
+            <Plus className="w-4 h-4" /> เลือกบล็อกแรก
+          </button>
+        </div>
+      ) : (
+        blocks.map((block, idx) => {
+          const def = BLOCK_MAP[block.type];
+          const Icon = def?.icon || Blocks;
+          const isExpanded = expandedIndex === idx;
+          const summary = getBlockSummary(block);
+          return (
+            <div
+              key={idx}
+              className={`bg-white rounded-xl border transition overflow-hidden ${
+                isExpanded
+                  ? 'border-emerald-400 shadow-sm ring-1 ring-emerald-200/70'
+                  : 'border-neutral-200 hover:border-emerald-300'
+              }`}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between gap-2 px-3 py-2 bg-neutral-50/90 border-b border-neutral-100">
+                <button
+                  type="button"
+                  onClick={() => setExpandedIndex(isExpanded ? -1 : idx)}
+                  className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                >
+                  {isExpanded ? (
+                    <ChevronDown className="w-4 h-4 text-neutral-400 shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
+                  )}
+                  <span className="w-6 h-6 rounded-md bg-emerald-50 border border-emerald-200/70 flex items-center justify-center shrink-0">
+                    <Icon className="w-3.5 h-3.5 text-emerald-600" />
+                  </span>
+                  <span className="text-xs font-bold text-neutral-800 shrink-0">
+                    {def?.label || block.type}
+                  </span>
+                  {summary && (
+                    <span className="text-[11px] text-neutral-400 truncate">
+                      — {summary}
+                    </span>
+                  )}
+                </button>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => moveBlock(idx, -1)}
+                    title="เลื่อนขึ้น"
+                    className="p-1 rounded hover:bg-neutral-200/70 text-neutral-500 disabled:opacity-30 cursor-pointer"
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === blocks.length - 1}
+                    onClick={() => moveBlock(idx, 1)}
+                    title="เลื่อนลง"
+                    className="p-1 rounded hover:bg-neutral-200/70 text-neutral-500 disabled:opacity-30 cursor-pointer"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => duplicateBlock(idx)}
+                    title="ทำซ้ำบล็อกนี้"
+                    className="p-1 rounded hover:bg-neutral-200/70 text-neutral-500 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteBlock(idx)}
+                    title="ลบบล็อกนี้"
+                    className="p-1 rounded hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Fields + Global Style Panel */}
+              {isExpanded && (
+                <div className="p-3.5 space-y-3">
+                  {renderBlockFields(block, idx)}
+
+                  <div className="pt-2.5 border-t border-neutral-100">
+                    <button
+                      type="button"
+                      onClick={() => setOpenStyleIdx(openStyleIdx === idx ? -1 : idx)}
+                      className="w-full flex items-center justify-between text-[11px] font-semibold text-neutral-600 hover:text-emerald-700 py-1 cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Paintbrush className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>ตั้งค่าสไตล์ / การแสดงผล (Style)</span>
+                        {block.style && Object.keys(block.style).length > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px]">
+                            กำหนดเองแล้ว
+                          </span>
+                        )}
+                      </span>
+                      {openStyleIdx === idx ? (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+
+                    {openStyleIdx === idx && (() => {
+                      const st = block.style || {};
+                      const selCls =
+                        'w-full py-1.5 px-2.5 bg-neutral-50 rounded-lg border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none';
+                      return (
+                        <div className="mt-2 p-3 rounded-xl bg-neutral-50/90 border border-neutral-200/80 space-y-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div>
+                              <label className="block text-[10px] font-bold text-neutral-500 mb-1">
+                                พื้นหลัง
+                              </label>
+                              <select
+                                value={st.bg || 'none'}
+                                onChange={(e) => updateBlockStyle(idx, { bg: e.target.value })}
+                                className={selCls}
+                              >
+                                <option value="none">ปกติ (None)</option>
+                                <option value="white">ขาวมีกรอบ (White)</option>
+                                <option value="soft">เทาอ่อน (Soft)</option>
+                                <option value="emerald">เขียวอ่อน (Emerald)</option>
+                                <option value="gradient">ไล่สีเขียว (Gradient)</option>
+                                <option value="dark">เข้ม (Dark)</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-neutral-500 mb-1">
+                                ความกว้าง
+                              </label>
+                              <select
+                                value={st.width || 'default'}
+                                onChange={(e) => updateBlockStyle(idx, { width: e.target.value })}
+                                className={selCls}
+                              >
+                                <option value="default">ค่าเริ่มต้น</option>
+                                <option value="narrow">แคบอ่านง่าย (Narrow)</option>
+                                <option value="normal">ปกติ (Normal)</option>
+                                <option value="wide">กว้าง (Wide)</option>
+                                <option value="full">เต็มจอ (Full)</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-neutral-500 mb-1">
+                                ระยะห่างบน–ล่าง
+                              </label>
+                              <select
+                                value={st.padding || 'default'}
+                                onChange={(e) => updateBlockStyle(idx, { padding: e.target.value })}
+                                className={selCls}
+                              >
+                                <option value="default">ค่าเริ่มต้น</option>
+                                <option value="none">ไม่มี (None)</option>
+                                <option value="sm">เล็ก (SM)</option>
+                                <option value="md">กลาง (MD)</option>
+                                <option value="lg">ใหญ่ (LG)</option>
+                                <option value="xl">ใหญ่มาก (XL)</option>
+                              </select>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
+                            <div>
+                              <label className="block text-[10px] font-bold text-neutral-500 mb-1">
+                                Anchor ID (ลิงก์กระโดด #id)
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="เช่น admission"
+                                value={st.anchorId || ''}
+                                onChange={(e) =>
+                                  updateBlockStyle(idx, { anchorId: e.target.value })
+                                }
+                                className={`${selCls} font-mono`}
+                              />
+                            </div>
+                            <div className="flex flex-wrap gap-3 pt-3 sm:pt-4 text-[11px] text-neutral-700">
+                              <label className="flex items-center gap-1.5 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(st.hideOnMobile)}
+                                  onChange={(e) =>
+                                    updateBlockStyle(idx, { hideOnMobile: e.target.checked })
+                                  }
+                                  className="rounded text-emerald-600"
+                                />
+                                <span>ซ่อนบนมือถือ</span>
+                              </label>
+                              <label className="flex items-center gap-1.5 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(st.hideOnDesktop)}
+                                  onChange={(e) =>
+                                    updateBlockStyle(idx, { hideOnDesktop: e.target.checked })
+                                  }
+                                  className="rounded text-emerald-600"
+                                />
+                                <span>ซ่อนบนเดสก์ท็อป</span>
+                              </label>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+
+  const renderLivePreview = (compact = false) => (
+    <div
+      className={`bg-white overflow-y-auto ${
+        compact ? 'max-h-[62vh] p-3 sm:p-4' : 'min-h-[360px] max-h-[68vh] p-4 sm:p-6'
+      }`}
+    >
+      {blocks.length === 0 ? (
+        <div className="text-center py-16 text-xs text-neutral-400">
+          ยังไม่มีบล็อกสำหรับแสดงตัวอย่าง
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {blocks.map((block, idx) => {
+            const def = BLOCK_MAP[block.type];
+            const isSelected = expandedIndex === idx && mode === 'split';
+            return (
+              <div
+                key={idx}
+                onClick={() => {
+                  if (mode === 'split') setExpandedIndex(idx);
+                }}
+                className={`relative rounded-2xl transition ${
+                  mode === 'split'
+                    ? isSelected
+                      ? 'ring-2 ring-emerald-500 ring-offset-2 cursor-pointer'
+                      : 'hover:ring-2 hover:ring-emerald-200 hover:ring-offset-1 cursor-pointer'
+                    : ''
+                }`}
+              >
+                {mode === 'split' && (
+                  <div
+                    className={`absolute top-2 left-2 z-20 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-xs pointer-events-none ${
+                      isSelected
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-neutral-900/70 text-white/95'
+                    }`}
+                  >
+                    #{idx + 1} {def?.label || block.type}
+                  </div>
+                )}
+                <BlockRenderer blocks={[block]} siteSettings={siteSettings} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="border border-neutral-200 rounded-2xl bg-neutral-50/60 overflow-hidden">
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border-b border-neutral-200">
+        <button
+          type="button"
+          onClick={() => {
+            if (mode !== 'split' && mode !== 'visual') setMode('split');
+            setInserterOpen((prev) => !prev);
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-2xs"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>เพิ่มบล็อก (Add Block)</span>
+        </button>
+
+        {/* Mode Switcher */}
+        <div className="flex flex-wrap items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setMode('split')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+              mode === 'split'
+                ? 'bg-white text-emerald-700 shadow-2xs font-semibold'
+                : 'text-neutral-500 hover:text-neutral-900'
+            }`}
+          >
+            <Columns3 className="w-3 h-3" />
+            <span>Split (เห็นผลจริง)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('visual')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+              mode === 'visual'
+                ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
+                : 'text-neutral-500 hover:text-neutral-900'
+            }`}
+          >
+            <Blocks className="w-3 h-3" />
+            <span>รายการบล็อก</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('preview')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+              mode === 'preview'
+                ? 'bg-white text-emerald-700 shadow-2xs font-semibold'
+                : 'text-neutral-500 hover:text-neutral-900'
+            }`}
+          >
+            <Eye className="w-3 h-3" />
+            <span>เต็มจอ Preview</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('json')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+              mode === 'json'
+                ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
+                : 'text-neutral-500 hover:text-neutral-900'
+            }`}
+          >
+            <Code2 className="w-3 h-3" />
+            <span>JSON (Agent/MCP)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Block Inserter Panel */}
+      {(mode === 'split' || mode === 'visual') && inserterOpen && (
+        <div className="p-3 bg-white border-b border-neutral-200 space-y-3 animate-in fade-in duration-100">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-neutral-800">
+              เลือกบล็อกที่ต้องการวางบนหน้าเพจ
+            </span>
+            <button
+              type="button"
+              onClick={() => setInserterOpen(false)}
+              className="text-neutral-400 hover:text-neutral-700 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {groups.map((grp) => (
+            <div key={grp}>
+              <div className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider mb-1.5">
+                {grp}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {BLOCK_DEFS.filter((d) => d.group === grp).map((def) => {
+                  const Icon = def.icon;
+                  return (
+                    <button
+                      key={def.type}
+                      type="button"
+                      onClick={() => addBlock(def.type)}
+                      className="flex items-start gap-2.5 p-2.5 rounded-xl border border-neutral-200 bg-neutral-50 hover:bg-emerald-50 hover:border-emerald-300 text-left transition cursor-pointer"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-white border border-neutral-200 flex items-center justify-center shrink-0">
+                        <Icon className="w-4 h-4 text-emerald-600" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-neutral-800 truncate">
+                          {def.label}
+                        </div>
+                        <div className="text-[10px] text-neutral-500 leading-snug line-clamp-2">
+                          {def.description}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Split Live WYSIWYG View (Default) */}
+      {mode === 'split' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200">
+          <div className="lg:col-span-5 bg-neutral-50/70">
+            <div className="px-3 py-1.5 bg-neutral-100/80 border-b border-neutral-200 text-[10px] font-bold text-neutral-500 uppercase tracking-wide">
+              แก้ไขบล็อก (ซ้าย) — คลิกบล็อกด้านขวาเพื่อเลือกได้
+            </div>
+            {renderBlockList()}
+          </div>
+          <div className="lg:col-span-7 bg-white">
+            <div className="px-3 py-1.5 bg-emerald-50/70 border-b border-emerald-100 text-[10px] font-bold text-emerald-700 uppercase tracking-wide flex items-center justify-between">
+              <span>Live Preview (แสดงผลจริงตามหน้าเว็บ)</span>
+              <span className="font-normal normal-case text-emerald-600">อัปเดตทันทีเมื่อแก้ไข</span>
+            </div>
+            {renderLivePreview(true)}
+          </div>
+        </div>
+      )}
+
+      {/* Visual Blocks List Only */}
+      {mode === 'visual' && renderBlockList()}
+
+      {/* Full Live Preview */}
+      {mode === 'preview' && renderLivePreview(false)}
+
+      {/* JSON Mode */}
+      {mode === 'json' && (
+        <div className="p-3 bg-white space-y-2">
+          {jsonError && (
+            <div className="flex items-start gap-2 p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{jsonError}</span>
+            </div>
+          )}
+          <textarea
+            rows={14}
+            value={jsonText}
+            onChange={(e) => handleJsonChange(e.target.value)}
+            className="w-full py-2.5 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-indigo-500 outline-none leading-relaxed font-mono"
+            spellCheck={false}
+          />
+          <p className="text-[11px] text-neutral-400">
+            ข้อมูลนี้ใช้โครงสร้างเดียวกับ MCP tool <code>create_or_update_page</code> (ฟิลด์{' '}
+            <code>layout_data</code>) โดยตรง
+          </p>
+        </div>
+      )}
+
+      {/* Footer */}
+      <div className="px-3 py-1.5 bg-neutral-100/70 border-t border-neutral-200 flex items-center justify-between text-[11px] text-neutral-500">
+        <span>{blocks.length} บล็อก • รองรับการแก้ไขร่วมกันระหว่าง GUI และ AI Agent (MCP)</span>
+        <span className="font-mono">layout_type: blocks</span>
+      </div>
+    </div>
+  );
+}

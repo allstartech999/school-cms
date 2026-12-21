@@ -111,6 +111,26 @@ CGO_ENABLED=1 go build -ldflags="-s -w" -o school-cms .
 
 ## การอัปเกรดเวอร์ชัน
 
+### แบบที่ 1: อัปเดตผ่านหน้าเว็บ `/admin` (เหมือน WordPress)
+ระบบจะตรวจสอบเวอร์ชันใหม่จาก GitHub Releases และแสดงแถบแจ้งเตือนในหน้า **ภาพรวม** และแท็บ **ตั้งค่า & รหัสผ่าน → อัปเดตระบบ**:
+- **Single Binary:** กดปุ่ม **อัปเดตตอนนี้** ได้ทันที (สำรองข้อมูลใน `./data/backups/` + ตรวจ SHA256 + สลับไฟล์แบบ atomic + รีสตาร์ตอัตโนมัติ)
+- **Docker + Watchtower Sidecar (แนะนำหากอยากกดปุ่มเดียวอัปเดต Docker Image):**
+  1. ใช้ `image: ghcr.io/allstartech999/school-cms:latest` ในไฟล์ compose
+  2. เพิ่มค่าใน `.env`:
+     ```env
+     WATCHTOWER_TOKEN=ข้อความสุ่มยาวอย่างน้อย32ตัวอักษร
+     WATCHTOWER_UPDATE_URL=http://watchtower:8080/v1/update
+     ```
+  3. รันพร้อม `--profile autoupdate`:
+     ```bash
+     # โหมด SQLite
+     docker compose -f docker-compose.sqlite.yml --profile autoupdate up -d
+     # หรือโหมด PostgreSQL
+     docker compose -f docker-compose.postgres.yml --profile autoupdate up -d
+     ```
+  หลังจากนั้นเมื่อมีเวอร์ชันใหม่ แอดมินสามารถกดปุ่มอัปเดตในหน้าเว็บเพื่อให้ Watchtower ดึง Docker Image ใหม่ทั้งก้อนและสลับคอนเทนเนอร์ให้อัตโนมัติ
+
+### แบบที่ 2: อัปเดตผ่านคำสั่ง (Manual)
 ```bash
 git pull
 # โหมด SQLite

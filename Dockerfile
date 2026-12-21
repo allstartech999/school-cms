@@ -33,8 +33,11 @@ COPY . .
 COPY --from=frontend-builder /build/dist ./dist
 
 # Compile Go Single Binary with CGO enabled (required for github.com/chai2010/webp)
+ARG APP_VERSION=dev
+ARG APP_COMMIT=""
+ARG APP_BUILD_TIME=""
 ENV CGO_ENABLED=1
-RUN go build -ldflags="-s -w" -o school-cms .
+RUN go build -ldflags="-s -w -X main.Version=${APP_VERSION} -X main.Commit=${APP_COMMIT} -X main.BuildTime=${APP_BUILD_TIME}" -o school-cms .
 
 # =========================================================================
 # Stage 3: Production Minimal Runner

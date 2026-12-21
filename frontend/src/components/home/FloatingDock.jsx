@@ -38,7 +38,7 @@ export default function FloatingDock({ currentPage, onNavigate, onOpenSearch }) 
     { id: 'news', label: 'ข่าวสาร', icon: Newspaper, active: currentPage === 'news', action: () => onNavigate('news') },
     {
       id: 'campus',
-      label: 'แผนที่ 32 ไร่',
+      label: 'แผนที่โรงเรียน',
       icon: MapPin,
       active: false,
       action: () => {
@@ -53,12 +53,12 @@ export default function FloatingDock({ currentPage, onNavigate, onOpenSearch }) 
     { id: 'search', label: 'ค้นหา (⌘K)', icon: Search, active: false, isSearch: true, action: onOpenSearch },
   ];
 
-  const getScale = (idx) => {
-    if (hoveredIdx === null) return 1;
+  const getSize = (idx) => {
+    if (hoveredIdx === null) return 40;
     const dist = Math.abs(hoveredIdx - idx);
-    if (dist === 0) return 1.28;
-    if (dist === 1) return 1.12;
-    return 1;
+    if (dist === 0) return 52;
+    if (dist === 1) return 46;
+    return 40;
   };
 
   const radius = 14;
@@ -66,23 +66,26 @@ export default function FloatingDock({ currentPage, onNavigate, onOpenSearch }) 
   const strokeDashoffset = circumference - (scrollProgress / 100) * circumference;
 
   return (
-    <div className="hidden md:flex fixed bottom-5 left-1/2 -translate-x-1/2 z-40 items-center gap-1.5 px-3 py-2 rounded-3xl bg-white/85 backdrop-blur-xl border border-emerald-200/80 shadow-[0_14px_40px_-10px_rgba(5,150,105,0.28)]">
+    <div
+      onMouseLeave={() => setHoveredIdx(null)}
+      className="hidden md:flex fixed bottom-5 left-1/2 -translate-x-1/2 z-40 items-end gap-2 px-3 py-2.5 rounded-3xl bg-white/85 backdrop-blur-xl border border-emerald-200/80 shadow-xl shadow-emerald-600/20"
+    >
       {items.map((item, idx) => {
         const Icon = item.icon;
-        const scale = getScale(idx);
+        const size = getSize(idx);
+        const iconSize = size >= 52 ? 20 : size >= 46 ? 18 : 16;
         return (
           <button
             key={item.id}
             type="button"
             onMouseEnter={() => setHoveredIdx(idx)}
-            onMouseLeave={() => setHoveredIdx(null)}
             onClick={item.action}
-            style={{ transform: `scale(${scale}) translateY(${scale > 1 ? -4 : 0}px)` }}
-            className="relative group w-10 h-10 rounded-2xl flex items-center justify-center transition-transform duration-200 ease-out cursor-pointer"
+            style={{ width: `${size}px`, height: `${size}px` }}
+            className="relative group shrink-0 rounded-2xl flex items-center justify-center transition-[width,height,background-color] duration-200 ease-out cursor-pointer"
             aria-label={item.label}
           >
             <div
-              className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
+              className={`w-full h-full rounded-2xl flex items-center justify-center transition-colors ${
                 item.isSearch
                   ? 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-md shadow-emerald-500/25'
                   : item.active
@@ -90,23 +93,26 @@ export default function FloatingDock({ currentPage, onNavigate, onOpenSearch }) 
                   : 'bg-slate-100/80 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <Icon
+                style={{ width: `${iconSize}px`, height: `${iconSize}px` }}
+                className="transition-[width,height] duration-200 ease-out"
+              />
             </div>
 
             {/* Tooltip */}
-            <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-lg bg-[#0F172A] text-white text-[10px] font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-md">
+            <span className="pointer-events-none z-50 absolute -top-9 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-lg bg-[#0F172A] text-white text-[10px] font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-md">
               {item.label}
             </span>
 
             {item.active && (
-              <span className="absolute -bottom-1 w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span className="absolute -bottom-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500" />
             )}
           </button>
         );
       })}
 
       {/* Divider */}
-      <div className="w-px h-6 bg-slate-200 mx-1" />
+      <div className="w-px h-6 bg-slate-200 mx-0.5 mb-2" />
 
       {/* Scroll Progress Ring + Back to Top */}
       <button

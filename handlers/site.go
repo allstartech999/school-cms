@@ -64,6 +64,12 @@ func applyHomepageConfigDefaults(cfg *models.HomepageConfig) {
 	if cfg.ShowSpatialStory == nil {
 		cfg.ShowSpatialStory = boolPtr(false)
 	}
+	if cfg.Hero.ShowChips == nil {
+		cfg.Hero.ShowChips = boolPtr(true)
+	}
+	if cfg.Hero.ShowEduEffects == nil {
+		cfg.Hero.ShowEduEffects = boolPtr(true)
+	}
 }
 
 // GetHomepageConfig handles GET /api/v1/homepage

@@ -10,6 +10,18 @@ import ImageGalleryBlock from './blocks/ImageGalleryBlock';
 import SchoolBasicInfoBlock from './blocks/SchoolBasicInfoBlock';
 import SchoolHistoryBlock from './blocks/SchoolHistoryBlock';
 import SchoolPersonnelBlock from './blocks/SchoolPersonnelBlock';
+import SchoolMapBlock from './blocks/SchoolMapBlock';
+import DocumentListBlock from './blocks/DocumentListBlock';
+import CalloutBannerBlock from './blocks/CalloutBannerBlock';
+import QuickLinksGridBlock from './blocks/QuickLinksGridBlock';
+import NewsFeedBlock from './blocks/NewsFeedBlock';
+import DataTableBlock from './blocks/DataTableBlock';
+import VideoEmbedBlock from './blocks/VideoEmbedBlock';
+import TimelineBlock from './blocks/TimelineBlock';
+import TabsSectionBlock from './blocks/TabsSectionBlock';
+import ContactCardBlock from './blocks/ContactCardBlock';
+import SpacerDividerBlock from './blocks/SpacerDividerBlock';
+import ColumnsBlock from './blocks/ColumnsBlock';
 import AdaptiveContainer from './adaptive/AdaptiveContainer';
 
 const BLOCK_COMPONENTS = {
@@ -21,10 +33,73 @@ const BLOCK_COMPONENTS = {
   person_cards: PersonCardsBlock,
   rich_text: RichTextBlock,
   image_gallery: ImageGalleryBlock,
+  document_list: DocumentListBlock,
+  callout_banner: CalloutBannerBlock,
+  quick_links_grid: QuickLinksGridBlock,
+  news_feed: NewsFeedBlock,
+  data_table: DataTableBlock,
+  video_embed: VideoEmbedBlock,
+  timeline: TimelineBlock,
+  tabs_section: TabsSectionBlock,
+  contact_card: ContactCardBlock,
+  spacer_divider: SpacerDividerBlock,
+  columns: ColumnsBlock,
   school_basic_info: SchoolBasicInfoBlock,
   school_history: SchoolHistoryBlock,
   school_personnel: SchoolPersonnelBlock,
+  school_map: SchoolMapBlock,
 };
+
+const BG_CLASSES = {
+  none: '',
+  white: 'bg-white rounded-3xl border border-slate-200/70 shadow-xs',
+  soft: 'bg-slate-50 rounded-3xl border border-slate-200/60',
+  emerald: 'bg-emerald-50/70 rounded-3xl border border-emerald-200/60',
+  dark: 'bg-slate-900 text-white rounded-3xl',
+  gradient: 'bg-linear-to-br from-emerald-50 via-white to-teal-50 rounded-3xl border border-emerald-100',
+};
+
+const PAD_CLASSES = {
+  default: '',
+  none: 'py-0',
+  sm: 'py-3 sm:py-4',
+  md: 'py-6 sm:py-8',
+  lg: 'py-10 sm:py-14',
+  xl: 'py-16 sm:py-20',
+};
+
+const WIDTH_CLASSES = {
+  default: '',
+  narrow: 'max-w-3xl mx-auto',
+  normal: 'max-w-5xl mx-auto',
+  wide: 'max-w-7xl mx-auto',
+  full: 'w-full',
+};
+
+function getBlockWrapperProps(style) {
+  if (!style || typeof style !== 'object') return null;
+  const bgCls = BG_CLASSES[style.bg] || '';
+  const padCls = PAD_CLASSES[style.padding] || '';
+  const widthCls = WIDTH_CLASSES[style.width] || '';
+  const visCls = [
+    style.hideOnMobile ? 'hidden md:block' : '',
+    style.hideOnDesktop ? 'md:hidden' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const id = typeof style.anchorId === 'string'
+    ? style.anchorId.trim().replace(/[^a-zA-Z0-9_-]/g, '')
+    : '';
+  const hasStyle = Boolean(bgCls || padCls || widthCls || visCls || id);
+  if (!hasStyle) return null;
+  const pxCls = bgCls ? 'px-2 sm:px-4' : '';
+  return {
+    id: id || undefined,
+    className: [widthCls, bgCls, padCls, pxCls, visCls, 'scroll-mt-24']
+      .filter(Boolean)
+      .join(' '),
+  };
+}
 
 export default function BlockRenderer({ blocks, pageId, onPageUpdated, siteSettings }) {
   if (!blocks) return null;
@@ -52,14 +127,60 @@ export default function BlockRenderer({ blocks, pageId, onPageUpdated, siteSetti
           return null;
         }
 
-        return (
+        const renderNestedBlocks = (nestedBlocks, depth = 1) => {
+          if (depth > 3 || !Array.isArray(nestedBlocks)) return null;
+          return nestedBlocks.map((child, childIdx) => {
+            const ChildComp = BLOCK_COMPONENTS[child?.type];
+            if (!ChildComp) return null;
+            const childWrapper = getBlockWrapperProps(child?.style);
+            const childEl = (
+              <ChildComp
+                key={childIdx}
+                pageId={pageId}
+                siteSettings={siteSettings}
+                onUpdateSuccess={onPageUpdated}
+                renderNestedBlocks={(nb) => renderNestedBlocks(nb, depth + 1)}
+                {...(child.props || {})}
+              />
+            );
+            if (!childWrapper) return childEl;
+            return (
+              <div key={childIdx} id={childWrapper.id} className={childWrapper.className}>
+                <ChildComp
+                  pageId={pageId}
+                  siteSettings={siteSettings}
+                  onUpdateSuccess={onPageUpdated}
+                  renderNestedBlocks={(nb) => renderNestedBlocks(nb, depth + 1)}
+                  {...(child.props || {})}
+                />
+              </div>
+            );
+          });
+        };
+
+        const rendered = (
           <Component
             key={index}
             pageId={pageId}
             siteSettings={siteSettings}
             onUpdateSuccess={onPageUpdated}
+            renderNestedBlocks={(nb) => renderNestedBlocks(nb, 1)}
             {...(block.props || {})}
           />
+        );
+
+        const wrapper = getBlockWrapperProps(block.style);
+        if (!wrapper) return rendered;
+        return (
+          <div key={index} id={wrapper.id} className={wrapper.className}>
+            <Component
+              pageId={pageId}
+              siteSettings={siteSettings}
+              onUpdateSuccess={onPageUpdated}
+              renderNestedBlocks={(nb) => renderNestedBlocks(nb, 1)}
+              {...(block.props || {})}
+            />
+          </div>
         );
       })}
     </AdaptiveContainer>

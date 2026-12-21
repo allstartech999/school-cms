@@ -893,7 +893,7 @@ export default function App() {
 
     if (isForcedMobile) {
       return (
-        <div className="min-h-screen bg-slate-900/10 py-6 px-3 flex flex-col items-center justify-start overflow-y-auto selection:bg-[#D1FAE5] selection:text-[#065F46]">
+        <div className="min-h-screen bg-slate-900/10 py-6 px-3 flex flex-col items-center justify-start overflow-y-auto selection:bg-emerald-100 selection:text-emerald-800">
           <div className="w-full max-w-[430px] mb-3 bg-emerald-950 text-emerald-100 text-xs py-2 px-4 rounded-2xl flex items-center justify-between shadow-md border border-emerald-800/80">
             <div className="flex items-center gap-2">
               <span>📱</span>
@@ -906,7 +906,7 @@ export default function App() {
               กลับสู่โหมดอัตโนมัติ
             </button>
           </div>
-          <div className="w-full max-w-[430px] min-h-[90vh] bg-[#F4F8F5] text-[#334155] rounded-3xl shadow-2xl border border-slate-300/80 overflow-hidden relative flex flex-col">
+          <div className="w-full max-w-[430px] min-h-[90vh] bg-[var(--school-cream,#F4F8F5)] text-[#334155] rounded-3xl shadow-2xl border border-slate-300/80 overflow-hidden relative flex flex-col">
             {adminContent}
           </div>
           <AdaptiveModeSwitcher />
@@ -916,8 +916,8 @@ export default function App() {
 
     if (isForcedDesktop) {
       return (
-        <div className="min-h-screen bg-slate-900/5 overflow-x-auto selection:bg-[#D1FAE5] selection:text-[#065F46]">
-          <div className="w-[1200px] min-w-[1200px] mx-auto min-h-screen bg-[#F4F8F5] text-[#334155] flex flex-col shadow-xl">
+        <div className="min-h-screen bg-slate-900/5 overflow-x-auto selection:bg-emerald-100 selection:text-emerald-800">
+          <div className="w-[1200px] min-w-[1200px] mx-auto min-h-screen bg-[var(--school-cream,#F4F8F5)] text-[#334155] flex flex-col shadow-xl">
             {adminContent}
           </div>
           <AdaptiveModeSwitcher />
@@ -926,7 +926,7 @@ export default function App() {
     }
 
     return (
-      <div className="min-h-screen bg-[#F4F8F5] text-[#334155] flex flex-col font-sans selection:bg-[#D1FAE5] selection:text-[#065F46]">
+      <div className="min-h-screen bg-[var(--school-cream,#F4F8F5)] text-[#334155] flex flex-col font-sans selection:bg-emerald-100 selection:text-emerald-800">
         {adminContent}
         <AdaptiveModeSwitcher />
       </div>
@@ -991,14 +991,14 @@ export default function App() {
       {/* 1. Header (Vibrant Emerald-Primary Layout with Colorful Accent Strip) */}
       <header className={`bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] sticky ${isAdminLoggedIn ? 'top-[37px]' : 'top-0'} z-50 transition-all shadow-2xs`}>
         <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-teal-400 via-sky-400 to-amber-400" />
-        <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-6 lg:gap-10 ${isForcedDesktop ? 'w-[1200px] min-w-[1200px]' : ''}`}>
+        <div className={`max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 h-20 flex items-center justify-between gap-3 lg:gap-4 ${isForcedDesktop ? 'w-[1200px] min-w-[1200px]' : ''}`}>
           
           {/* Logo & School Name */}
           <div 
-            className="flex items-center gap-3.5 cursor-pointer select-none group shrink-0 mr-4 lg:mr-8 xl:mr-12" 
+            className="flex items-center gap-2.5 sm:gap-3 cursor-pointer select-none group shrink-0" 
             onClick={() => navigateTo('home')}
           >
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50 flex items-center justify-center p-1 border border-emerald-200/80 shadow-xs shrink-0 overflow-hidden group-hover:scale-105 transition">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50 flex items-center justify-center p-1 border border-emerald-200/80 shadow-xs shrink-0 overflow-hidden group-hover:scale-105 transition">
               <img 
                 src={siteSettings?.logo_url || '/images/placeholder-logo.svg'} 
                 alt={`ตราสัญลักษณ์${siteSettings?.school_name || 'สถานศึกษา'}`} 
@@ -1010,11 +1010,11 @@ export default function App() {
               />
             </div>
             <div>
-              <span className="font-bold text-base sm:text-lg text-[#0F172A] leading-tight tracking-tight group-hover:text-emerald-600 transition whitespace-nowrap block">
+              <span className="font-bold text-sm sm:text-base text-[#0F172A] leading-tight tracking-tight group-hover:text-emerald-600 transition whitespace-nowrap block">
                 {siteSettings?.school_name || 'School CMS'}
               </span>
               {(siteSettings?.school_subtitle_short || siteSettings?.school_subtitle) && (
-                <p className="text-xs text-[#64748B] font-medium whitespace-nowrap">
+                <p className="text-[11px] text-[#64748B] font-medium whitespace-nowrap">
                   {siteSettings?.school_subtitle_short || siteSettings?.school_subtitle}
                 </p>
               )}
@@ -1022,8 +1022,8 @@ export default function App() {
           </div>
 
           {/* Desktop Navigation Links & Action Button Group */}
-          <div className={`${showMobileNav ? 'hidden' : 'flex'} items-center gap-3 xl:gap-5 shrink-0`}>
-            <nav className="flex items-center gap-1 xl:gap-1.5">
+          <div className={`${showMobileNav ? 'hidden' : 'flex'} items-center justify-end gap-2 xl:gap-3 min-w-0 flex-1`}>
+            <nav className="flex items-center gap-0.5 xl:gap-1 min-w-0">
             {visibleMenuItems.map((item) => {
               const active = currentPage === item.path || 
                 (currentPage === 'dynamic_page' && activeDynamicPage?.slug === item.path?.replace(/^\/?page\//, '')) ||
@@ -1037,10 +1037,10 @@ export default function App() {
                   <div className="relative group" key={item.id || item.path}>
                     <button
                       onClick={() => navigateTo(item.path)}
-                      className={`px-3.5 py-2 text-sm font-semibold whitespace-nowrap rounded-xl transition-colors flex items-center gap-1 cursor-pointer ${
+                      className={`px-2.5 xl:px-3 py-1.5 text-[13px] xl:text-sm font-semibold whitespace-nowrap rounded-xl transition-colors flex items-center gap-1 cursor-pointer ${
                         active
-                          ? 'text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0]/70'
-                          : 'text-[#334155] hover:text-[#059669] hover:bg-[#F0FDF4]'
+                          ? 'text-emerald-800 bg-emerald-50 border border-emerald-200/70'
+                          : 'text-[#334155] hover:text-[#059669] hover:bg-emerald-50/70'
                       }`}
                     >
                       <span>{item.title}</span>
@@ -1058,8 +1058,8 @@ export default function App() {
                               onClick={() => navigateTo(child.path)}
                               className={`w-full text-left px-3 py-2 text-xs rounded-xl flex items-center gap-2 transition cursor-pointer font-semibold ${
                                 childActive
-                                  ? 'bg-[#ECFDF5] text-[#065F46]'
-                                  : 'text-[#334155] hover:bg-[#ECFDF5] hover:text-[#065F46]'
+                                  ? 'bg-emerald-50 text-emerald-800'
+                                  : 'text-[#334155] hover:bg-emerald-50 hover:text-emerald-800'
                               }`}
                             >
                               <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${childActive ? 'text-[#059669]' : 'text-[#94A3B8]'}`} />
@@ -1077,10 +1077,10 @@ export default function App() {
                 <button
                   key={item.id || item.path}
                   onClick={() => navigateTo(item.path)}
-                  className={`px-3.5 py-2 text-sm font-semibold whitespace-nowrap rounded-xl transition-colors cursor-pointer ${
+                  className={`px-2.5 xl:px-3 py-1.5 text-[13px] xl:text-sm font-semibold whitespace-nowrap rounded-xl transition-colors cursor-pointer ${
                     active
-                      ? 'text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0]/70'
-                      : 'text-[#334155] hover:text-[#059669] hover:bg-[#F0FDF4]'
+                      ? 'text-emerald-800 bg-emerald-50 border border-emerald-200/70'
+                      : 'text-[#334155] hover:text-[#059669] hover:bg-emerald-50/70'
                   }`}
                 >
                   {item.title}
@@ -1093,11 +1093,11 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowCommandPalette(true)}
-              className="h-9 px-3 rounded-full bg-slate-100/90 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200/80 hover:border-emerald-300 text-xs font-medium transition cursor-pointer inline-flex items-center gap-2 shrink-0"
+              className="h-9 px-2.5 rounded-full bg-slate-100/90 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200/80 hover:border-emerald-300 text-xs font-medium transition cursor-pointer inline-flex items-center gap-1.5 shrink-0"
               title="ค้นหาด่วน (Ctrl+K หรือ ⌘K)"
             >
               <Search className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="hidden xl:inline">ค้นหา...</span>
+              <span className="hidden 2xl:inline">ค้นหา...</span>
               <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold text-slate-500 bg-white rounded border border-slate-200">
                 ⌘K
               </kbd>
@@ -1134,7 +1134,7 @@ export default function App() {
             <button 
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-[#0F172A] hover:text-[#059669] transition cursor-pointer rounded-xl hover:bg-[#F0FDF4] min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="p-2 text-[#0F172A] hover:text-[#059669] transition cursor-pointer rounded-xl hover:bg-emerald-50/70 min-w-[44px] min-h-[44px] flex items-center justify-center"
               aria-label="Toggle menu"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -1157,7 +1157,7 @@ export default function App() {
                   <button 
                     onClick={() => navigateTo(item.path)}
                     className={`block w-full text-left py-2.5 px-3 rounded-xl text-sm font-semibold flex items-center justify-between ${
-                      active ? 'bg-[#ECFDF5] text-[#065F46]' : 'text-[#334155] hover:bg-[#F0FDF4]'
+                      active ? 'bg-emerald-50 text-emerald-800' : 'text-[#334155] hover:bg-emerald-50/70'
                     }`}
                   >
                     <span>{item.title}</span>
@@ -1174,7 +1174,7 @@ export default function App() {
                             onClick={() => navigateTo(child.path)}
                             className={`block w-full text-left py-2 px-2.5 text-xs font-semibold rounded-lg transition ${
                               childActive
-                                ? 'bg-[#ECFDF5] text-[#065F46]'
+                                ? 'bg-emerald-50 text-emerald-800'
                                 : 'text-[#334155] hover:text-[#059669]'
                             }`}
                           >
@@ -1255,24 +1255,51 @@ export default function App() {
                   <div className="absolute top-1/4 -right-20 w-80 h-80 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
                 </div>
 
-                {/* Interactive Particle Mesh Canvas */}
-                <ParticleHeroCanvas />
+                {/* Interactive Particle & Education Glyphs Canvas */}
+                <ParticleHeroCanvas showEduEffects={homepageConfig?.hero?.show_edu_effects !== false} />
 
-                {/* Minimal Identity Glass Chips (Shown only when configured) */}
-                {(siteSettings?.school_short_name || siteSettings?.school_campus_label) && (
-                  <div className="absolute inset-0 z-1 pointer-events-none hidden md:block">
-                    {siteSettings?.school_short_name && (
-                      <span className="glass-chip-emerald px-4 py-2 rounded-2xl text-sm font-bold absolute left-[6%] top-[22%] shadow-lg">
-                        🏫 {siteSettings.school_short_name}
-                      </span>
-                    )}
-                    {siteSettings?.school_campus_label && (
-                      <span className="glass-chip-sky px-4 py-2 rounded-2xl text-sm font-bold absolute right-[7%] bottom-[38%] shadow-lg">
-                        🌿 {siteSettings.school_campus_label}
-                      </span>
-                    )}
-                  </div>
-                )}
+                {/* Floating Education & Identity Glass Chips (Customizable via Admin Homepage Customizer) */}
+                {homepageConfig?.hero?.show_chips !== false && (() => {
+                  const defaultHeroChips = [
+                    { emoji: '🏫', label: siteSettings?.school_short_name || 'สถานศึกษาคุณภาพ', color: 'emerald' },
+                    { emoji: '📚', label: 'Active Learning', color: 'amber' },
+                    { emoji: '🔬', label: 'STEM & นวัตกรรม', color: 'violet' },
+                    { emoji: '💻', label: 'ห้องเรียนดิจิทัล', color: 'rose' },
+                    { emoji: '🎓', label: 'ทักษะศตวรรษที่ 21', color: 'emerald' },
+                    { emoji: '🌿', label: siteSettings?.school_campus_label || 'พื้นที่แห่งการเรียนรู้', color: 'sky' },
+                  ];
+                  const configuredChips = Array.isArray(homepageConfig?.hero?.chips)
+                    ? homepageConfig.hero.chips.filter((c) => c && (c.label || '').trim() !== '')
+                    : [];
+                  const heroChips = (configuredChips.length > 0 ? configuredChips : defaultHeroChips).slice(0, 6);
+                  const chipColorClass = {
+                    emerald: 'glass-chip-emerald',
+                    amber: 'glass-chip-amber',
+                    violet: 'glass-chip-violet',
+                    rose: 'glass-chip-rose',
+                    sky: 'glass-chip-sky',
+                  };
+                  const chipPositions = [
+                    'left-[3%] xl:left-[6%] top-[17%] inline-flex text-xs lg:text-sm',
+                    'left-[2%] xl:left-[4%] top-[44%] hidden lg:inline-flex text-xs',
+                    'left-[4%] xl:left-[7%] bottom-[28%] inline-flex text-xs lg:text-sm',
+                    'right-[3%] xl:right-[6%] top-[18%] inline-flex text-xs lg:text-sm',
+                    'right-[2%] xl:right-[4%] top-[45%] hidden lg:inline-flex text-xs',
+                    'right-[4%] xl:right-[7%] bottom-[28%] inline-flex text-xs lg:text-sm',
+                  ];
+                  return (
+                    <div className="absolute inset-0 z-1 pointer-events-none hidden md:block">
+                      {heroChips.map((chip, idx) => (
+                        <span
+                          key={idx}
+                          className={`${chipColorClass[chip.color] || 'glass-chip-emerald'} ${chipPositions[idx]} items-center gap-1.5 px-3.5 py-2 rounded-2xl font-bold absolute shadow-lg`}
+                        >
+                          {chip.emoji ? `${chip.emoji} ` : ''}{chip.label}
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
 
                 {/* Center 3D Tilt Glass Card */}
                 <TiltCard maxTilt={4} className="relative z-10 max-w-4xl mx-4 glass-hero-card rounded-[32px] p-8 sm:p-12 text-center shadow-2xl">
@@ -1288,22 +1315,53 @@ export default function App() {
                   </p>
 
                   {/* Primary Action Buttons */}
-                  <div className="mt-8 flex items-center justify-center gap-3 flex-wrap">
-                    <MagneticButton
-                      onClick={() => navigateTo('eservice')}
-                      className="inline-flex h-12 px-6 rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white items-center gap-2 text-xs sm:text-sm font-bold shadow-lg shadow-emerald-500/30 transition cursor-pointer"
-                    >
-                      <span>เข้าสู่ระบบ E-Service</span>
-                      <ArrowUpRight className="w-4 h-4" />
-                    </MagneticButton>
-                    <MagneticButton
-                      href="#news-section"
-                      className="inline-flex h-12 px-6 rounded-full bg-white/95 hover:bg-emerald-50 text-emerald-800 border border-emerald-200 items-center gap-2 text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
-                    >
-                      <span>ข่าวและประกาศล่าสุด</span>
-                      <ChevronDown className="w-4 h-4 text-emerald-600" />
-                    </MagneticButton>
-                  </div>
+                  {(() => {
+                    const primaryLabel = homepageConfig?.hero?.primary_cta?.trim() || 'เข้าสู่ระบบ E-Service';
+                    const primaryUrl = homepageConfig?.hero?.primary_url?.trim() || 'eservice';
+                    const secondaryLabel = homepageConfig?.hero?.secondary_cta?.trim() || 'ข่าวและประกาศล่าสุด';
+                    const secondaryUrl = homepageConfig?.hero?.secondary_url?.trim() || '#news-section';
+                    const isExternalPrimary = /^https?:\/\//i.test(primaryUrl);
+                    const isHashPrimary = primaryUrl.startsWith('#');
+                    const isExternalSecondary = /^https?:\/\//i.test(secondaryUrl);
+                    return (
+                      <div className="mt-8 flex items-center justify-center gap-3 flex-wrap">
+                        {isExternalPrimary || isHashPrimary ? (
+                          <MagneticButton
+                            href={primaryUrl}
+                            className="inline-flex h-12 px-6 rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white items-center gap-2 text-xs sm:text-sm font-bold shadow-lg shadow-emerald-500/30 transition cursor-pointer"
+                          >
+                            <span>{primaryLabel}</span>
+                            <ArrowUpRight className="w-4 h-4" />
+                          </MagneticButton>
+                        ) : (
+                          <MagneticButton
+                            onClick={() => navigateTo(primaryUrl)}
+                            className="inline-flex h-12 px-6 rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white items-center gap-2 text-xs sm:text-sm font-bold shadow-lg shadow-emerald-500/30 transition cursor-pointer"
+                          >
+                            <span>{primaryLabel}</span>
+                            <ArrowUpRight className="w-4 h-4" />
+                          </MagneticButton>
+                        )}
+                        {isExternalSecondary || secondaryUrl.startsWith('#') ? (
+                          <MagneticButton
+                            href={secondaryUrl}
+                            className="inline-flex h-12 px-6 rounded-full bg-white/95 hover:bg-emerald-50 text-emerald-800 border border-emerald-200 items-center gap-2 text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
+                          >
+                            <span>{secondaryLabel}</span>
+                            <ChevronDown className="w-4 h-4 text-emerald-600" />
+                          </MagneticButton>
+                        ) : (
+                          <MagneticButton
+                            onClick={() => navigateTo(secondaryUrl)}
+                            className="inline-flex h-12 px-6 rounded-full bg-white/95 hover:bg-emerald-50 text-emerald-800 border border-emerald-200 items-center gap-2 text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
+                          >
+                            <span>{secondaryLabel}</span>
+                            <ChevronDown className="w-4 h-4 text-emerald-600" />
+                          </MagneticButton>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                 </TiltCard>
               </section>
@@ -1359,27 +1417,33 @@ export default function App() {
                 </div>
               </section>
 
-              {/* Vibrant E-Service Section (Prioritized Near Top) */}
+              {/* Balanced E-Service Section (Compact Grid up to 6 Services) */}
               {homepageConfig?.show_eservices !== false && eServices.length > 0 && (
-              <section id="eservice-section" className="scroll-mt-20 py-16 bg-gradient-to-br from-[#ECFDF5]/70 via-white to-[#EFF6FF]/70 border-b border-[#E2E8F0] mt-12">
+              <section id="eservice-section" className="scroll-mt-20 py-12 sm:py-14 bg-gradient-to-br from-emerald-50/70 via-white to-[#EFF6FF]/70 border-b border-[#E2E8F0] mt-10 sm:mt-12">
                 <div className="max-w-6xl mx-auto px-4 sm:px-6">
                   
-                  <div className="flex items-center justify-between mb-6 gap-4">
-                    <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A]">
-                      บริการ E-Service
-                    </h2>
+                  <div className="flex items-end justify-between mb-6 gap-4">
+                    <div>
+                      <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] leading-tight">
+                        บริการ E-Service
+                      </h2>
+                      <p className="text-xs sm:text-sm text-[#64748B] mt-1">
+                        รวมระบบบริการออนไลน์สำหรับนักเรียน ผู้ปกครอง ครู และศิษย์เก่า
+                      </p>
+                    </div>
                     <button 
                       onClick={() => navigateTo('eservice')}
-                      className="px-4 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1 shadow-xs cursor-pointer"
+                      className="px-4 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1 shadow-xs shrink-0 cursor-pointer"
                     >
                       <span>ทั้งหมด ({eServices.length})</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {eServices.slice(0, 3).map((srv, idx) => {
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {eServices.slice(0, 6).map((srv, idx) => {
                       const theme = ACCENT_THEMES[idx % ACCENT_THEMES.length];
+                      const IconComp = [GraduationCap, Award, Users, Compass, FileText, ExternalLink][idx % 6];
                       return (
                       <a
                         key={srv.id}
@@ -1388,19 +1452,48 @@ export default function App() {
                         rel="noopener noreferrer"
                         className={`akat-card overflow-hidden flex flex-col justify-between group ${theme.cardHover}`}
                       >
-                        <div className={`h-1.5 w-full bg-gradient-to-r ${theme.topBar}`} />
-                        <div className="p-5 flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <span className={`inline-block text-[10px] font-bold border px-2 py-0.5 rounded-md mb-1.5 ${theme.badge}`}>
-                              {srv.badge}
-                            </span>
-                            <h4 className="font-bold text-sm text-[#0F172A] leading-snug truncate">
+                        <div className={`h-1 w-full bg-gradient-to-r ${theme.topBar}`} />
+                        <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
+                          <div>
+                            <div className="flex items-start justify-between gap-3 mb-3">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition group-hover:scale-105 ${theme.badge}`}>
+                                  <IconComp className="w-4 h-4" />
+                                </span>
+                                <div className="min-w-0">
+                                  <span className={`inline-block text-[10px] font-bold border px-2 py-0.5 rounded-md truncate max-w-full ${theme.badge}`}>
+                                    {srv.badge || 'E-Service'}
+                                  </span>
+                                  {srv.category && (
+                                    <p className="text-[11px] text-[#64748B] font-medium truncate mt-0.5">
+                                      {srv.category}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <span className={`w-7 h-7 rounded-full text-white flex items-center justify-center shrink-0 shadow-xs transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${theme.button}`}>
+                                <ArrowUpRight className="w-3.5 h-3.5" />
+                              </span>
+                            </div>
+                            <h4 className="font-bold text-sm sm:text-[15px] text-[#0F172A] leading-snug line-clamp-1 group-hover:text-emerald-700 transition">
                               {srv.title}
                             </h4>
+                            <p className="text-xs text-[#64748B] mt-1 leading-relaxed line-clamp-2 min-h-[2.4em]">
+                              {srv.desc || 'เข้าใช้งานระบบบริการออนไลน์ของโรงเรียนได้ทันที'}
+                            </p>
                           </div>
-                          <span className={`w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 shadow-xs transition group-hover:scale-105 ${theme.button}`}>
-                            <ArrowUpRight className="w-4 h-4" />
-                          </span>
+
+                          <div className="pt-2.5 border-t border-[#F1F5F9] flex items-center justify-between text-xs">
+                            <span className={`font-bold inline-flex items-center gap-1 ${theme.link}`}>
+                              <span>เข้าใช้งาน</span>
+                              <ArrowRight className="w-3.5 h-3.5 transition group-hover:translate-x-0.5" />
+                            </span>
+                            {srv.manualUrl && (
+                              <span className="text-[11px] font-medium text-[#64748B]">
+                                มีคู่มือ
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </a>
                       );
@@ -2503,7 +2596,14 @@ export default function App() {
                     </div>
                   )}
 
-                  <PostContent content={readingPost.content} />
+                  {readingPost.layout_type === 'blocks' && readingPost.layout_data ? (
+                    <BlockRenderer
+                      blocks={readingPost.layout_data}
+                      siteSettings={siteSettings}
+                    />
+                  ) : (
+                    <PostContent content={readingPost.content} />
+                  )}
 
                   <div className="pt-6 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-neutral-400">
                     <span>ยอดเข้าชม {readingPost.views || 0} ครั้ง</span>
@@ -2554,7 +2654,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 text-xs text-[#ECFDF5]/80 font-medium">
+            <div className="flex flex-wrap items-center gap-6 text-xs text-emerald-50/80 font-medium">
               <button onClick={() => navigateTo('home')} className="hover:text-[#34D399] transition cursor-pointer">หน้าแรก</button>
               <button onClick={() => navigateTo('/page/history')} className="hover:text-[#34D399] transition cursor-pointer">ประวัติและวิสัยทัศน์</button>
               <button onClick={() => navigateTo('/page/basic-info')} className="hover:text-[#34D399] transition cursor-pointer">ข้อมูลพื้นฐาน</button>
@@ -2657,7 +2757,7 @@ export default function App() {
 
   if (isForcedMobile) {
     return (
-      <div className="min-h-screen bg-slate-900/10 py-6 px-3 flex flex-col items-center justify-start overflow-y-auto selection:bg-[#D1FAE5] selection:text-[#065F46]">
+      <div className="min-h-screen bg-slate-900/10 py-6 px-3 flex flex-col items-center justify-start overflow-y-auto selection:bg-emerald-100 selection:text-emerald-800">
         {/* Mobile Viewport Simulation Top Bar */}
         <div className="w-full max-w-[430px] mb-3 bg-emerald-950 text-emerald-100 text-xs py-2 px-4 rounded-2xl flex items-center justify-between shadow-md border border-emerald-800/80">
           <div className="flex items-center gap-2">
@@ -2672,7 +2772,7 @@ export default function App() {
           </button>
         </div>
 
-        <div className="w-full max-w-[430px] min-h-[90vh] bg-[#F4F8F5] text-[#334155] rounded-3xl shadow-2xl border border-slate-300/80 overflow-hidden relative flex flex-col">
+        <div className="w-full max-w-[430px] min-h-[90vh] bg-[var(--school-cream,#F4F8F5)] text-[#334155] rounded-3xl shadow-2xl border border-slate-300/80 overflow-hidden relative flex flex-col">
           {appContent}
         </div>
 
@@ -2683,8 +2783,8 @@ export default function App() {
 
   if (isForcedDesktop) {
     return (
-      <div className="min-h-screen bg-slate-900/5 overflow-x-auto selection:bg-[#D1FAE5] selection:text-[#065F46]">
-        <div className="w-[1200px] min-w-[1200px] mx-auto min-h-screen bg-[#F4F8F5] text-[#334155] flex flex-col shadow-xl">
+      <div className="min-h-screen bg-slate-900/5 overflow-x-auto selection:bg-emerald-100 selection:text-emerald-800">
+        <div className="w-[1200px] min-w-[1200px] mx-auto min-h-screen bg-[var(--school-cream,#F4F8F5)] text-[#334155] flex flex-col shadow-xl">
           {appContent}
         </div>
         <AdaptiveModeSwitcher />
@@ -2693,7 +2793,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F8F5] text-[#334155] flex flex-col font-sans selection:bg-[#D1FAE5] selection:text-[#065F46]">
+    <div className="min-h-screen bg-[var(--school-cream,#F4F8F5)] text-[#334155] flex flex-col font-sans selection:bg-emerald-100 selection:text-emerald-800">
       {appContent}
       <AdaptiveModeSwitcher />
     </div>

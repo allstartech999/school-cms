@@ -19,8 +19,17 @@ var agentPostCreateMu sync.Mutex
 func CreateOrDeduplicateAgentPost(req models.AgentCreatePostRequest) (*models.Post, bool, error) {
 	title := strings.TrimSpace(req.Title)
 	content := strings.TrimSpace(req.Content)
-	if title == "" || content == "" {
-		return nil, false, fmt.Errorf("title and content are required")
+	layoutData := strings.TrimSpace(req.LayoutData)
+	if title == "" || (content == "" && layoutData == "") {
+		return nil, false, fmt.Errorf("title and either content or layout_data are required")
+	}
+	layoutType := strings.TrimSpace(req.LayoutType)
+	if layoutType == "" {
+		if layoutData != "" {
+			layoutType = "blocks"
+		} else {
+			layoutType = "standard"
+		}
 	}
 
 	category := strings.TrimSpace(req.Category)
@@ -72,6 +81,8 @@ func CreateOrDeduplicateAgentPost(req models.AgentCreatePostRequest) (*models.Po
 		Slug:           slug,
 		Category:       category,
 		Summary:        req.Summary,
+		LayoutType:     layoutType,
+		LayoutData:     layoutData,
 		Content:        req.Content,
 		ImageURL:       req.ImageURL,
 		SourceURL:      sourceURL,

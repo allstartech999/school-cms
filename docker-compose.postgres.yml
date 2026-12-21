@@ -52,6 +52,12 @@ services:
       DB_SSLMODE: "disable"
       SITE_URL: "${SITE_URL:-}"
       JWT_SECRET: "${JWT_SECRET:-}"
+      # Optional: One-click Docker update via Watchtower sidecar (--profile autoupdate)
+      WATCHTOWER_UPDATE_URL: "${WATCHTOWER_UPDATE_URL:-}"
+      WATCHTOWER_UPDATE_TOKEN: "${WATCHTOWER_TOKEN:-}"
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+      com.centurylinklabs.watchtower.scope: "school-cms"
     volumes:
       - ./data:/app/data
       - ./uploads:/app/uploads
@@ -61,6 +67,24 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+  # Optional sidecar for one-click Docker Image updates from /admin Settings
+  # Enable by setting WATCHTOWER_TOKEN + WATCHTOWER_UPDATE_URL=http://watchtower:8080/v1/update in .env
+  # and running: docker compose -f docker-compose.postgres.yml --profile autoupdate up -d
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: school-cms-watchtower
+    restart: unless-stopped
+    profiles: ["autoupdate"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      WATCHTOWER_HTTP_API_UPDATE: "true"
+      WATCHTOWER_HTTP_API_TOKEN: "${WATCHTOWER_TOKEN:-change_me_watchtower_token}"
+      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "false"
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_SCOPE: "school-cms"
+      WATCHTOWER_CLEANUP: "true"
 
   caddy:
     image: caddy:2-alpine

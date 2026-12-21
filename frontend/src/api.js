@@ -759,6 +759,45 @@ export async function importSchoolBackup(bundle, mode = 'merge', token) {
   return res.json();
 }
 
+// ==========================================
+// System Update APIs (Version Check & Self-Update)
+// ==========================================
+
+export async function checkSystemUpdate(token, force = false) {
+  const qs = force ? '?force=1' : '';
+  const res = await fetch(`${API_BASE}/admin/update/check${qs}`, {
+    headers: { ...authHeaders(token) },
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || 'ตรวจสอบเวอร์ชันไม่สำเร็จ');
+  }
+  return res.json();
+}
+
+export async function fetchSystemUpdateStatus(token) {
+  const res = await fetch(`${API_BASE}/admin/update/status`, {
+    headers: { ...authHeaders(token) },
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || 'ไม่สามารถอ่านสถานะการอัปเดตได้');
+  }
+  return res.json();
+}
+
+export async function applySystemUpdate(token) {
+  const res = await fetch(`${API_BASE}/admin/update/apply`, {
+    method: 'POST',
+    headers: { ...authHeaders(token) },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'อัปเดตระบบไม่สำเร็จ');
+  }
+  return data;
+}
+
 
 
 

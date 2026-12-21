@@ -17,7 +17,7 @@ export default function PrideShowcaseSection({ posts = [], onOpenPost, onViewAll
   const [featured, ...rest] = showcase;
 
   return (
-    <section className="py-20 bg-gradient-to-br from-[#022C22] via-[#064E3B] to-[#0F172A] text-white relative overflow-hidden">
+    <section className="py-20 bg-gradient-to-br from-emerald-950 via-emerald-900 to-[#0F172A] text-white relative overflow-hidden">
       <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-amber-400/15 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-emerald-400/15 blur-3xl pointer-events-none" />
 

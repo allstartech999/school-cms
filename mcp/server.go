@@ -18,6 +18,17 @@ import (
 const (
 	BlockCatalogJSON = `{
   "description": "Block Layout Components Catalog for School CMS (WordPress Gutenberg style - Clean Green & White Theme)",
+  "globalStyle": {
+    "description": "Optional 'style' object supported on EVERY block alongside 'type' and 'props'.",
+    "fields": {
+      "bg": "none | white | soft | emerald | gradient | dark",
+      "width": "default | narrow | normal | wide | full",
+      "padding": "default | none | sm | md | lg | xl",
+      "anchorId": "Optional HTML anchor id for #section jump links (alphanumeric, -, _)",
+      "hideOnMobile": "boolean",
+      "hideOnDesktop": "boolean"
+    }
+  },
   "blocks": {
     "hero_banner": {
       "description": "Top hero banner. Supports centered full-width or split 2-columns (text on left, image on right).",
@@ -118,6 +129,132 @@ const (
         "images": [
           { "url": "Image URL", "caption": "คำบรรยายภาพ", "alt": "Alt text" }
         ]
+      }
+    },
+    "callout_banner": {
+      "description": "Highlight announcement strip / Call-To-Action banner with customizable tone, icon, and button.",
+      "required": ["heading"],
+      "props": {
+        "badge": "Short tag (e.g. 'ประกาศ')",
+        "heading": "Main announcement title",
+        "description": "Supporting detail text",
+        "tone": "emerald | amber | blue | red | dark (default: emerald)",
+        "icon": "Megaphone | AlertTriangle | Info | CheckCircle2 | Sparkles",
+        "ctaText": "Button label",
+        "ctaUrl": "Button target URL"
+      }
+    },
+    "document_list": {
+      "description": "Downloadable PDF/document list for announcements, regulations, ITA, and forms.",
+      "required": ["items"],
+      "props": {
+        "title": "Section title",
+        "subtitle": "Optional subtitle",
+        "layout": "list | grid (default: list)",
+        "items": [
+          { "title": "ชื่อเอกสาร", "description": "คำอธิบายย่อ", "category": "หมวดหมู่", "date": "วันที่", "url": "Document URL" }
+        ]
+      }
+    },
+    "quick_links_grid": {
+      "description": "Icon card grid for E-Services and quick external/internal links.",
+      "required": ["items"],
+      "props": {
+        "title": "Section title",
+        "subtitle": "Optional subtitle",
+        "columns": "2, 3, or 4 (default: 3)",
+        "items": [
+          { "icon": "Globe | GraduationCap | FileText | Users | BookOpen | Shield | Calendar | Phone | Sparkles | Award | Building2", "color": "emerald | blue | amber | purple | rose | slate", "title": "Link label", "description": "Short description", "url": "Target URL" }
+        ]
+      }
+    },
+    "news_feed": {
+      "description": "Dynamic feed that automatically pulls latest school posts from the database.",
+      "required": [],
+      "props": {
+        "title": "Section title",
+        "subtitle": "Optional subtitle",
+        "category": "Optional category filter (empty = all)",
+        "limit": "Number of posts (1-24, default: 6)",
+        "layout": "grid | list (default: grid)"
+      }
+    },
+    "data_table": {
+      "description": "Responsive structured data table (e.g. admission schedule, tuition, curriculum).",
+      "required": ["headers", "rows"],
+      "props": {
+        "title": "Table heading",
+        "subtitle": "Optional subtitle",
+        "striped": "boolean (default: true)",
+        "caption": "Optional footnote below table",
+        "headers": ["Column 1", "Column 2", "Column 3"],
+        "rows": [["Cell 1", "Cell 2", "Cell 3"]]
+      }
+    },
+    "video_embed": {
+      "description": "Embed YouTube, Vimeo, Facebook video, or direct MP4/WebM URL.",
+      "required": ["url"],
+      "props": {
+        "title": "Optional heading",
+        "subtitle": "Optional subtitle",
+        "url": "Video URL",
+        "caption": "Optional caption below video",
+        "aspectRatio": "16/9 | 4/3 (default: 16/9)"
+      }
+    },
+    "timeline": {
+      "description": "Vertical timeline for schedules, admission steps, or school milestones.",
+      "required": ["items"],
+      "props": {
+        "title": "Timeline heading",
+        "subtitle": "Optional subtitle",
+        "items": [
+          { "date": "วันที่/ปี", "title": "หัวข้อเหตุการณ์", "description": "รายละเอียด" }
+        ]
+      }
+    },
+    "tabs_section": {
+      "description": "Tabbed content switcher to organize long sections compactly.",
+      "required": ["tabs"],
+      "props": {
+        "title": "Optional section heading",
+        "subtitle": "Optional subtitle",
+        "tabs": [
+          { "label": "ชื่อแท็บ", "heading": "หัวข้อในแท็บ", "content": "เนื้อหา" }
+        ]
+      }
+    },
+    "contact_card": {
+      "description": "School contact details card (auto-fallbacks to siteSettings) with optional Google Maps iframe embed.",
+      "required": [],
+      "props": {
+        "title": "Card heading",
+        "subtitle": "Optional subtitle",
+        "address": "Optional override address",
+        "phone": "Optional override phone",
+        "email": "Optional override email",
+        "officeHours": "e.g. จันทร์ – ศุกร์ 08.00 – 16.30 น.",
+        "mapEmbedUrl": "Google Maps embed iframe URL",
+        "externalMapUrl": "Google Maps navigation link"
+      }
+    },
+    "spacer_divider": {
+      "description": "Configurable vertical spacer and divider line between sections.",
+      "required": [],
+      "props": {
+        "size": "sm | md | lg | xl (default: md)",
+        "style": "none | solid | dashed | emerald (default: solid)",
+        "label": "Optional centered label text"
+      }
+    },
+    "columns": {
+      "description": "Nested multi-column layout container (1-4 columns). Each column holds an array of child block objects (same schema as top-level blocks).",
+      "required": ["columns"],
+      "props": {
+        "layout": "1 | 2-equal | 2-left-wide | 2-right-wide | 3-equal | 4-equal (default: 2-equal)",
+        "gap": "sm | md | lg (default: md)",
+        "align": "top | center | stretch (default: top)",
+        "columns": "Array of arrays of child block objects, e.g. [[{type:'rich_text', props:{...}}], [{type:'video_embed', props:{...}}]]"
       }
     }
   }
@@ -266,11 +403,13 @@ func registerTools(s *server.MCPServer) {
 	// 7. Tool: create_school_post
 	s.AddTool(
 		mcp.NewTool("create_school_post",
-			mcp.WithDescription("สร้างข่าวสาร ประชาสัมพันธ์ หรือประกาศด่วนของโรงเรียน (รองรับ idempotency_key และ source_url เพื่อป้องกันการสร้างโพสต์ซ้ำอัตโนมัติ)"),
+			mcp.WithDescription("สร้างข่าวสาร ประชาสัมพันธ์ หรือประกาศด่วนของโรงเรียน (รองรับทั้ง Unified Blocks ผ่าน layout_data และ Markdown ผ่าน content พร้อม idempotency_key และ source_url เพื่อป้องกันการสร้างโพสต์ซ้ำอัตโนมัติ)"),
 			mcp.WithString("title", mcp.Required(), mcp.Description("หัวข้อข่าว")),
 			mcp.WithString("category", mcp.Description("หมวดหมู่ข่าว เช่น 'วิชาการ', 'กิจกรรม', 'ข่าวสาร AI', 'ทั่วไป'")),
 			mcp.WithString("summary", mcp.Description("เนื้อหาสรุปย่อ 2-3 บรรทัดสำหรับการแสดงบนการ์ดหน้าแรก")),
-			mcp.WithString("content", mcp.Required(), mcp.Description("เนื้อหาข่าวฉบับเต็ม (รองรับ Markdown)")),
+			mcp.WithString("layout_type", mcp.Description("ประเภทเลย์เอาต์: 'blocks' (แนะนำ ใช้ร่วมกับ layout_data) หรือ 'standard' (Markdown)")),
+			mcp.WithString("layout_data", mcp.Description("JSON Array ของ Block Components ตามสเปกใน Resource school://blocks/catalog (ใช้ได้เหมือนหน้าเพจทุกประการ)")),
+			mcp.WithString("content", mcp.Description("เนื้อหาข่าวฉบับเต็ม (Markdown หรือ Plain text fallback สำหรับการค้นหา)")),
 			mcp.WithString("image_url", mcp.Description("URL รูปภาพปกข่าว")),
 			mcp.WithString("source_url", mcp.Description("URL ต้นทางของข่าว (เช่น ลิงก์ Facebook หรือเว็บไซต์ต้นฉบับ) เพื่อป้องกันโพสต์ซ้ำ")),
 			mcp.WithString("idempotency_key", mcp.Description("คีย์อ้างอิงเฉพาะสำหรับป้องกันการสร้างโพสต์ซ้ำเมื่อมีการ Retry")),
@@ -284,12 +423,14 @@ func registerTools(s *server.MCPServer) {
 	// 8. Tool: update_school_post
 	s.AddTool(
 		mcp.NewTool("update_school_post",
-			mcp.WithDescription("แก้ไขเนื้อหา ข้อมูล หรือสถานะของข่าวสารเดิมที่มีอยู่ในระบบ"),
+			mcp.WithDescription("แก้ไขเนื้อหา ข้อมูล บล็อกเลย์เอาต์ หรือสถานะของข่าวสารเดิมที่มีอยู่ในระบบ"),
 			mcp.WithString("id_or_slug", mcp.Required(), mcp.Description("ID หรือ Slug ของข่าวที่ต้องการแก้ไข")),
 			mcp.WithString("title", mcp.Description("หัวข้อข่าวใหม่ (หากต้องการเปลี่ยน)")),
 			mcp.WithString("category", mcp.Description("หมวดหมู่ข่าวใหม่")),
 			mcp.WithString("summary", mcp.Description("ข้อความสรุปย่อใหม่")),
-			mcp.WithString("content", mcp.Description("เนื้อหาข่าวฉบับเต็มใหม่")),
+			mcp.WithString("layout_type", mcp.Description("ประเภทเลย์เอาต์ใหม่: 'blocks' หรือ 'standard'")),
+			mcp.WithString("layout_data", mcp.Description("JSON Array ของ Block Components ตามสเปกใน Resource school://blocks/catalog")),
+			mcp.WithString("content", mcp.Description("เนื้อหาข่าวฉบับเต็มใหม่ (Markdown หรือ fallback text)")),
 			mcp.WithString("image_url", mcp.Description("URL รูปภาพปกข่าวใหม่")),
 			mcp.WithString("author", mcp.Description("ชื่อผู้เขียนใหม่ (หากต้องการเปลี่ยน)")),
 			mcp.WithBoolean("publish", mcp.Description("เปลี่ยนสถานะเป็น published (true) หรือ draft (false)")),
@@ -723,9 +864,18 @@ func handleCreatePost(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 		return mcp.NewToolResultError("title is required"), nil
 	}
 
-	content, err := request.RequireString("content")
-	if err != nil {
-		return mcp.NewToolResultError("content is required"), nil
+	content := request.GetString("content", "")
+	layoutData := request.GetString("layout_data", "")
+	layoutType := request.GetString("layout_type", "")
+	if strings.TrimSpace(content) == "" && strings.TrimSpace(layoutData) == "" {
+		return mcp.NewToolResultError("either content or layout_data is required"), nil
+	}
+	if layoutType == "" {
+		if strings.TrimSpace(layoutData) != "" {
+			layoutType = "blocks"
+		} else {
+			layoutType = "standard"
+		}
 	}
 
 	author := strings.TrimSpace(request.GetString("author", ""))
@@ -739,6 +889,8 @@ func handleCreatePost(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 		Title:          title,
 		Category:       request.GetString("category", "ข่าวสาร AI"),
 		Summary:        request.GetString("summary", ""),
+		LayoutType:     layoutType,
+		LayoutData:     layoutData,
 		Content:        content,
 		ImageURL:       request.GetString("image_url", ""),
 		SourceURL:      request.GetString("source_url", ""),
@@ -789,6 +941,15 @@ func handleUpdatePost(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 	}
 	if content := request.GetString("content", ""); content != "" {
 		post.Content = content
+	}
+	if layoutData := request.GetString("layout_data", ""); layoutData != "" {
+		post.LayoutData = layoutData
+		if request.GetString("layout_type", "") == "" {
+			post.LayoutType = "blocks"
+		}
+	}
+	if layoutType := request.GetString("layout_type", ""); layoutType != "" {
+		post.LayoutType = layoutType
 	}
 	if img := request.GetString("image_url", ""); img != "" {
 		post.ImageURL = img

@@ -29,6 +29,8 @@ type Post struct {
 	Slug           string    `gorm:"uniqueIndex;not null" json:"slug"`
 	Category       string    `gorm:"default:'ทั่วไป'" json:"category"`
 	Summary        string    `json:"summary"`
+	LayoutType     string    `gorm:"default:'standard'" json:"layout_type"` // 'standard', 'blocks'
+	LayoutData     string    `gorm:"type:text" json:"layout_data"`          // JSON Array of blocks
 	Content        string    `gorm:"not null" json:"content"`
 	ImageURL       string    `json:"image_url"`
 	SourceURL      string    `gorm:"index" json:"source_url,omitempty"`
@@ -217,14 +219,16 @@ type UpdateAgentKeyRequest struct {
 }
 
 type CreatePostRequest struct {
-	Title    string `json:"title"`
-	Slug     string `json:"slug"`
-	Category string `json:"category"`
-	Summary  string `json:"summary"`
-	Content  string `json:"content"`
-	ImageURL string `json:"image_url"`
-	Author   string `json:"author"`
-	Status   string `json:"status"`
+	Title      string `json:"title"`
+	Slug       string `json:"slug"`
+	Category   string `json:"category"`
+	Summary    string `json:"summary"`
+	LayoutType string `json:"layout_type"`
+	LayoutData string `json:"layout_data"`
+	Content    string `json:"content"`
+	ImageURL   string `json:"image_url"`
+	Author     string `json:"author"`
+	Status     string `json:"status"`
 }
 
 type UpdatePostRequest struct {
@@ -252,6 +256,8 @@ type AgentCreatePostRequest struct {
 	Title          string `json:"title"`
 	Category       string `json:"category"`
 	Summary        string `json:"summary"`
+	LayoutType     string `json:"layout_type"`
+	LayoutData     string `json:"layout_data"`
 	Content        string `json:"content"`
 	ImageURL       string `json:"image_url"`
 	SourceURL      string `json:"source_url"`
@@ -441,14 +447,26 @@ type MenuItem struct {
 	Children        []MenuItem `json:"children,omitempty"`
 }
 
+// HeroChipConfig represents a floating glass badge/chip in the homepage Hero section.
+type HeroChipConfig struct {
+	Emoji string `json:"emoji,omitempty"`
+	Label string `json:"label"`
+	Color string `json:"color,omitempty"` // emerald | amber | violet | rose | sky
+}
+
 // Homepage Configuration for AI Site Editor
 type HomepageHeroConfig struct {
-	Badge       string `json:"badge"`
-	Heading     string `json:"heading"`
-	Subheading  string `json:"subheading"`
-	PrimaryCTA  string `json:"primary_cta"`
-	PrimaryURL  string `json:"primary_url"`
-	ImageURL    string `json:"image_url"`
+	Badge          string           `json:"badge"`
+	Heading        string           `json:"heading"`
+	Subheading     string           `json:"subheading"`
+	PrimaryCTA     string           `json:"primary_cta"`
+	PrimaryURL     string           `json:"primary_url"`
+	SecondaryCTA   string           `json:"secondary_cta,omitempty"`
+	SecondaryURL   string           `json:"secondary_url,omitempty"`
+	ImageURL       string           `json:"image_url"`
+	ShowChips      *bool            `json:"show_chips,omitempty"`
+	ShowEduEffects *bool            `json:"show_edu_effects,omitempty"`
+	Chips          []HeroChipConfig `json:"chips,omitempty"`
 }
 
 type HomepageConfig struct {

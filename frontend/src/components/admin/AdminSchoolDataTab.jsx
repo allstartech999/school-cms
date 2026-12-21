@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Globe, Users, BookOpen, Building2 } from 'lucide-react';
+import { Globe, Users, BookOpen, Building2, MapPin } from 'lucide-react';
 import AdminEServicesManager from './AdminEServicesManager';
 import AdminPersonnelManager from './AdminPersonnelManager';
 import AdminSchoolProfileManager from './AdminSchoolProfileManager';
+import AdminSchoolMapManager from './AdminSchoolMapManager';
 
 function countJsonArray(raw) {
   if (!raw || typeof raw !== 'string') return 0;
@@ -29,6 +30,7 @@ function countPersonnel(raw) {
 export default function AdminSchoolDataTab({
   siteSettings,
   dataVersion = 0,
+  initialSection = 'eservices',
   onSavePatch,
   saving = false,
   token,
@@ -36,7 +38,12 @@ export default function AdminSchoolDataTab({
   onMediaUploaded,
   showNotification,
 }) {
-  const [section, setSection] = useState('eservices'); // eservices | personnel | profile
+  const [section, setSection] = useState(initialSection || 'eservices'); // eservices | personnel | profile | map
+  const [lastInitial, setLastInitial] = useState(initialSection);
+  if (initialSection !== lastInitial) {
+    setLastInitial(initialSection);
+    if (initialSection) setSection(initialSection);
+  }
 
   const eServiceCount = countJsonArray(siteSettings?.e_services_json);
   const personnelCount = countPersonnel(siteSettings?.personnel_json);
@@ -98,6 +105,19 @@ export default function AdminSchoolDataTab({
             <BookOpen className="w-3.5 h-3.5" />
             <span>ประวัติ เอกลักษณ์ & โซเชียล</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setSection('map')}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
+              section === 'map'
+                ? 'bg-neutral-900 text-white shadow-sm'
+                : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+            }`}
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            <span>แผนที่โรงเรียน 3D</span>
+          </button>
         </div>
       </div>
 
@@ -130,6 +150,19 @@ export default function AdminSchoolDataTab({
       {section === 'profile' && (
         <AdminSchoolProfileManager
           key={`pr-${dataVersion}`}
+          siteSettings={siteSettings}
+          onSavePatch={onSavePatch}
+          saving={saving}
+          token={token}
+          mediaList={mediaList}
+          onMediaUploaded={onMediaUploaded}
+          showNotification={showNotification}
+        />
+      )}
+
+      {section === 'map' && (
+        <AdminSchoolMapManager
+          key={`map-${dataVersion}`}
           siteSettings={siteSettings}
           onSavePatch={onSavePatch}
           saving={saving}

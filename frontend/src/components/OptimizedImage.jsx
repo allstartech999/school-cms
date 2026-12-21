@@ -1,4 +1,23 @@
 import React, { useState } from 'react';
+import { FileText, Trophy, ImageIcon } from 'lucide-react';
+
+const PLACEHOLDER_META = {
+  '/images/placeholder-news.svg': {
+    Icon: FileText,
+    title: 'ข่าวสารและประชาสัมพันธ์',
+    gradient: 'from-emerald-900 via-emerald-700 to-teal-700',
+  },
+  '/images/placeholder-award.svg': {
+    Icon: Trophy,
+    title: 'ผลงานและความภาคภูมิใจ',
+    gradient: 'from-emerald-950 via-emerald-800 to-teal-800',
+  },
+  '/images/placeholder-gallery.svg': {
+    Icon: ImageIcon,
+    title: 'ภาพกิจกรรมโรงเรียน',
+    gradient: 'from-emerald-800 via-teal-700 to-emerald-900',
+  },
+};
 
 /**
  * Generate an optimized image URL similar to Next.js /_next/image
@@ -130,6 +149,32 @@ export default function OptimizedImage({
   const isFullHeight = className.includes('h-full');
   const roundedMatch = className.match(/\brounded(?:-[a-z0-9]+)?\b/g);
   const roundedClass = roundedMatch ? roundedMatch.join(' ') : '';
+
+  const placeholderMeta = PLACEHOLDER_META[imgSrc];
+  if (placeholderMeta) {
+    const { Icon, title, gradient } = placeholderMeta;
+    return (
+      <div
+        className={`relative overflow-hidden flex flex-col items-center justify-center bg-gradient-to-br ${gradient} text-white select-none ${isFullWidth ? 'w-full' : ''} ${isFullHeight ? 'h-full' : ''} ${roundedClass} ${wrapperClassName}`}
+        style={{
+          aspectRatio: !isFullHeight && width && height ? `${width} / ${height}` : undefined,
+          ...style,
+        }}
+        role="img"
+        aria-label={alt || title}
+      >
+        <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full border border-white/15" />
+        <div className="pointer-events-none absolute -bottom-12 -left-10 w-40 h-40 rounded-full border border-white/10" />
+        <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border border-white/10" />
+        <div className="relative z-10 w-11 h-11 rounded-2xl bg-white/15 border border-white/20 backdrop-blur-xs flex items-center justify-center mb-2 shadow-sm">
+          <Icon className="w-5 h-5 text-white/95" />
+        </div>
+        <span className="relative z-10 text-[11px] sm:text-xs font-bold text-white/95 tracking-wide px-3 text-center line-clamp-1">
+          {title}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div 

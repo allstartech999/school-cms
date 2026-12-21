@@ -19,7 +19,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -50,14 +49,7 @@ var (
 	updateHTTPClient  = &http.Client{Timeout: 30 * time.Second}
 	updateCacheTTL    = 6 * time.Hour
 	updateDownloadTTL = 5 * time.Minute
-	selfSignalFunc    = func() {
-		// Gracefully trigger shutdown via SIGTERM so systemd/supervisor restarts the new binary.
-		time.Sleep(1500 * time.Millisecond)
-		p, err := os.FindProcess(os.Getpid())
-		if err == nil {
-			_ = p.Signal(syscall.SIGTERM)
-		}
-	}
+	selfSignalFunc    = triggerSelfRestart
 )
 
 type githubRelease struct {

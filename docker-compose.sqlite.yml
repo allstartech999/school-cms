@@ -1,0 +1,33 @@
+# =========================================================================
+# School CMS — Turnkey 1-Container SQLite Deployment (No external DB needed)
+# Usage:
+#   docker compose -f docker-compose.sqlite.yml up -d --build
+# Open http://localhost:8080 to complete the First-Run Setup Wizard (/setup).
+# =========================================================================
+services:
+  school-cms:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # To pull a pre-built release image instead of building locally, comment out `build:` and uncomment:
+    # image: ghcr.io/allstartech999/school-cms:latest
+    container_name: school-cms
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      PORT: "8080"
+      APP_ENV: "production"
+      DB_DRIVER: "sqlite"
+      SQLITE_PATH: "/app/data/school-cms.db"
+      SITE_URL: "${SITE_URL:-}"
+      JWT_SECRET: "${JWT_SECRET:-}"
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/api/v1/setup/status || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

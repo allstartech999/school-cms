@@ -77,7 +77,7 @@ export default function OptimizedImage({
   priority = false,
   quality = 75,
   sizes,
-  fallbackSrc = '/images/news-active-learning.jpg',
+  fallbackSrc = '/images/placeholder-news.svg',
   responsive = false,
   style,
   onLoad,

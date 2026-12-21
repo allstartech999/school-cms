@@ -4,7 +4,12 @@
 .env
 .cloudflared.log
 tmp
+data
+*.db
+*.db-wal
+*.db-shm
 uploads
+school-cms
 server.exe
 server.exe~
 *.tmp

@@ -3,18 +3,18 @@ import { Sparkles, Compass, Cpu, Sprout, Award, ArrowRight } from 'lucide-react'
 
 const STORY_CHAPTERS = [
   {
-    id: 'ppk-smart',
+    id: 'smart-management',
     step: '01',
-    badge: 'PPK SMART Model',
+    badge: 'Smart Management',
     title: 'บริหารจัดการด้วยนวัตกรรมและระบบคุณภาพ',
-    desc: 'ขับเคลื่อนโรงเรียนโพนงามพิทยานุกูลด้วยระบบสารสนเทศอัจฉริยะ โปร่งใส ตรวจสอบได้ตามมาตรฐาน ITA และยกระดับคุณภาพผู้เรียนอย่างเป็นระบบ',
+    desc: 'ขับเคลื่อนสถานศึกษาด้วยระบบสารสนเทศอัจฉริยะ โปร่งใส ตรวจสอบได้ตามมาตรฐาน ITA และยกระดับคุณภาพผู้เรียนอย่างเป็นระบบ',
     metric: '100%',
     metricLabel: 'ความโปร่งใส & ระบบดิจิทัล',
     accent: 'from-emerald-500 to-teal-500',
     pillBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     glow: 'from-emerald-400/25 via-teal-400/15 to-transparent',
     icon: Cpu,
-    highlights: ['ระบบสารสนเทศ E-Service ครบวงจร', 'บริหารงาน 4 ฝ่ายอย่างคล่องตัว', 'มาตรฐาน สพม.มหาสารคาม'],
+    highlights: ['ระบบสารสนเทศ E-Service ครบวงจร', 'บริหารงาน 4 ฝ่ายอย่างคล่องตัว', 'มาตรฐานคุณภาพสถานศึกษา'],
   },
   {
     id: 'active-learning',
@@ -22,8 +22,8 @@ const STORY_CHAPTERS = [
     badge: 'Active Learning & ICT',
     title: 'เรียนรู้เชิงรุก สร้างสรรค์ทักษะศตวรรษที่ 21',
     desc: 'เปลี่ยนห้องเรียนให้เป็นพื้นที่แห่งการลงมือทำ ใช้สื่อนวัตกรรม เทคโนโลยีดิจิทัล และโครงงานบูรณาการ เพื่อจุดประกายศักยภาพนักเรียนทุกคน',
-    metric: '15+',
-    metricLabel: 'รางวัลนวัตกรรม & วิชาการเด่น',
+    metric: '21st',
+    metricLabel: 'ทักษะศตวรรษที่ 21',
     accent: 'from-sky-500 to-indigo-500',
     pillBg: 'bg-sky-50 text-sky-700 border-sky-200',
     glow: 'from-sky-400/25 via-indigo-400/15 to-transparent',
@@ -33,16 +33,16 @@ const STORY_CHAPTERS = [
   {
     id: 'sufficiency',
     step: '03',
-    badge: 'ศาสตร์พระราชา',
+    badge: 'คุณธรรม & ชุมชน',
     title: 'คู่คุณธรรม นำชุมชน สืบสานเศรษฐกิจพอเพียง',
-    desc: 'ปลูกฝังความซื่อสัตย์สุจริต จิตอาสา และภูมิปัญญาท้องถิ่น ควบคู่กับการเรียนรู้การเกษตรพอเพียงและการอยู่ร่วมกับชุมชนอย่างยั่งยืน',
-    metric: '32 ไร่',
+    desc: 'ปลูกฝังความซื่อสัตย์สุจริต จิตอาสา และภูมิปัญญาท้องถิ่น ควบคู่กับการเรียนรู้การอยู่ร่วมกับชุมชนอย่างยั่งยืน',
+    metric: 'ESG',
     metricLabel: 'พื้นที่สีเขียวแห่งการเรียนรู้',
     accent: 'from-amber-500 to-orange-500',
     pillBg: 'bg-amber-50 text-amber-700 border-amber-200',
     glow: 'from-amber-400/25 via-orange-400/15 to-transparent',
     icon: Sprout,
-    highlights: ['หลักสูตรต้านทุจริตศึกษา', 'ศูนย์เรียนรู้เกษตรพอเพียง', 'เครือข่ายชุมชนตำบลโพนงาม'],
+    highlights: ['หลักสูตรต้านทุจริตศึกษา', 'ศูนย์เรียนรู้เศรษฐกิจพอเพียง', 'เครือข่ายความร่วมมือชุมชน'],
   },
   {
     id: 'excellence',
@@ -56,7 +56,7 @@ const STORY_CHAPTERS = [
     pillBg: 'bg-rose-50 text-rose-700 border-rose-200',
     glow: 'from-rose-400/25 via-pink-400/15 to-transparent',
     icon: Award,
-    highlights: ['ระบบดูแลช่วยเหลือนักเรียนเข้มแข็ง', 'แนะแนว TCAS และทุนการศึกษา', 'กิจกรรมพัฒนาผู้เรียนหลากหลาย'],
+    highlights: ['ระบบดูแลช่วยเหลือนักเรียนเข้มแข็ง', 'แนะแนวการศึกษาต่อและทุนการศึกษา', 'กิจกรรมพัฒนาผู้เรียนหลากหลาย'],
   },
 ];
 
@@ -65,7 +65,12 @@ const STORY_CHAPTERS = [
  * On desktop, the left visual stage stays sticky and smoothly morphs
  * as the user scrolls through each chapter on the right.
  */
-export default function SpatialStorySection({ onNavigate }) {
+export default function SpatialStorySection({
+  onNavigate,
+  badgeLabel = 'Spatial Story',
+  chapters = STORY_CHAPTERS,
+}) {
+  const activeChapters = Array.isArray(chapters) && chapters.length > 0 ? chapters : STORY_CHAPTERS;
   const [activeIdx, setActiveIdx] = useState(0);
   const itemRefs = useRef([]);
 
@@ -89,7 +94,7 @@ export default function SpatialStorySection({ onNavigate }) {
     return () => observers.forEach((o) => o.disconnect());
   }, []);
 
-  const current = STORY_CHAPTERS[activeIdx] || STORY_CHAPTERS[0];
+  const current = activeChapters[activeIdx] || activeChapters[0];
   const ActiveIcon = current.icon;
 
   return (
@@ -100,7 +105,7 @@ export default function SpatialStorySection({ onNavigate }) {
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1 rounded-full">
               <Compass className="w-3.5 h-3.5" />
-              <span>PPK Spatial Story</span>
+              <span>{badgeLabel}</span>
             </span>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold site-emerald mt-3">
               เส้นทางการเรียนรู้ที่ออกแบบเพื่ออนาคต
@@ -131,7 +136,7 @@ export default function SpatialStorySection({ onNavigate }) {
                   {current.badge}
                 </span>
                 <div className="flex items-center gap-1.5">
-                  {STORY_CHAPTERS.map((ch, i) => (
+                  {activeChapters.map((ch, i) => (
                     <button
                       key={ch.id}
                       type="button"
@@ -180,7 +185,7 @@ export default function SpatialStorySection({ onNavigate }) {
 
           {/* Scrollable Story Chapters */}
           <div className="lg:col-span-7 space-y-5 lg:space-y-8">
-            {STORY_CHAPTERS.map((ch, idx) => {
+            {activeChapters.map((ch, idx) => {
               const isActive = idx === activeIdx;
               const Icon = ch.icon;
               return (

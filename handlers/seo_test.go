@@ -164,3 +164,40 @@ func TestInjectMetaTags_NotFoundAndNoTitle(t *testing.T) {
 		t.Errorf("Robots noindex tag should be injected for NotFound pages")
 	}
 }
+
+func TestInjectMetaTags_FaviconAndThemeSSR(t *testing.T) {
+	rawHTML := []byte(`<!doctype html>
+<html>
+<head>
+  <link rel="icon" href="/images/placeholder-logo.svg" />
+  <meta name="theme-color" content="#059669" />
+  <title>School CMS</title>
+</head>
+<body></body>
+</html>`)
+
+	meta := PageMeta{
+		Title:         "โรงเรียนสีน้ำเงิน",
+		SiteName:      "โรงเรียนสีน้ำเงิน",
+		FaviconURL:    "/uploads/blue-logo.png",
+		ThemeColor:    "#2563EB",
+		ThemeStyleCSS: BuildThemeStyleCSS("royal-blue", "", ""),
+	}
+
+	result := string(InjectMetaTags(rawHTML, meta))
+	if strings.Contains(result, "/images/placeholder-logo.svg") {
+		t.Errorf("expected old static favicon link to be replaced, got: %s", result)
+	}
+	if !strings.Contains(result, `<link rel="icon" href="/uploads/blue-logo.png" />`) {
+		t.Errorf("expected dynamic favicon link injected")
+	}
+	if !strings.Contains(result, `<meta name="theme-color" content="#2563EB" />`) {
+		t.Errorf("expected dynamic theme-color meta injected")
+	}
+	if strings.Count(result, `name="theme-color"`) != 1 {
+		t.Errorf("expected exactly one theme-color meta tag")
+	}
+	if !strings.Contains(result, `<style id="school-theme-vars">:root{--color-emerald-50:#EFF6FF;`) {
+		t.Errorf("expected SSR school-theme-vars style tag injected, got: %s", result)
+	}
+}

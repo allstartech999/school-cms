@@ -129,3 +129,115 @@ func mustJSON(v interface{}) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+func TestListPublicExtensionsSecurityAndFiltering(t *testing.T) {
+	database, err := db.InitTestDB()
+	if err != nil {
+		t.Fatalf("Failed to init test db: %v", err)
+	}
+
+	// Clean extensions & seed controlled fixtures
+	_ = database.Where("1 = 1").Delete(&models.Extension{}).Error
+	database.Create(&models.Extension{
+		ID:        "storage-r2",
+		Name:      "Cloudflare R2",
+		Category:  "storage",
+		Installed: true,
+		Enabled:   true,
+		Config:    `{"secret_access_key":"top_secret","bucket_name":"priv"}`,
+	})
+	database.Create(&models.Extension{
+		ID:        "widget-popup-banner",
+		Name:      "Popup Banner",
+		Category:  "utility",
+		Installed: true,
+		Enabled:   true,
+		Config:    `{"title":"Welcome","api_secret":"leak_me","token":"also_leak"}`,
+	})
+	database.Create(&models.Extension{
+		ID:        "widget-ribbon",
+		Name:      "Corner Ribbon",
+		Category:  "utility",
+		Installed: true,
+		Enabled:   false,
+		Config:    `{"style_preset":"black_bow"}`,
+	})
+
+	req, _ := http.NewRequest(http.MethodGet, "/api/v1/extensions/public", nil)
+	rr := httptest.NewRecorder()
+	ListPublicExtensions(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("ListPublicExtensions returned %d: %s", rr.Code, rr.Body.String())
+	}
+
+	var resp struct {
+		Extensions []models.PublicExtensionItem `json:"extensions"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("Failed to decode public extensions response: %v", err)
+	}
+
+	if len(resp.Extensions) != 1 {
+		t.Fatalf("Expected exactly 1 public enabled extension, got %d: %+v", len(resp.Extensions), resp.Extensions)
+	}
+
+	item := resp.Extensions[0]
+	if item.ID != "widget-popup-banner" {
+		t.Errorf("Expected widget-popup-banner, got %s", item.ID)
+	}
+	if _, exists := item.Config["api_secret"]; exists {
+		t.Errorf("Expected api_secret to be stripped from public config")
+	}
+	if _, exists := item.Config["token"]; exists {
+		t.Errorf("Expected token to be stripped from public config")
+	}
+	if item.Config["title"] != "Welcome" {
+		t.Errorf("Expected overridden title Welcome, got %v", item.Config["title"])
+	}
+	if item.Config["frequency"] != "per_session" {
+		t.Errorf("Expected merged catalog default frequency=per_session, got %v", item.Config["frequency"])
+	}
+}
+
+func TestEnsureDefaultPluginsSeededIdempotent(t *testing.T) {
+	database, err := db.InitTestDB()
+	if err != nil {
+		t.Fatalf("Failed to init test db: %v", err)
+	}
+
+	// Reset seed flag & remove plugin rows
+	_ = database.Where("key = ?", "default_school_plugins_seeded_v1").Delete(&models.Setting{}).Error
+	_ = database.Where("id IN ?", []string{"analytics-visitor-counter", "widget-partner-links"}).Delete(&models.Extension{}).Error
+
+	EnsureDefaultPluginsSeeded()
+
+	for _, id := range []string{"analytics-visitor-counter", "widget-partner-links"} {
+		var ext models.Extension
+		if err := database.Where("id = ?", id).First(&ext).Error; err != nil {
+			t.Fatalf("Expected seeded plugin %s to exist: %v", id, err)
+		}
+		if !ext.Installed || !ext.Enabled {
+			t.Errorf("Expected %s to be installed and enabled, got installed=%v enabled=%v", id, ext.Installed, ext.Enabled)
+		}
+	}
+
+	// Uninstall one plugin and re-run seeder; it must NOT re-enable it
+	req, _ := http.NewRequest(http.MethodPost, "/api/v1/extensions/widget-partner-links/uninstall", nil)
+	req.SetPathValue("id", "widget-partner-links")
+	rr := httptest.NewRecorder()
+	UninstallExtension(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("UninstallExtension returned %d: %s", rr.Code, rr.Body.String())
+	}
+
+	EnsureDefaultPluginsSeeded()
+
+	var ext models.Extension
+	if err := database.Where("id = ?", "widget-partner-links").First(&ext).Error; err != nil {
+		t.Fatalf("Expected widget-partner-links row to remain: %v", err)
+	}
+	if ext.Installed || ext.Enabled {
+		t.Errorf("Expected uninstalled plugin to remain disabled after re-running seeder, got installed=%v enabled=%v", ext.Installed, ext.Enabled)
+	}
+}

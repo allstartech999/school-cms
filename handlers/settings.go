@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"school-cms/db"
 	"school-cms/models"
@@ -9,25 +11,83 @@ import (
 )
 
 const (
-	DefaultSchoolName     = "โรงเรียนโพนงามพิทยานุกูล"
-	DefaultSchoolNameEn   = "Phon-ngam Pittayanukun School"
-	DefaultSchoolSubtitle = "สำนักงานเขตพื้นที่การศึกษามัธยมศึกษาจังหวัดมหาสารคาม"
-	DefaultLogoURL        = "/images/ppk-emblem-2d.png"
-	DefaultFaviconURL     = "/images/ppk-emblem-2d.png"
-	DefaultSeoTitle       = "โรงเรียนโพนงามพิทยานุกูล – สำนักงานเขตพื้นที่การศึกษามัธยมศึกษาจังหวัดมหาสารคาม"
-	DefaultSeoDescription = "เว็บไซต์อย่างเป็นทางการของโรงเรียนโพนงามพิทยานุกูล สพม.มหาสารคาม เป็นองค์กรคุณภาพ สืบสานศาสตร์พระราชา จัดการศึกษาสู่ความเป็นเลิศ"
-	DefaultSeoKeywords    = "โรงเรียนโพนงามพิทยานุกูล, สพม.มหาสารคาม, มหาสารคาม, การศึกษา, โรงเรียนมัธยม"
-	DefaultOgDefaultImage = "/images/hero-banner.jpg"
+	DefaultSchoolName          = "โรงเรียนตัวอย่าง"
+	DefaultSchoolNameEn        = "Sample School"
+	DefaultSchoolShortName     = ""
+	DefaultSchoolSubtitle      = "ระบบบริหารจัดการเว็บไซต์สถานศึกษา"
+	DefaultLogoURL             = "/images/placeholder-logo.svg"
+	DefaultFaviconURL          = "/images/placeholder-logo.svg"
+	DefaultThemePreset         = "emerald"
+	DefaultThemePrimaryColor   = "#059669"
+	DefaultThemeSecondaryColor = "#0D9488"
+	DefaultSchoolOfficeHours   = "จันทร์ – ศุกร์: 08:30 – 16:30 น."
+	DefaultSeoTitle            = "School CMS – ระบบบริหารจัดการเว็บไซต์สถานศึกษา"
+	DefaultSeoDescription      = "เว็บไซต์ประชาสัมพันธ์ข่าวสาร กิจกรรม และบริการสารสนเทศออนไลน์ของสถานศึกษา"
+	DefaultSeoKeywords         = "โรงเรียน, สถานศึกษา, ข่าวสารการศึกษา, E-Service"
+	DefaultOgDefaultImage      = "/images/placeholder-news.svg"
 )
 
-// GetSiteSettingsInternal retrieves current site identity settings with fallback to defaults
+// ErrValidation signals a 400 Bad Request validation failure.
+type ErrValidation struct {
+	Message string
+}
+
+func (e ErrValidation) Error() string {
+	return e.Message
+}
+
+var siteSettingKeys = []string{
+	// Identity
+	"school_name",
+	"school_name_en",
+	"school_short_name",
+	"school_subtitle",
+	"school_area", // legacy fallback for school_subtitle only when school_subtitle is absent
+	"school_subtitle_short",
+	"school_motto",
+	"school_vision",
+	"logo_url",
+	"favicon_url",
+	// Theme & Branding
+	"theme_preset",
+	"theme_primary_color",
+	"theme_secondary_color",
+	// Contact & Location
+	"school_address",
+	"school_address_note",
+	"school_phone",
+	"school_email",
+	"school_website",
+	"school_office_hours",
+	"school_map_query",
+	"school_directions",
+	"school_campus_label",
+	"social_links_json",
+	// Structured School Data
+	"e_services_json",
+	"personnel_json",
+	"school_profile_json",
+	// SEO
+	"seo_title",
+	"seo_description",
+	"seo_keywords",
+	"og_default_image",
+	"google_site_verification",
+}
+
+// GetSiteSettingsInternal retrieves current site identity, theme, contact, and SEO settings with fallback to generic defaults.
 func GetSiteSettingsInternal() models.SiteSettings {
 	cfg := models.SiteSettings{
 		SchoolName:             DefaultSchoolName,
 		SchoolNameEn:           DefaultSchoolNameEn,
+		SchoolShortName:        DefaultSchoolShortName,
 		SchoolSubtitle:         DefaultSchoolSubtitle,
 		LogoURL:                DefaultLogoURL,
 		FaviconURL:             DefaultFaviconURL,
+		ThemePreset:            DefaultThemePreset,
+		ThemePrimaryColor:      DefaultThemePrimaryColor,
+		ThemeSecondaryColor:    DefaultThemeSecondaryColor,
+		SchoolOfficeHours:      DefaultSchoolOfficeHours,
 		SeoTitle:               DefaultSeoTitle,
 		SeoDescription:         DefaultSeoDescription,
 		SeoKeywords:            DefaultSeoKeywords,
@@ -35,60 +95,198 @@ func GetSiteSettingsInternal() models.SiteSettings {
 		GoogleSiteVerification: "",
 	}
 
+	if db.DB == nil {
+		return cfg
+	}
+
 	var settings []models.Setting
-	if err := db.DB.Where("key IN ?", []string{
-		"school_name",
-		"school_name_en",
-		"school_subtitle",
-		"logo_url",
-		"favicon_url",
-		"seo_title",
-		"seo_description",
-		"seo_keywords",
-		"og_default_image",
-		"google_site_verification",
-	}).Find(&settings).Error; err == nil {
-		for _, s := range settings {
-			val := strings.TrimSpace(s.Value)
-			if val == "" {
-				continue
-			}
-			switch s.Key {
-			case "school_name":
-				cfg.SchoolName = val
-			case "school_name_en":
-				cfg.SchoolNameEn = val
-			case "school_subtitle":
-				cfg.SchoolSubtitle = val
-			case "logo_url":
-				cfg.LogoURL = val
-			case "favicon_url":
-				cfg.FaviconURL = val
-			case "seo_title":
-				cfg.SeoTitle = val
-			case "seo_description":
-				cfg.SeoDescription = val
-			case "seo_keywords":
-				cfg.SeoKeywords = val
-			case "og_default_image":
-				cfg.OgDefaultImage = val
-			case "google_site_verification":
-				cfg.GoogleSiteVerification = val
-			}
-		}
+	if err := db.DB.Where("key IN ?", siteSettingKeys).Find(&settings).Error; err != nil {
+		return cfg
+	}
+
+	byKey := make(map[string]string, len(settings))
+	hasKey := make(map[string]bool, len(settings))
+	for _, s := range settings {
+		byKey[s.Key] = strings.TrimSpace(s.Value)
+		hasKey[s.Key] = true
+	}
+
+	// Core non-empty fallback fields
+	if val := byKey["school_name"]; val != "" {
+		cfg.SchoolName = val
+	}
+	if val := byKey["school_name_en"]; val != "" {
+		cfg.SchoolNameEn = val
+	}
+	if hasKey["school_subtitle"] && byKey["school_subtitle"] != "" {
+		cfg.SchoolSubtitle = byKey["school_subtitle"]
+	} else if !hasKey["school_subtitle"] && byKey["school_area"] != "" {
+		cfg.SchoolSubtitle = byKey["school_area"]
+	}
+	if val := byKey["logo_url"]; val != "" {
+		cfg.LogoURL = val
+	}
+	if val := byKey["favicon_url"]; val != "" {
+		cfg.FaviconURL = val
+	}
+	if val := byKey["theme_preset"]; val != "" && IsValidThemePreset(val) {
+		cfg.ThemePreset = strings.ToLower(val)
+	}
+	if val := byKey["theme_primary_color"]; val != "" && IsValidHexColor(val) {
+		cfg.ThemePrimaryColor = strings.ToUpper(val)
+	}
+	if val := byKey["theme_secondary_color"]; val != "" && IsValidHexColor(val) {
+		cfg.ThemeSecondaryColor = strings.ToUpper(val)
+	}
+	if hasKey["school_office_hours"] {
+		cfg.SchoolOfficeHours = byKey["school_office_hours"]
+	}
+
+	// Optional clearable fields (empty string is a valid saved value)
+	if hasKey["school_short_name"] {
+		cfg.SchoolShortName = byKey["school_short_name"]
+	}
+	if hasKey["school_subtitle_short"] {
+		cfg.SchoolSubtitleShort = byKey["school_subtitle_short"]
+	}
+	if hasKey["school_motto"] {
+		cfg.SchoolMotto = byKey["school_motto"]
+	}
+	if hasKey["school_vision"] {
+		cfg.SchoolVision = byKey["school_vision"]
+	}
+	if hasKey["school_address"] {
+		cfg.SchoolAddress = byKey["school_address"]
+	}
+	if hasKey["school_address_note"] {
+		cfg.SchoolAddressNote = byKey["school_address_note"]
+	}
+	if hasKey["school_phone"] {
+		cfg.SchoolPhone = byKey["school_phone"]
+	}
+	if hasKey["school_email"] {
+		cfg.SchoolEmail = byKey["school_email"]
+	}
+	if hasKey["school_website"] {
+		cfg.SchoolWebsite = byKey["school_website"]
+	}
+	if hasKey["school_map_query"] {
+		cfg.SchoolMapQuery = byKey["school_map_query"]
+	}
+	if hasKey["school_directions"] {
+		cfg.SchoolDirections = byKey["school_directions"]
+	}
+	if hasKey["school_campus_label"] {
+		cfg.SchoolCampusLabel = byKey["school_campus_label"]
+	}
+	if hasKey["social_links_json"] {
+		cfg.SocialLinksJSON = byKey["social_links_json"]
+	}
+	if hasKey["e_services_json"] {
+		cfg.EServicesJSON = byKey["e_services_json"]
+	}
+	if hasKey["personnel_json"] {
+		cfg.PersonnelJSON = byKey["personnel_json"]
+	}
+	if hasKey["school_profile_json"] {
+		cfg.SchoolProfileJSON = byKey["school_profile_json"]
+	}
+
+	// SEO fields (keep non-empty fallback for title/desc/keywords/og image)
+	if val := byKey["seo_title"]; val != "" {
+		cfg.SeoTitle = val
+	}
+	if val := byKey["seo_description"]; val != "" {
+		cfg.SeoDescription = val
+	}
+	if val := byKey["seo_keywords"]; val != "" {
+		cfg.SeoKeywords = val
+	}
+	if val := byKey["og_default_image"]; val != "" {
+		cfg.OgDefaultImage = val
+	}
+	if hasKey["google_site_verification"] {
+		cfg.GoogleSiteVerification = byKey["google_site_verification"]
 	}
 
 	return cfg
 }
 
-// SaveSiteSettingsInternal saves site settings keys into the settings table
+func validateUpdateSiteSettingsRequest(req models.UpdateSiteSettingsRequest) error {
+	if req.ThemePreset != nil {
+		trimmed := strings.ToLower(strings.TrimSpace(*req.ThemePreset))
+		if trimmed != "" && !IsValidThemePreset(trimmed) {
+			return ErrValidation{Message: fmt.Sprintf("Invalid theme_preset '%s'", *req.ThemePreset)}
+		}
+	}
+	if req.ThemePrimaryColor != nil {
+		trimmed := strings.TrimSpace(*req.ThemePrimaryColor)
+		if trimmed != "" && !IsValidHexColor(trimmed) {
+			return ErrValidation{Message: fmt.Sprintf("Invalid theme_primary_color '%s': must be #RRGGBB", *req.ThemePrimaryColor)}
+		}
+	}
+	if req.ThemeSecondaryColor != nil {
+		trimmed := strings.TrimSpace(*req.ThemeSecondaryColor)
+		if trimmed != "" && !IsValidHexColor(trimmed) {
+			return ErrValidation{Message: fmt.Sprintf("Invalid theme_secondary_color '%s': must be #RRGGBB", *req.ThemeSecondaryColor)}
+		}
+	}
+
+	jsonFields := map[string]*string{
+		"social_links_json":   req.SocialLinksJSON,
+		"e_services_json":     req.EServicesJSON,
+		"personnel_json":      req.PersonnelJSON,
+		"school_profile_json": req.SchoolProfileJSON,
+	}
+	for name, ptr := range jsonFields {
+		if ptr != nil {
+			trimmed := strings.TrimSpace(*ptr)
+			if trimmed != "" && !json.Valid([]byte(trimmed)) {
+				return ErrValidation{Message: fmt.Sprintf("Invalid JSON in field '%s'", name)}
+			}
+		}
+	}
+
+	return nil
+}
+
+// SaveSiteSettingsInternal validates and saves site settings keys into the settings table.
 func SaveSiteSettingsInternal(req models.UpdateSiteSettingsRequest) (models.SiteSettings, error) {
+	if err := validateUpdateSiteSettingsRequest(req); err != nil {
+		return GetSiteSettingsInternal(), err
+	}
+
 	pairs := map[string]*string{
-		"school_name":              req.SchoolName,
-		"school_name_en":            req.SchoolNameEn,
-		"school_subtitle":          req.SchoolSubtitle,
-		"logo_url":                 req.LogoURL,
-		"favicon_url":              req.FaviconURL,
+		// Identity
+		"school_name":           req.SchoolName,
+		"school_name_en":        req.SchoolNameEn,
+		"school_short_name":     req.SchoolShortName,
+		"school_subtitle":       req.SchoolSubtitle,
+		"school_subtitle_short": req.SchoolSubtitleShort,
+		"school_motto":          req.SchoolMotto,
+		"school_vision":         req.SchoolVision,
+		"logo_url":              req.LogoURL,
+		"favicon_url":           req.FaviconURL,
+		// Theme & Branding
+		"theme_preset":          req.ThemePreset,
+		"theme_primary_color":   req.ThemePrimaryColor,
+		"theme_secondary_color": req.ThemeSecondaryColor,
+		// Contact & Location
+		"school_address":      req.SchoolAddress,
+		"school_address_note": req.SchoolAddressNote,
+		"school_phone":        req.SchoolPhone,
+		"school_email":        req.SchoolEmail,
+		"school_website":      req.SchoolWebsite,
+		"school_office_hours": req.SchoolOfficeHours,
+		"school_map_query":    req.SchoolMapQuery,
+		"school_directions":   req.SchoolDirections,
+		"school_campus_label": req.SchoolCampusLabel,
+		"social_links_json":   req.SocialLinksJSON,
+		// Structured School Data
+		"e_services_json":     req.EServicesJSON,
+		"personnel_json":      req.PersonnelJSON,
+		"school_profile_json": req.SchoolProfileJSON,
+		// SEO
 		"seo_title":                req.SeoTitle,
 		"seo_description":          req.SeoDescription,
 		"seo_keywords":             req.SeoKeywords,
@@ -99,6 +297,12 @@ func SaveSiteSettingsInternal(req models.UpdateSiteSettingsRequest) (models.Site
 	for key, valPtr := range pairs {
 		if valPtr != nil {
 			trimmed := strings.TrimSpace(*valPtr)
+			if key == "theme_preset" && trimmed != "" {
+				trimmed = strings.ToLower(trimmed)
+			}
+			if (key == "theme_primary_color" || key == "theme_secondary_color") && trimmed != "" {
+				trimmed = strings.ToUpper(trimmed)
+			}
 			setting := models.Setting{
 				Key:   key,
 				Value: trimmed,
@@ -128,6 +332,11 @@ func UpdateSiteSettings(w http.ResponseWriter, r *http.Request) {
 
 	updated, err := SaveSiteSettingsInternal(req)
 	if err != nil {
+		var valErr ErrValidation
+		if errors.As(err, &valErr) {
+			WriteError(w, http.StatusBadRequest, valErr.Message)
+			return
+		}
 		WriteError(w, http.StatusInternalServerError, "Failed to save settings: "+err.Error())
 		return
 	}

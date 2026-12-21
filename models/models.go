@@ -344,11 +344,40 @@ type SystemStats struct {
 }
 
 type SiteSettings struct {
-	SchoolName             string `json:"school_name"`
-	SchoolNameEn           string `json:"school_name_en"`
-	SchoolSubtitle         string `json:"school_subtitle"`
-	LogoURL                string `json:"logo_url"`
-	FaviconURL             string `json:"favicon_url"`
+	// Identity
+	SchoolName          string `json:"school_name"`
+	SchoolNameEn        string `json:"school_name_en"`
+	SchoolShortName     string `json:"school_short_name"`
+	SchoolSubtitle      string `json:"school_subtitle"`
+	SchoolSubtitleShort string `json:"school_subtitle_short"`
+	SchoolMotto         string `json:"school_motto"`
+	SchoolVision        string `json:"school_vision"`
+	LogoURL             string `json:"logo_url"`
+	FaviconURL          string `json:"favicon_url"`
+
+	// Theme & Branding
+	ThemePreset         string `json:"theme_preset"`
+	ThemePrimaryColor   string `json:"theme_primary_color"`
+	ThemeSecondaryColor string `json:"theme_secondary_color"`
+
+	// Contact & Location
+	SchoolAddress     string `json:"school_address"`
+	SchoolAddressNote string `json:"school_address_note"`
+	SchoolPhone       string `json:"school_phone"`
+	SchoolEmail       string `json:"school_email"`
+	SchoolWebsite     string `json:"school_website"`
+	SchoolOfficeHours string `json:"school_office_hours"`
+	SchoolMapQuery    string `json:"school_map_query"`
+	SchoolDirections  string `json:"school_directions"`
+	SchoolCampusLabel string `json:"school_campus_label"`
+	SocialLinksJSON   string `json:"social_links_json"`
+
+	// Structured School Data
+	EServicesJSON     string `json:"e_services_json"`
+	PersonnelJSON     string `json:"personnel_json"`
+	SchoolProfileJSON string `json:"school_profile_json"`
+
+	// SEO
 	SeoTitle               string `json:"seo_title"`
 	SeoDescription         string `json:"seo_description"`
 	SeoKeywords            string `json:"seo_keywords"`
@@ -357,11 +386,40 @@ type SiteSettings struct {
 }
 
 type UpdateSiteSettingsRequest struct {
-	SchoolName             *string `json:"school_name,omitempty"`
-	SchoolNameEn           *string `json:"school_name_en,omitempty"`
-	SchoolSubtitle         *string `json:"school_subtitle,omitempty"`
-	LogoURL                *string `json:"logo_url,omitempty"`
-	FaviconURL             *string `json:"favicon_url,omitempty"`
+	// Identity
+	SchoolName          *string `json:"school_name,omitempty"`
+	SchoolNameEn        *string `json:"school_name_en,omitempty"`
+	SchoolShortName     *string `json:"school_short_name,omitempty"`
+	SchoolSubtitle      *string `json:"school_subtitle,omitempty"`
+	SchoolSubtitleShort *string `json:"school_subtitle_short,omitempty"`
+	SchoolMotto         *string `json:"school_motto,omitempty"`
+	SchoolVision        *string `json:"school_vision,omitempty"`
+	LogoURL             *string `json:"logo_url,omitempty"`
+	FaviconURL          *string `json:"favicon_url,omitempty"`
+
+	// Theme & Branding
+	ThemePreset         *string `json:"theme_preset,omitempty"`
+	ThemePrimaryColor   *string `json:"theme_primary_color,omitempty"`
+	ThemeSecondaryColor *string `json:"theme_secondary_color,omitempty"`
+
+	// Contact & Location
+	SchoolAddress     *string `json:"school_address,omitempty"`
+	SchoolAddressNote *string `json:"school_address_note,omitempty"`
+	SchoolPhone       *string `json:"school_phone,omitempty"`
+	SchoolEmail       *string `json:"school_email,omitempty"`
+	SchoolWebsite     *string `json:"school_website,omitempty"`
+	SchoolOfficeHours *string `json:"school_office_hours,omitempty"`
+	SchoolMapQuery    *string `json:"school_map_query,omitempty"`
+	SchoolDirections  *string `json:"school_directions,omitempty"`
+	SchoolCampusLabel *string `json:"school_campus_label,omitempty"`
+	SocialLinksJSON   *string `json:"social_links_json,omitempty"`
+
+	// Structured School Data
+	EServicesJSON     *string `json:"e_services_json,omitempty"`
+	PersonnelJSON     *string `json:"personnel_json,omitempty"`
+	SchoolProfileJSON *string `json:"school_profile_json,omitempty"`
+
+	// SEO
 	SeoTitle               *string `json:"seo_title,omitempty"`
 	SeoDescription         *string `json:"seo_description,omitempty"`
 	SeoKeywords            *string `json:"seo_keywords,omitempty"`
@@ -394,12 +452,106 @@ type HomepageHeroConfig struct {
 }
 
 type HomepageConfig struct {
-	Hero           HomepageHeroConfig `json:"hero"`
-	Announcement   string             `json:"announcement"`
-	ShowTicker     bool               `json:"show_ticker"`
-	ShowSlider     bool               `json:"show_slider"`
-	ShowEServices  bool               `json:"show_eservices"`
-	ShowRecentNews bool               `json:"show_recent_news"`
-	ShowTrending   bool               `json:"show_trending"`
-	CustomBlocks   string             `json:"custom_blocks"` // JSON array of blocks to render on home
+	Hero              HomepageHeroConfig `json:"hero"`
+	Announcement      string             `json:"announcement"`
+	ShowTicker        bool               `json:"show_ticker"`
+	ShowSlider        bool               `json:"show_slider"`
+	ShowEServices     bool               `json:"show_eservices"`
+	ShowRecentNews    bool               `json:"show_recent_news"`
+	ShowTrending      bool               `json:"show_trending"`
+	ShowDocuments      *bool              `json:"show_documents,omitempty"`
+	ShowPride          *bool              `json:"show_pride,omitempty"`
+	ShowGallery        *bool              `json:"show_gallery,omitempty"`
+	ShowLearningAreas  *bool              `json:"show_learning_areas,omitempty"`
+	ShowDirector       *bool              `json:"show_director,omitempty"`
+	ShowCampusExplorer *bool              `json:"show_campus_explorer,omitempty"`
+	ShowSpatialStory   *bool              `json:"show_spatial_story,omitempty"`
+	CustomBlocks       string             `json:"custom_blocks"` // JSON array of blocks to render on home
+}
+
+// SiteVisit tracks daily anonymized visits for the visitor counter plugin.
+type SiteVisit struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	VisitDate string    `gorm:"uniqueIndex:idx_visit_date_visitor;not null" json:"visit_date"` // YYYY-MM-DD in Asia/Bangkok
+	VisitorID string    `gorm:"uniqueIndex:idx_visit_date_visitor;not null" json:"visitor_id"` // 32-char SHA-256 hex digest
+	Hits      int64     `gorm:"default:1" json:"hits"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// VisitorStats summarizes visitor metrics over standard timeframes.
+type VisitorStats struct {
+	Today     int64 `json:"today"`
+	ThisWeek  int64 `json:"this_week"`
+	ThisMonth int64 `json:"this_month"`
+	ThisYear  int64 `json:"this_year"`
+	Total     int64 `json:"total"`
+}
+
+// PublicExtensionItem is the safe public payload returned by GET /api/v1/extensions/public.
+type PublicExtensionItem struct {
+	ID       string                 `json:"id"`
+	Name     string                 `json:"name"`
+	Category string                 `json:"category"`
+	Config   map[string]interface{} `json:"config"`
+}
+
+// SetupStatusResponse reports whether the instance requires the first-run setup wizard.
+type SetupStatusResponse struct {
+	SetupCompleted bool   `json:"setup_completed"`
+	NeedsSetup     bool   `json:"needs_setup"`
+	DBDriver       string `json:"db_driver"`
+	HasUsers       bool   `json:"has_users"`
+}
+
+// SetupCompleteRequest holds the initial configuration submitted by the /setup wizard.
+type SetupCompleteRequest struct {
+	// Admin Account
+	AdminUsername string `json:"admin_username"`
+	AdminName     string `json:"admin_name"`
+	AdminPassword string `json:"admin_password"`
+
+	// Identity
+	SchoolName          string `json:"school_name"`
+	SchoolNameEn        string `json:"school_name_en"`
+	SchoolShortName     string `json:"school_short_name"`
+	SchoolSubtitle      string `json:"school_subtitle"`
+	SchoolSubtitleShort string `json:"school_subtitle_short"`
+	SchoolMotto         string `json:"school_motto"`
+	SchoolVision        string `json:"school_vision"`
+	LogoURL             string `json:"logo_url"`
+	FaviconURL          string `json:"favicon_url"`
+
+	// Theme
+	ThemePreset         string `json:"theme_preset"`
+	ThemePrimaryColor   string `json:"theme_primary_color"`
+	ThemeSecondaryColor string `json:"theme_secondary_color"`
+
+	// Contact & Starter Content
+	SchoolAddress     string `json:"school_address"`
+	SchoolPhone       string `json:"school_phone"`
+	SchoolEmail       string `json:"school_email"`
+	SchoolWebsite     string `json:"school_website"`
+	SchoolOfficeHours string `json:"school_office_hours"`
+	SchoolMapQuery    string `json:"school_map_query"`
+	SeedSampleContent bool   `json:"seed_sample_content"`
+}
+
+// SchoolBackupBundle represents a portable JSON backup of safe school content (no secrets or user hashes).
+type SchoolBackupBundle struct {
+	SchemaVersion string            `json:"schema_version"`
+	ExportedAt    string            `json:"exported_at"`
+	SchoolName    string            `json:"school_name"`
+	Settings      map[string]string `json:"settings"`
+	Categories    []Category        `json:"categories"`
+	Pages         []Page            `json:"pages"`
+	Posts         []Post            `json:"posts"`
+}
+
+// BackupImportCounts summarizes how many records were imported/updated from a backup bundle.
+type BackupImportCounts struct {
+	Settings   int `json:"settings"`
+	Categories int `json:"categories"`
+	Pages      int `json:"pages"`
+	Posts      int `json:"posts"`
 }

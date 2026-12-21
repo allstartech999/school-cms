@@ -46,10 +46,14 @@ func InitTestDB() (*gorm.DB, error) {
 	testDBMu.Lock()
 	defer testDBMu.Unlock()
 
-	// If test database is already initialized, reuse it
+	// If test database is already initialized and still open, reuse it
 	if testDBInst != nil {
-		DB = testDBInst
-		return testDBInst, nil
+		if sqlDB, err := testDBInst.DB(); err != nil || sqlDB.Ping() != nil {
+			testDBInst = nil
+		} else {
+			DB = testDBInst
+			return testDBInst, nil
+		}
 	}
 
 	// Default admin password for test fixtures to match test expectations
@@ -81,14 +85,18 @@ func InitTestDB() (*gorm.DB, error) {
 		&models.AgentKey{},
 		&models.Category{},
 		&models.Extension{},
+		&models.SiteVisit{},
 	); err != nil {
 		return nil, fmt.Errorf("failed to migrate tables in test db: %w", err)
 	}
 
 	// Seed initial fixtures
 	seedInitialData(database)
+	seedAdditionalSchoolCategories(database)
+	_ = database.Save(&models.Setting{Key: "setup_completed", Value: "true"}).Error
 
 	DB = database
+	ActiveDriver = "sqlite"
 	testDBInst = database
 
 	log.Println("[TEST DB] Connected to isolated In-Memory SQLite database. Production DB is safe.")

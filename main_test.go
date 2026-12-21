@@ -29,6 +29,7 @@ func setupTestApp(t *testing.T) http.Handler {
 	}
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/setup/status", handlers.GetSetupStatus)
 	mux.HandleFunc("GET /api/v1/posts", handlers.ListPosts)
 	mux.HandleFunc("POST /api/v1/posts", middleware.AdminAuth(handlers.CreatePost))
 	mux.HandleFunc("GET /api/v1/posts/{id}", handlers.GetPost)
@@ -740,6 +741,29 @@ func TestSEORoutesAndSettings(t *testing.T) {
 	missingHTML := wMissingPost.Body.String()
 	if !strings.Contains(missingHTML, `<meta name="robots" content="noindex, nofollow" />`) {
 		t.Errorf("expected noindex tag in 404 HTML, got: %s", missingHTML)
+	}
+}
+
+func TestSetupStatusEndpointOnSeededDB(t *testing.T) {
+	app := setupTestApp(t)
+	if app == nil {
+		return
+	}
+
+	req := httptest.NewRequest("GET", "/api/v1/setup/status", nil)
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 from GET /api/v1/setup/status, got %d", w.Code)
+	}
+
+	var status models.SetupStatusResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil {
+		t.Fatalf("failed to decode setup status: %v", err)
+	}
+	if !status.SetupCompleted || status.NeedsSetup {
+		t.Errorf("expected pre-seeded test DB to report setup_completed=true, needs_setup=false; got %+v", status)
 	}
 }
 

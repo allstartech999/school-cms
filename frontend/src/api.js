@@ -552,6 +552,26 @@ export async function fetchExtensions(token) {
   return res.json();
 }
 
+export async function fetchPublicExtensions() {
+  const res = await fetch(`${API_BASE}/extensions/public`);
+  if (!res.ok) throw new Error('Failed to fetch public extensions');
+  return res.json();
+}
+
+export async function trackVisitor() {
+  const res = await fetch(`${API_BASE}/visitors/track`, {
+    method: 'POST',
+  });
+  if (!res.ok) throw new Error('Failed to track visitor');
+  return res.json();
+}
+
+export async function fetchVisitorStats() {
+  const res = await fetch(`${API_BASE}/visitors/stats`);
+  if (!res.ok) throw new Error('Failed to fetch visitor stats');
+  return res.json();
+}
+
 export async function installExtension(data, token) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['X-Admin-Token'] = token;
@@ -670,6 +690,75 @@ export async function disconnectGoogleDrive(extId, token) {
   }
   return res.json();
 }
+
+// ==========================================
+// First-Run Setup Wizard APIs
+// ==========================================
+
+export async function fetchSetupStatus() {
+  const res = await fetch(`${API_BASE}/setup/status`);
+  if (!res.ok) throw new Error('Failed to fetch setup status');
+  return res.json();
+}
+
+export async function uploadSetupLogo(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await fetch(`${API_BASE}/setup/upload-logo`, {
+    method: 'POST',
+    body: formData,
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || 'อัปโหลดโลโก้ไม่สำเร็จ');
+  }
+  return res.json();
+}
+
+export async function completeSetup(payload) {
+  const res = await fetch(`${API_BASE}/setup/complete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || 'บันทึกการตั้งค่าเริ่มต้นไม่สำเร็จ');
+  }
+  return res.json();
+}
+
+// ==========================================
+// Admin Backup Export & Import APIs
+// ==========================================
+
+export async function exportSchoolBackup(token) {
+  const res = await fetch(`${API_BASE}/admin/backup/export`, {
+    headers: { ...authHeaders(token) },
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || 'ส่งออกไฟล์สำรองข้อมูลไม่สำเร็จ');
+  }
+  return res.json();
+}
+
+export async function importSchoolBackup(bundle, mode = 'merge', token) {
+  const res = await fetch(`${API_BASE}/admin/backup/import?mode=${encodeURIComponent(mode)}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(token),
+    },
+    body: JSON.stringify(bundle),
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || 'นำเข้าข้อมูลสำรองไม่สำเร็จ');
+  }
+  return res.json();
+}
+
 
 
 

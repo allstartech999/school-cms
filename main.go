@@ -46,6 +46,9 @@ func main() {
 		defer sqlDB.Close()
 	}
 
+	// Seed default school plugins once (safe to disable/uninstall later)
+	handlers.EnsureDefaultPluginsSeeded()
+
 	// If running in MCP Stdio mode, start and block here
 	if *mcpStdio {
 		log.Println("🤖 Starting School CMS MCP Server in Stdio mode...")
@@ -64,6 +67,11 @@ func main() {
 	mux.HandleFunc("GET /uploads/", handlers.ServeOptimizedUpload)
 	mux.HandleFunc("GET /api/v1/images", handlers.OptimizeImageEndpoint)
 
+	// --- First-Run Setup Wizard APIs (complete/upload-logo lock automatically after setup) ---
+	mux.HandleFunc("GET /api/v1/setup/status", handlers.GetSetupStatus)
+	mux.HandleFunc("POST /api/v1/setup/upload-logo", handlers.SetupUploadLogo)
+	mux.HandleFunc("POST /api/v1/setup/complete", handlers.CompleteSetup)
+
 	// --- Public APIs ---
 	mux.HandleFunc("GET /api/v1/posts", handlers.ListPosts)
 	mux.HandleFunc("GET /api/v1/posts/{id}", handlers.GetPost)
@@ -75,6 +83,9 @@ func main() {
 	mux.HandleFunc("GET /api/v1/media", handlers.ListMedia)
 	mux.HandleFunc("GET /api/v1/homepage", handlers.GetHomepageConfig)
 	mux.HandleFunc("GET /api/v1/menu", handlers.GetNavigationMenu)
+	mux.HandleFunc("GET /api/v1/extensions/public", handlers.ListPublicExtensions)
+	mux.HandleFunc("GET /api/v1/visitors/stats", handlers.GetVisitorStats)
+	mux.HandleFunc("POST /api/v1/visitors/track", handlers.TrackVisit)
 
 	// --- SEO & Crawlers Endpoints ---
 	mux.HandleFunc("GET /sitemap.xml", handlers.GetSitemapXML)
@@ -91,6 +102,8 @@ func main() {
 	mux.HandleFunc("POST /api/v1/admin/login", handlers.AdminLogin)
 	mux.HandleFunc("POST /api/v1/admin/verify", middleware.AdminAuth(handlers.AdminVerify))
 	mux.HandleFunc("POST /api/v1/admin/change-password", middleware.AdminAuth(handlers.AdminChangePassword))
+	mux.HandleFunc("GET /api/v1/admin/backup/export", middleware.AdminAuth(handlers.ExportSchoolBackup))
+	mux.HandleFunc("POST /api/v1/admin/backup/import", middleware.AdminAuth(handlers.ImportSchoolBackup))
 	mux.HandleFunc("POST /api/v1/posts", middleware.AdminAuth(handlers.CreatePost))
 	mux.HandleFunc("PUT /api/v1/posts/{id}", middleware.AdminAuth(handlers.UpdatePost))
 	mux.HandleFunc("DELETE /api/v1/posts/{id}", middleware.AdminAuth(handlers.DeletePost))

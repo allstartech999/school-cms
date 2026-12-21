@@ -17,11 +17,16 @@ import (
 )
 
 var (
-	htmlTagRegex       = regexp.MustCompile(`<[^>]*>`)
-	extraSpacesRegex   = regexp.MustCompile(`\s+`)
-	titleTagRegex      = regexp.MustCompile(`(?i)<title>.*?</title>`)
-	existingDescRegex  = regexp.MustCompile(`(?i)<meta\s+name=["']description["'][^>]*>`)
-	existingCanonRegex = regexp.MustCompile(`(?i)<link\s+rel=["']canonical["'][^>]*>`)
+	htmlTagRegex           = regexp.MustCompile(`<[^>]*>`)
+	extraSpacesRegex       = regexp.MustCompile(`\s+`)
+	titleTagRegex          = regexp.MustCompile(`(?i)<title>.*?</title>`)
+	existingDescRegex      = regexp.MustCompile(`(?i)<meta\s+name=["']description["'][^>]*>`)
+	existingCanonRegex     = regexp.MustCompile(`(?i)<link\s+rel=["']canonical["'][^>]*>`)
+	existingIconRegex      = regexp.MustCompile(`(?i)<link\s+rel=["'](?:shortcut\s+)?icon["'][^>]*>`)
+	existingAppleIconRegex = regexp.MustCompile(`(?i)<link\s+rel=["']apple-touch-icon["'][^>]*>`)
+	existingThemeColRegex  = regexp.MustCompile(`(?i)<meta\s+name=["']theme-color["'][^>]*>`)
+	existingOgRegex        = regexp.MustCompile(`(?i)<meta\s+property=["']og:[^"']*["'][^>]*>`)
+	existingTwitterRegex   = regexp.MustCompile(`(?i)<meta\s+name=["']twitter:[^"']*["'][^>]*>`)
 )
 
 type PageMeta struct {
@@ -32,6 +37,9 @@ type PageMeta struct {
 	OgType                 string // "website" or "article"
 	OgImage                string
 	SiteName               string
+	FaviconURL             string
+	ThemeColor             string
+	ThemeStyleCSS          string
 	GoogleSiteVerification string
 	JSONLD                 string
 	NotFound               bool
@@ -117,6 +125,11 @@ func BuildPageMeta(r *http.Request) PageMeta {
 		siteDesc = settings.SchoolSubtitle
 	}
 
+	favicon := settings.FaviconURL
+	if strings.TrimSpace(favicon) == "" {
+		favicon = settings.LogoURL
+	}
+
 	meta := PageMeta{
 		Title:                  siteTitle,
 		Description:            siteDesc,
@@ -125,6 +138,9 @@ func BuildPageMeta(r *http.Request) PageMeta {
 		OgType:                 "website",
 		OgImage:                ToAbsoluteURL(baseURL, settings.OgDefaultImage),
 		SiteName:               settings.SchoolName,
+		FaviconURL:             favicon,
+		ThemeColor:             ResolveThemeColor(settings.ThemePreset, settings.ThemePrimaryColor),
+		ThemeStyleCSS:          BuildThemeStyleCSS(settings.ThemePreset, settings.ThemePrimaryColor, settings.ThemeSecondaryColor),
 		GoogleSiteVerification: settings.GoogleSiteVerification,
 	}
 
@@ -322,9 +338,18 @@ func BuildPageMeta(r *http.Request) PageMeta {
 func InjectMetaTags(rawHTML []byte, meta PageMeta) []byte {
 	htmlStr := string(rawHTML)
 
-	// Clean out any pre-existing description or canonical tags to avoid duplicates
+	// Clean out any pre-existing tags to avoid duplicates
 	htmlStr = existingDescRegex.ReplaceAllString(htmlStr, "")
 	htmlStr = existingCanonRegex.ReplaceAllString(htmlStr, "")
+	if meta.FaviconURL != "" {
+		htmlStr = existingIconRegex.ReplaceAllString(htmlStr, "")
+		htmlStr = existingAppleIconRegex.ReplaceAllString(htmlStr, "")
+	}
+	if meta.ThemeColor != "" {
+		htmlStr = existingThemeColRegex.ReplaceAllString(htmlStr, "")
+	}
+	htmlStr = existingOgRegex.ReplaceAllString(htmlStr, "")
+	htmlStr = existingTwitterRegex.ReplaceAllString(htmlStr, "")
 
 	// 1. Replace or insert <title>
 	escapedTitle := html.EscapeString(meta.Title)
@@ -388,6 +413,21 @@ func InjectMetaTags(rawHTML []byte, meta PageMeta) []byte {
 	// Google Site Verification
 	if strings.TrimSpace(meta.GoogleSiteVerification) != "" {
 		sb.WriteString(fmt.Sprintf("    <meta name=\"google-site-verification\" content=\"%s\" />\n", html.EscapeString(meta.GoogleSiteVerification)))
+	}
+
+	// Dynamic Favicon & Theme Color
+	if strings.TrimSpace(meta.FaviconURL) != "" {
+		escapedFav := html.EscapeString(meta.FaviconURL)
+		sb.WriteString(fmt.Sprintf("    <link rel=\"icon\" href=\"%s\" />\n", escapedFav))
+		sb.WriteString(fmt.Sprintf("    <link rel=\"apple-touch-icon\" href=\"%s\" />\n", escapedFav))
+	}
+	if strings.TrimSpace(meta.ThemeColor) != "" {
+		sb.WriteString(fmt.Sprintf("    <meta name=\"theme-color\" content=\"%s\" />\n", html.EscapeString(meta.ThemeColor)))
+	}
+
+	// Dynamic School Theme CSS Variables (SSR to prevent FOUC)
+	if strings.TrimSpace(meta.ThemeStyleCSS) != "" {
+		sb.WriteString(fmt.Sprintf("    <style id=\"school-theme-vars\">%s</style>\n", meta.ThemeStyleCSS))
 	}
 
 	// Schema.org JSON-LD Structured Data

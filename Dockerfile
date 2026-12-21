@@ -47,8 +47,8 @@ RUN apk add --no-cache libwebp ca-certificates tzdata wget \
     && cp /usr/share/zoneinfo/Asia/Bangkok /etc/localtime \
     && echo "Asia/Bangkok" > /etc/timezone
 
-# Create directory for persistent uploads
-RUN mkdir -p /app/uploads
+# Create directories for persistent uploads and SQLite database
+RUN mkdir -p /app/uploads /app/data
 
 # Copy compiled binary from backend builder
 COPY --from=backend-builder /build/school-cms /app/school-cms

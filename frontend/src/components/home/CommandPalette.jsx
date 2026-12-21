@@ -32,6 +32,7 @@ function HighlightText({ text = '', query = '' }) {
 export default function CommandPalette({
   isOpen,
   onClose,
+  schoolName = 'สถานศึกษา',
   posts = [],
   eServices = [],
   teachers = [],
@@ -57,8 +58,8 @@ export default function CommandPalette({
 
     // 1. Pages & Menu items
     const staticPages = [
-      { title: 'หน้าแรก', subtitle: 'หน้าหลักโรงเรียนโพนงามพิทยานุกูล', path: 'home' },
-      { title: 'เกี่ยวกับโรงเรียน & 4 กลุ่มงาน', subtitle: 'โครงสร้างการบริหารสถานศึกษา', path: 'about' },
+      { title: 'หน้าแรก', subtitle: `หน้าหลัก${schoolName}`, path: 'home' },
+      { title: 'เกี่ยวกับโรงเรียน & กลุ่มบริหารงาน', subtitle: 'โครงสร้างการบริหารสถานศึกษา', path: 'about' },
       { title: 'ประวัติและวิสัยทัศน์', subtitle: 'ข้อมูลประวัติความเป็นมาและปรัชญาโรงเรียน', path: 'history' },
       { title: 'บริการอิเล็กทรอนิกส์ E-Service', subtitle: 'รวมระบบสารสนเทศสำหรับนักเรียนและครู', path: 'eservice' },
       { title: 'ข่าวสารและประกาศ', subtitle: 'บทความ กิจกรรม และประชาสัมพันธ์', path: 'news' },
@@ -151,7 +152,7 @@ export default function CommandPalette({
     });
 
     return q ? list.slice(0, 14) : list.slice(0, 10);
-  }, [query, posts, eServices, teachers, menuItems, onNavigate, onOpenPost]);
+  }, [query, schoolName, posts, eServices, teachers, menuItems, onNavigate, onOpenPost]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -280,7 +281,7 @@ export default function CommandPalette({
             <span><kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-slate-600 font-semibold">Enter</kbd> เปิด</span>
             <span><kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-slate-600 font-semibold">Esc</kbd> ปิด</span>
           </div>
-          <span className="font-medium text-emerald-700">PPK Instant Omnisearch</span>
+          <span className="font-medium text-emerald-700">Instant Omnisearch</span>
         </div>
       </div>
     </div>

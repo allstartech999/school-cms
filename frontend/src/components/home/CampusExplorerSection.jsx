@@ -83,22 +83,29 @@ const CAMPUS_ZONES = [
     color: 'bg-teal-500 ring-teal-300',
     badge: 'bg-teal-50 text-teal-700 border-teal-200',
     icon: Sprout,
-    desc: 'แปลงเกษตรทฤษฎีใหม่ สวนสมุนไพร และพื้นที่สีเขียวร่มรื่นภายในอาณาเขต 32 ไร่',
-    stats: 'ภูมิทัศน์สีเขียวร่มรื่น 32 ไร่',
+    desc: 'แปลงเกษตรทฤษฎีใหม่ สวนสมุนไพร และพื้นที่สีเขียวร่มรื่นภายในบริเวณสถานศึกษา',
+    stats: 'ภูมิทัศน์สีเขียวเพื่อการเรียนรู้',
   },
 ];
 
 /**
- * Interactive 32-Rai Campus Explorer with zoom, drag-to-pan, and clickable hotspots.
+ * Interactive Campus Explorer with zoom, drag-to-pan, and clickable hotspots.
  */
-export default function CampusExplorerSection({ onNavigate }) {
-  const [selectedId, setSelectedId] = useState(CAMPUS_ZONES[0].id);
+export default function CampusExplorerSection({
+  onNavigate,
+  schoolName = 'สถานศึกษา',
+  campusLabel = 'Interactive Campus',
+  locationLabel = '',
+  zones = CAMPUS_ZONES,
+}) {
+  const activeZones = Array.isArray(zones) && zones.length > 0 ? zones : CAMPUS_ZONES;
+  const [selectedId, setSelectedId] = useState(activeZones[0].id);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const draggingRef = useRef(false);
   const startRef = useRef({ x: 0, y: 0 });
 
-  const selectedZone = CAMPUS_ZONES.find((z) => z.id === selectedId) || CAMPUS_ZONES[0];
+  const selectedZone = activeZones.find((z) => z.id === selectedId) || activeZones[0];
   const SelectedIcon = selectedZone.icon;
 
   const handlePointerDown = (e) => {
@@ -130,10 +137,10 @@ export default function CampusExplorerSection({ onNavigate }) {
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1 rounded-full">
             <MapPin className="w-3.5 h-3.5" />
-            <span>Interactive Campus 32 ไร่</span>
+            <span>{campusLabel || 'Interactive Campus'}</span>
           </span>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] mt-2">
-            สำรวจพื้นที่การเรียนรู้โรงเรียนโพนงามพิทยานุกูล
+            สำรวจพื้นที่การเรียนรู้{schoolName}
           </h2>
         </div>
         <p className="text-xs text-[#64748B] flex items-center gap-1.5">
@@ -216,7 +223,7 @@ export default function CampusExplorerSection({ onNavigate }) {
               </svg>
 
               {/* Interactive Hotspot Pins */}
-              {CAMPUS_ZONES.map((zone) => {
+              {activeZones.map((zone) => {
                 const isSelected = zone.id === selectedId;
                 const Icon = zone.icon;
                 return (
@@ -251,9 +258,11 @@ export default function CampusExplorerSection({ onNavigate }) {
           </div>
 
           {/* Bottom Legend */}
-          <div className="absolute bottom-3 left-4 z-20 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 text-[11px] font-semibold text-slate-600 shadow-xs">
-            🏫 อาณาเขต 32 ไร่ • ต.โพนงาม อ.โกสุมพิสัย จ.มหาสารคาม
-          </div>
+          {(campusLabel || locationLabel) && (
+            <div className="absolute bottom-3 left-4 z-20 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 text-[11px] font-semibold text-slate-600 shadow-xs">
+              {[campusLabel, locationLabel].filter(Boolean).join(' • ')}
+            </div>
+          )}
         </div>
 
         {/* Selected Zone Detail Card */}
@@ -264,7 +273,7 @@ export default function CampusExplorerSection({ onNavigate }) {
                 {selectedZone.tag}
               </span>
               <span className="text-[11px] font-semibold text-slate-400">
-                {CAMPUS_ZONES.findIndex((z) => z.id === selectedZone.id) + 1} / {CAMPUS_ZONES.length}
+                {activeZones.findIndex((z) => z.id === selectedZone.id) + 1} / {activeZones.length}
               </span>
             </div>
 
@@ -287,7 +296,7 @@ export default function CampusExplorerSection({ onNavigate }) {
           {/* Quick Zone Switcher Pills */}
           <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
             <div className="flex flex-wrap gap-1.5">
-              {CAMPUS_ZONES.map((z) => (
+              {activeZones.map((z) => (
                 <button
                   key={z.id}
                   type="button"

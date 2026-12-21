@@ -26,7 +26,7 @@ const BLOCK_COMPONENTS = {
   school_personnel: SchoolPersonnelBlock,
 };
 
-export default function BlockRenderer({ blocks, pageId, onPageUpdated }) {
+export default function BlockRenderer({ blocks, pageId, onPageUpdated, siteSettings }) {
   if (!blocks) return null;
 
   let parsedBlocks = blocks;
@@ -56,6 +56,7 @@ export default function BlockRenderer({ blocks, pageId, onPageUpdated }) {
           <Component
             key={index}
             pageId={pageId}
+            siteSettings={siteSettings}
             onUpdateSuccess={onPageUpdated}
             {...(block.props || {})}
           />

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="bg-award" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#022C22"/>
+      <stop offset="55%" stop-color="#065F46"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <radialGradient id="gold-glow" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FBBF24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg-award)"/>
+  <rect width="800" height="500" fill="url(#gold-glow)"/>
+  <g fill="none" stroke="#FCD34D" stroke-opacity="0.1" stroke-width="1.5">
+    <circle cx="400" cy="215" r="120"/>
+    <circle cx="400" cy="215" r="175"/>
+  </g>
+  <g transform="translate(400,215)">
+    <rect x="-46" y="-46" width="92" height="92" rx="24" fill="#FBBF24" fill-opacity="0.16" stroke="#FCD34D" stroke-opacity="0.4" stroke-width="2"/>
+    <path d="M-16 -20 H16 V-4 C16 8 8 15 0 15 C-8 15 -16 8 -16 -4 Z" fill="none" stroke="#FDE68A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M-16 -14 H-24 C-24 -4 -20 2 -14 2" fill="none" stroke="#FDE68A" stroke-width="3" stroke-linecap="round"/>
+    <path d="M16 -14 H24 C24 -4 20 2 14 2" fill="none" stroke="#FDE68A" stroke-width="3" stroke-linecap="round"/>
+    <line x1="0" y1="15" x2="0" y2="24" stroke="#FDE68A" stroke-width="3"/>
+    <line x1="-12" y1="24" x2="12" y2="24" stroke="#FDE68A" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <text x="400" y="308" text-anchor="middle" font-family="Prompt, sans-serif" font-size="22" font-weight="600" fill="#FEF3C7" fill-opacity="0.95">ผลงานและความภาคภูมิใจ</text>
+  <text x="400" y="336" text-anchor="middle" font-family="Prompt, sans-serif" font-size="14" font-weight="400" fill="#FDE68A" fill-opacity="0.78">ระบบเว็บไซต์สถานศึกษา</text>
+</svg>

@@ -20,7 +20,7 @@ func GenerateSecureKey() (string, error) {
 	if _, err := rand.Read(bytes); err != nil {
 		return "", err
 	}
-	return "ppk_agent_" + hex.EncodeToString(bytes), nil
+	return "school_agent_" + hex.EncodeToString(bytes), nil
 }
 
 // ListAgentKeys handles GET /api/v1/agent-keys (AdminAuth)

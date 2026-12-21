@@ -81,3 +81,55 @@ func TestCreatePageRequestWithBottomNav(t *testing.T) {
 		t.Errorf("Expected MenuIcon to be 'GraduationCap', got '%s'", req.MenuIcon)
 	}
 }
+
+func TestApplyHomepageConfigDefaults(t *testing.T) {
+	legacyJSON := `{
+		"hero": {"heading": "Test"},
+		"show_ticker": true,
+		"show_eservices": true,
+		"show_recent_news": true
+	}`
+	var cfg models.HomepageConfig
+	if err := json.Unmarshal([]byte(legacyJSON), &cfg); err != nil {
+		t.Fatalf("Failed to unmarshal legacy HomepageConfig: %v", err)
+	}
+	applyHomepageConfigDefaults(&cfg)
+	if cfg.ShowDocuments == nil || !*cfg.ShowDocuments {
+		t.Errorf("Expected ShowDocuments to default to true")
+	}
+	if cfg.ShowPride == nil || !*cfg.ShowPride {
+		t.Errorf("Expected ShowPride to default to true")
+	}
+	if cfg.ShowGallery == nil || !*cfg.ShowGallery {
+		t.Errorf("Expected ShowGallery to default to true")
+	}
+	if cfg.ShowLearningAreas == nil || !*cfg.ShowLearningAreas {
+		t.Errorf("Expected ShowLearningAreas to default to true")
+	}
+
+	// Explicit false must be preserved
+	falseVal := false
+	cfg.ShowPride = &falseVal
+	applyHomepageConfigDefaults(&cfg)
+	if cfg.ShowPride == nil || *cfg.ShowPride {
+		t.Errorf("Expected explicit false ShowPride to be preserved")
+	}
+
+	// New white-label section toggles
+	if cfg.ShowDirector == nil || !*cfg.ShowDirector {
+		t.Errorf("Expected ShowDirector to default to true")
+	}
+	if cfg.ShowCampusExplorer == nil || *cfg.ShowCampusExplorer {
+		t.Errorf("Expected ShowCampusExplorer to default to false")
+	}
+	if cfg.ShowSpatialStory == nil || *cfg.ShowSpatialStory {
+		t.Errorf("Expected ShowSpatialStory to default to false")
+	}
+
+	trueVal := true
+	cfg.ShowCampusExplorer = &trueVal
+	applyHomepageConfigDefaults(&cfg)
+	if cfg.ShowCampusExplorer == nil || !*cfg.ShowCampusExplorer {
+		t.Errorf("Expected explicit true ShowCampusExplorer to be preserved")
+	}
+}

@@ -42,9 +42,14 @@ import {
   Newspaper,
   Phone,
   GraduationCap,
-  Puzzle
+  Puzzle,
+  Palette
 } from 'lucide-react';
 import AdminExtensions from './AdminExtensions';
+import AdminSchoolDataTab from './AdminSchoolDataTab';
+import AdminImagePickerField from './AdminImagePickerField';
+import AdminBackupCard from './AdminBackupCard';
+import { THEME_PRESETS, applySchoolTheme } from '../../utils/theme';
 import {
   fetchPosts,
   createPost,
@@ -89,6 +94,7 @@ import {
 export default function AdminDashboard({
   onLogout,
   onViewSite,
+  onSiteSettingsUpdated,
   token,
   initialMustChangePassword = false,
   activeTab: controlledActiveTab,
@@ -104,6 +110,7 @@ export default function AdminDashboard({
     }
   };
   const [stats, setStats] = useState(null);
+  const [dataVersion, setDataVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState(null);
   const [currentUser, setCurrentUser] = useState(() => {
@@ -157,7 +164,7 @@ export default function AdminDashboard({
     content: '',
     image_url: '',
     status: 'published',
-    author: 'โรงเรียนโพนงามพิทยานุกูล'
+    author: ''
   });
 
   const [pageModalOpen, setPageModalOpen] = useState(false);
@@ -292,7 +299,10 @@ export default function AdminDashboard({
       if (pagesData) setPages(Array.isArray(pagesData) ? pagesData : []);
       if (mediaData) setMediaList(Array.isArray(mediaData) ? mediaData : []);
       if (homeData) setHomepageConfigState(homeData);
-      if (settingsData) setSiteSettingsState(settingsData);
+      if (settingsData) {
+        setSiteSettingsState(settingsData);
+        setDataVersion((v) => v + 1);
+      }
       if (usersData) setUsers(Array.isArray(usersData) ? usersData : []);
       if (keysData) setAgentKeys(Array.isArray(keysData) ? keysData : []);
       if (gdriveStatusData) setDriveStatus(gdriveStatusData);
@@ -356,7 +366,7 @@ export default function AdminDashboard({
       content: '',
       image_url: '',
       status: 'published',
-      author: stats?.school_name || 'โรงเรียนโพนงามพิทยานุกูล'
+      author: stats?.school_name || 'งานประชาสัมพันธ์'
     });
     setPostModalOpen(true);
   };
@@ -372,7 +382,7 @@ export default function AdminDashboard({
       content: post.content || '',
       image_url: post.image_url || '',
       status: post.status || 'published',
-      author: post.author || stats?.school_name || 'โรงเรียนโพนงามพิทยานุกูล'
+      author: post.author || stats?.school_name || 'งานประชาสัมพันธ์'
     });
     setPostModalOpen(true);
   };
@@ -739,13 +749,48 @@ export default function AdminDashboard({
     setSavingSettings(true);
     try {
       const updated = await updateSiteSettings(siteSettings, { 'X-Admin-Token': token });
-      setSiteSettingsState(updated?.settings || updated);
+      const savedSettings = updated?.settings || updated;
+      setSiteSettingsState(savedSettings);
+      onSiteSettingsUpdated?.(savedSettings);
+      applySchoolTheme({
+        preset: savedSettings?.theme_preset || 'emerald',
+        primaryColor: savedSettings?.theme_primary_color || '#059669',
+        secondaryColor: savedSettings?.theme_secondary_color || '#0D9488',
+      });
       showNotification('บันทึกการตั้งค่าเว็บไซต์สำเร็จ');
     } catch (err) {
       console.error('Failed to save settings:', err);
       showNotification(err.message || 'บันทึกการตั้งค่าไม่สำเร็จ', 'error');
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  // Partial settings patch save (used by E-Service / Personnel / Profile managers)
+  const handleSaveSettingsPatch = async (patch, successMsg = 'บันทึกข้อมูลสำเร็จ') => {
+    setSavingSettings(true);
+    try {
+      const updated = await updateSiteSettings(patch, { 'X-Admin-Token': token });
+      const savedSettings = updated?.settings || updated;
+      setSiteSettingsState(savedSettings);
+      onSiteSettingsUpdated?.(savedSettings);
+      showNotification(successMsg);
+      return true;
+    } catch (err) {
+      console.error('Failed to save settings patch:', err);
+      showNotification(err.message || 'บันทึกข้อมูลไม่สำเร็จ', 'error');
+      return false;
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  // Keep mediaList in sync when an inline image picker uploads a new file
+  const handleMediaUploadedFromField = (newMedia) => {
+    if (newMedia && newMedia.url) {
+      setMediaList((prev) => [newMedia, ...(Array.isArray(prev) ? prev : [])]);
+    } else {
+      fetchMedia(100).then((list) => setMediaList(Array.isArray(list) ? list : [])).catch(() => {});
     }
   };
 
@@ -758,8 +803,10 @@ export default function AdminDashboard({
       const savedConfig = updated?.config || updated;
       setHomepageConfigState(savedConfig);
       try {
-        localStorage.setItem('ppk_homepage_config', JSON.stringify(savedConfig));
-      } catch (_) {}
+        localStorage.setItem('school_cms_homepage_config', JSON.stringify(savedConfig));
+      } catch {
+        // ignore storage errors
+      }
       showNotification('บันทึกการตั้งค่าหน้าแรกสำเร็จ');
     } catch (err) {
       console.error('Failed to save homepage config:', err);
@@ -973,12 +1020,12 @@ export default function AdminDashboard({
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-sm shrink-0">
-              พ
+              {(stats?.school_short_name || stats?.school_name || 'S').charAt(0)}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <span className="font-bold text-xs sm:text-sm tracking-tight text-white truncate max-w-[125px] xs:max-w-[200px] sm:max-w-xs md:max-w-none">
-                  {stats?.school_name || 'โรงเรียนโพนงามพิทยานุกูล'}
+                  {stats?.school_name || 'School CMS'}
                 </span>
                 <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
                   {currentUser?.name || currentUser?.username || 'Admin'} ({currentUser?.role || 'admin'})
@@ -1092,6 +1139,18 @@ export default function AdminDashboard({
             >
               <Sliders className="w-3.5 h-3.5" />
               <span>ปรับแต่งหน้าแรก</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('school_data')}
+              className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
+                activeTab === 'school_data'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              <span>ข้อมูลโรงเรียน</span>
             </button>
 
             {(!currentUser || currentUser.role === 'admin') && (
@@ -1313,6 +1372,19 @@ export default function AdminDashboard({
                     <div>
                       <div className="font-semibold text-xs">ปลั๊กอิน & Storage (Plugins)</div>
                       <div className="text-[11px] text-amber-700/80 mt-0.5">Cloudflare R2, S3 & ส่วนเสริม</div>
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTab('school_data')}
+                    className="p-3.5 sm:p-4 rounded-xl border border-teal-200 bg-teal-50/50 hover:bg-teal-100/60 text-teal-900 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
+                      <Building2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="font-semibold text-xs">ข้อมูลโรงเรียน & บุคลากร</div>
+                      <div className="text-[11px] text-teal-700/80 mt-0.5">E-Service, ทำเนียบครู และประวัติ</div>
                     </div>
                   </button>
                 </div>
@@ -1546,7 +1618,7 @@ export default function AdminDashboard({
                 </select>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setCategoryModalOpen(true)}
@@ -2090,7 +2162,7 @@ export default function AdminDashboard({
                             loading="lazy"
                             onError={(e) => {
                               e.target.onerror = null;
-                              e.target.src = '/uploads/2026/10/1792825601083477305-ai.png';
+                              e.target.src = '/images/placeholder-logo.svg';
                             }}
                           />
                         )}
@@ -2220,12 +2292,18 @@ export default function AdminDashboard({
                     { key: 'show_slider', label: 'แสดงแบนเนอร์สไลด์ภาพกิจกรรม (Hero Slider)' },
                     { key: 'show_eservices', label: 'แสดงระบบบริการออนไลน์ (E-Services Portal)' },
                     { key: 'show_recent_news', label: 'แสดงข่าวสารและกิจกรรมล่าสุด (Recent News)' },
+                    { key: 'show_documents', label: 'แสดงโซนเอกสารและประกาศ / คำสั่งราชการ (Documents & Orders)', defaultTrue: true },
+                    { key: 'show_pride', label: 'แสดงโซนผลงานและความภาคภูมิใจ (Pride & Awards)', defaultTrue: true },
+                    { key: 'show_gallery', label: 'แสดงโซนภาพกิจกรรม (Activity Gallery)', defaultTrue: true },
+                    { key: 'show_learning_areas', label: 'แสดงทางลัด 8 กลุ่มสาระการเรียนรู้ (Learning Areas)', defaultTrue: true },
+                    { key: 'show_director', label: 'แสดงส่วนแนะนำผู้บริหารหน้าแรก (Director Showcase)', defaultTrue: true },
+                    { key: 'show_campus_explorer', label: 'แสดงแผนที่สำรวจพื้นที่โรงเรียน (Campus Explorer)', defaultTrue: false },
                     { key: 'show_trending', label: 'แสดงข่าวยอดนิยม (Trending News)' }
                   ].map((item) => (
                     <label key={item.key} className="flex items-center gap-2.5 cursor-pointer py-0.5">
                       <input
                         type="checkbox"
-                        checked={!!homepageConfig[item.key]}
+                        checked={item.defaultTrue ? homepageConfig[item.key] !== false : !!homepageConfig[item.key]}
                         onChange={(e) =>
                           setHomepageConfigState({
                             ...homepageConfig,
@@ -2437,7 +2515,7 @@ export default function AdminDashboard({
               <div className="pt-2 flex flex-wrap gap-4 text-[11px] text-neutral-400 border-t border-neutral-800/80">
                 <span>• รองรับ MCP Endpoint: <code className="text-emerald-400 font-mono">/mcp/sse</code></span>
                 <span>• Header: <code className="text-emerald-400 font-mono">X-Agent-Key</code></span>
-                <span>• Format: <code className="text-emerald-400 font-mono">ppk_agent_xxxxxxxx...</code></span>
+                <span>• Format: <code className="text-emerald-400 font-mono">school_agent_xxxxxxxx...</code></span>
               </div>
             </div>
 
@@ -2585,6 +2663,20 @@ export default function AdminDashboard({
           </div>
         )}
 
+        {/* ================= TAB: SCHOOL DATA (E-SERVICES, PERSONNEL, PROFILE) ================= */}
+        {activeTab === 'school_data' && (
+          <AdminSchoolDataTab
+            siteSettings={siteSettings}
+            dataVersion={dataVersion}
+            onSavePatch={handleSaveSettingsPatch}
+            saving={savingSettings}
+            token={token}
+            mediaList={mediaList}
+            onMediaUploaded={handleMediaUploadedFromField}
+            showNotification={showNotification}
+          />
+        )}
+
         {/* ================= TAB: EXTENSIONS & STORAGE PLUGINS ================= */}
         {activeTab === 'extensions' && (
           <AdminExtensions token={token} showNotification={showNotification} />
@@ -2621,6 +2713,17 @@ export default function AdminDashboard({
                   </div>
 
                   <div>
+                    <label className="block font-semibold text-neutral-700 mb-1">อักษรย่อโรงเรียน (ไม่บังคับ)</label>
+                    <input
+                      type="text"
+                      value={siteSettings.school_short_name || ''}
+                      placeholder="เช่น ส.ก., ร.ร.ต."
+                      onChange={(e) => setSiteSettingsState({ ...siteSettings, school_short_name: e.target.value })}
+                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                    />
+                  </div>
+
+                  <div>
                     <label className="block font-semibold text-neutral-700 mb-1">สังกัด / หน่วยงานต้นสังกัด</label>
                     <input
                       type="text"
@@ -2631,23 +2734,325 @@ export default function AdminDashboard({
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">URL โลโก้โรงเรียน</label>
+                    <label className="block font-semibold text-neutral-700 mb-1">สังกัดแบบสั้น (แสดงบนแถบเมนูด้านบน)</label>
                     <input
                       type="text"
-                      value={siteSettings.logo_url || ''}
-                      onChange={(e) => setSiteSettingsState({ ...siteSettings, logo_url: e.target.value })}
+                      value={siteSettings.school_subtitle_short || ''}
+                      placeholder="เช่น สพม. / สพป. / อำเภอ"
+                      onChange={(e) => setSiteSettingsState({ ...siteSettings, school_subtitle_short: e.target.value })}
                       className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">URL ไอคอน Favicon</label>
+                    <label className="block font-semibold text-neutral-700 mb-1">คำขวัญโรงเรียน</label>
                     <input
                       type="text"
-                      value={siteSettings.favicon_url || ''}
-                      onChange={(e) => setSiteSettingsState({ ...siteSettings, favicon_url: e.target.value })}
+                      value={siteSettings.school_motto || ''}
+                      onChange={(e) => setSiteSettingsState({ ...siteSettings, school_motto: e.target.value })}
                       className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-neutral-700 mb-1">วิสัยทัศน์โรงเรียน</label>
+                    <textarea
+                      rows={2}
+                      value={siteSettings.school_vision || ''}
+                      onChange={(e) => setSiteSettingsState({ ...siteSettings, school_vision: e.target.value })}
+                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
+                    />
+                  </div>
+
+                  <AdminImagePickerField
+                    label="URL โลโก้โรงเรียน"
+                    value={siteSettings.logo_url || ''}
+                    onChange={(url) => setSiteSettingsState({ ...siteSettings, logo_url: url })}
+                    token={token}
+                    mediaList={mediaList}
+                    onMediaUploaded={handleMediaUploadedFromField}
+                    showNotification={showNotification}
+                  />
+
+                  <AdminImagePickerField
+                    label="URL ไอคอน Favicon"
+                    value={siteSettings.favicon_url || ''}
+                    onChange={(url) => setSiteSettingsState({ ...siteSettings, favicon_url: url })}
+                    token={token}
+                    mediaList={mediaList}
+                    onMediaUploaded={handleMediaUploadedFromField}
+                    showNotification={showNotification}
+                  />
+
+                  {/* School Color Theme Section */}
+                  <div className="pt-4 border-t border-neutral-200/80 space-y-3">
+                    <div>
+                      <h4 className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
+                        <Palette className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>สีประจำโรงเรียน & ธีมเว็บไซต์</span>
+                      </h4>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                        คลิกเลือกชุดสีเพื่อดูตัวอย่างทันที (กดบันทึกเพื่อยืนยันใช้งานกับผู้เข้าชมทุกคน)
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {THEME_PRESETS.map((preset) => {
+                        const active = (siteSettings.theme_preset || 'emerald') === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => {
+                              setSiteSettingsState({
+                                ...siteSettings,
+                                theme_preset: preset.id,
+                                theme_primary_color: preset.primaryHex,
+                                theme_secondary_color: preset.secondaryHex,
+                              });
+                              applySchoolTheme(
+                                {
+                                  preset: preset.id,
+                                  primaryColor: preset.primaryHex,
+                                  secondaryColor: preset.secondaryHex,
+                                },
+                                { persist: false }
+                              );
+                            }}
+                            className={`p-2 rounded-xl border text-left transition cursor-pointer flex items-center gap-2 ${
+                              active
+                                ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-500/20'
+                                : 'border-neutral-200 bg-neutral-50 hover:bg-white'
+                            }`}
+                          >
+                            <span
+                              className="w-5 h-5 rounded-full shrink-0 border border-black/10"
+                              style={{
+                                background: `linear-gradient(135deg, ${preset.swatch} 50%, ${preset.secondarySwatch} 50%)`,
+                              }}
+                            />
+                            <span className="text-[10px] font-semibold text-neutral-800 leading-tight truncate">
+                              {preset.name.split(' (')[0]}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Custom Hex Pickers */}
+                    <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-2.5">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="theme_preset_custom"
+                          checked={siteSettings.theme_preset === 'custom'}
+                          onChange={() => {
+                            const p = siteSettings.theme_primary_color || '#059669';
+                            const s = siteSettings.theme_secondary_color || '#0D9488';
+                            setSiteSettingsState({ ...siteSettings, theme_preset: 'custom' });
+                            applySchoolTheme({ preset: 'custom', primaryColor: p, secondaryColor: s }, { persist: false });
+                          }}
+                        />
+                        <span className="font-semibold text-neutral-700">กำหนดสีประจำโรงเรียนเอง (Custom Hex)</span>
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={/^#[0-9a-fA-F]{6}$/.test(siteSettings.theme_primary_color || '') ? siteSettings.theme_primary_color : '#059669'}
+                            onChange={(e) => {
+                              const val = e.target.value.toUpperCase();
+                              const sec = siteSettings.theme_secondary_color || val;
+                              setSiteSettingsState({
+                                ...siteSettings,
+                                theme_preset: 'custom',
+                                theme_primary_color: val,
+                              });
+                              applySchoolTheme({ preset: 'custom', primaryColor: val, secondaryColor: sec }, { persist: false });
+                            }}
+                            className="w-9 h-8 rounded-lg border border-neutral-200 cursor-pointer bg-white"
+                          />
+                          <input
+                            type="text"
+                            value={siteSettings.theme_primary_color || '#059669'}
+                            placeholder="#059669"
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setSiteSettingsState({
+                                ...siteSettings,
+                                theme_preset: 'custom',
+                                theme_primary_color: val,
+                              });
+                              if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+                                applySchoolTheme(
+                                  {
+                                    preset: 'custom',
+                                    primaryColor: val.trim(),
+                                    secondaryColor: siteSettings.theme_secondary_color || val.trim(),
+                                  },
+                                  { persist: false }
+                                );
+                              }
+                            }}
+                            className="flex-1 py-1.5 px-2.5 bg-white rounded-lg border border-neutral-200 text-xs font-mono outline-none focus:border-emerald-500"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={/^#[0-9a-fA-F]{6}$/.test(siteSettings.theme_secondary_color || '') ? siteSettings.theme_secondary_color : '#0D9488'}
+                            onChange={(e) => {
+                              const val = e.target.value.toUpperCase();
+                              const pri = siteSettings.theme_primary_color || val;
+                              setSiteSettingsState({
+                                ...siteSettings,
+                                theme_preset: 'custom',
+                                theme_secondary_color: val,
+                              });
+                              applySchoolTheme({ preset: 'custom', primaryColor: pri, secondaryColor: val }, { persist: false });
+                            }}
+                            className="w-9 h-8 rounded-lg border border-neutral-200 cursor-pointer bg-white"
+                          />
+                          <input
+                            type="text"
+                            value={siteSettings.theme_secondary_color || '#0D9488'}
+                            placeholder="#0D9488"
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setSiteSettingsState({
+                                ...siteSettings,
+                                theme_preset: 'custom',
+                                theme_secondary_color: val,
+                              });
+                              if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+                                applySchoolTheme(
+                                  {
+                                    preset: 'custom',
+                                    primaryColor: siteSettings.theme_primary_color || val.trim(),
+                                    secondaryColor: val.trim(),
+                                  },
+                                  { persist: false }
+                                );
+                              }
+                            }}
+                            className="flex-1 py-1.5 px-2.5 bg-white rounded-lg border border-neutral-200 text-xs font-mono outline-none focus:border-emerald-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Contact & Location Section */}
+                  <div className="pt-4 border-t border-neutral-200/80 space-y-3">
+                    <div>
+                      <h4 className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
+                        <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>ข้อมูลการติดต่อ & แผนที่โรงเรียน</span>
+                      </h4>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                        แสดงในหน้าติดต่อเรา ท้ายเว็บไซต์ (Footer) และแผนที่ Google Maps
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1">ที่อยู่สถานศึกษา</label>
+                      <textarea
+                        rows={2}
+                        value={siteSettings.school_address || ''}
+                        placeholder="เลขที่ ... ตำบล ... อำเภอ ... จังหวัด ..."
+                        onChange={(e) => setSiteSettingsState({ ...siteSettings, school_address: e.target.value })}
+                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">หมายเหตุที่อยู่ (ไม่บังคับ)</label>
+                        <input
+                          type="text"
+                          value={siteSettings.school_address_note || ''}
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_address_note: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">ป้ายพื้นที่โรงเรียน (ไม่บังคับ)</label>
+                        <input
+                          type="text"
+                          value={siteSettings.school_campus_label || ''}
+                          placeholder="เช่น Campus 32 ไร่"
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_campus_label: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">หมายเลขโทรศัพท์</label>
+                        <input
+                          type="text"
+                          value={siteSettings.school_phone || ''}
+                          placeholder="0-xxxx-xxxx"
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_phone: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">อีเมลติดต่อ</label>
+                        <input
+                          type="email"
+                          value={siteSettings.school_email || ''}
+                          placeholder="contact@myschool.ac.th"
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_email: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">เว็บไซต์ทางการ</label>
+                        <input
+                          type="text"
+                          value={siteSettings.school_website || ''}
+                          placeholder="https://www.myschool.ac.th"
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_website: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">เวลาทำการ</label>
+                        <input
+                          type="text"
+                          value={siteSettings.school_office_hours || ''}
+                          placeholder="จันทร์ – ศุกร์: 08:30 – 16:30 น."
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_office_hours: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1">คำค้นหาสำหรับ Google Maps</label>
+                      <input
+                        type="text"
+                        value={siteSettings.school_map_query || ''}
+                        placeholder="เช่น ชื่อโรงเรียน อำเภอ จังหวัด"
+                        onChange={(e) => setSiteSettingsState({ ...siteSettings, school_map_query: e.target.value })}
+                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1">รายละเอียดเส้นทางการเดินทาง</label>
+                      <textarea
+                        rows={2}
+                        value={siteSettings.school_directions || ''}
+                        onChange={(e) => setSiteSettingsState({ ...siteSettings, school_directions: e.target.value })}
+                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
+                      />
+                    </div>
                   </div>
 
                   {/* SEO & Open Graph Section */}
@@ -2667,7 +3072,7 @@ export default function AdminDashboard({
                       <input
                         type="text"
                         value={siteSettings.seo_title || ''}
-                        placeholder="เช่น โรงเรียนโพนงามพิทยานุกูล – สพม.มหาสารคาม"
+                        placeholder="เช่น โรงเรียนตัวอย่าง – ระบบเว็บไซต์สถานศึกษา"
                         onChange={(e) => setSiteSettingsState({ ...siteSettings, seo_title: e.target.value })}
                         className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
                       />
@@ -2689,22 +3094,23 @@ export default function AdminDashboard({
                       <input
                         type="text"
                         value={siteSettings.seo_keywords || ''}
-                        placeholder="เช่น โรงเรียนโพนงามพิทยานุกูล, สพม.มหาสารคาม, มหาสารคาม, การศึกษา"
+                        placeholder="เช่น โรงเรียน, สถานศึกษา, ข่าวสารการศึกษา, E-Service"
                         onChange={(e) => setSiteSettingsState({ ...siteSettings, seo_keywords: e.target.value })}
                         className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
                       />
                     </div>
 
-                    <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">URL ภาพพรีวิวเริ่มต้น (Default Open Graph Image)</label>
-                      <input
-                        type="text"
-                        value={siteSettings.og_default_image || ''}
-                        placeholder="เช่น /images/hero-banner.jpg หรือ URL รูปภาพ"
-                        onChange={(e) => setSiteSettingsState({ ...siteSettings, og_default_image: e.target.value })}
-                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                      />
-                    </div>
+                    <AdminImagePickerField
+                      label="URL ภาพพรีวิวเริ่มต้น (Default Open Graph Image)"
+                      value={siteSettings.og_default_image || ''}
+                      onChange={(url) => setSiteSettingsState({ ...siteSettings, og_default_image: url })}
+                      placeholder="/images/placeholder-news.svg"
+                      previewShape="banner"
+                      token={token}
+                      mediaList={mediaList}
+                      onMediaUploaded={handleMediaUploadedFromField}
+                      showNotification={showNotification}
+                    />
 
                     <div>
                       <label className="block font-semibold text-neutral-700 mb-1">Google Search Console Verification Tag</label>
@@ -2859,6 +3265,21 @@ export default function AdminDashboard({
                   โดยไม่ต้องเปิดเผยรหัสผ่านแอดมิน
                 </p>
               </div>
+
+              {/* JSON Backup Export & Import (Admin Only) */}
+              {(!currentUser || currentUser.role === 'admin') && (
+                <AdminBackupCard
+                  token={token}
+                  showNotification={showNotification}
+                  onBackupImported={(saved) => {
+                    if (saved) {
+                      setSiteSettingsState(saved);
+                      onSiteSettingsUpdated?.(saved);
+                    }
+                    loadAllData();
+                  }}
+                />
+              )}
             </div>
           </div>
         )}
@@ -3143,7 +3564,7 @@ export default function AdminDashboard({
                     type="text"
                     value={postFormData.author}
                     onChange={(e) => setPostFormData({ ...postFormData, author: e.target.value })}
-                    placeholder="โรงเรียนโพนงามพิทยานุกูล"
+                    placeholder="งานประชาสัมพันธ์"
                     className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
                   />
                 </div>

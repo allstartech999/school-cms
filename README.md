@@ -1,131 +1,84 @@
-# 🏫 School CMS (School Website with AI Agent Integration)
+# 🏫 School CMS (White-Label Self-Hosted School Website + AI Agent)
 
-ระบบเว็บไซต์และแพลตฟอร์มบริหารจัดการเนื้อหาโรงเรียนขนาดกะทัดรัด สไตล์ **News Portal (Clean Green & White Theme)** ที่ขับเคลื่อนด้วย **Go 1.26 Native Backend**, ฐานข้อมูล **PostgreSQL 16 (GORM)** และ **React (Vite + Tailwind CSS)** พร้อมระบบ **AI Agent-Ready Mode** รองรับการส่งข่าวสารอัตโนมัติจากโมเดลภายนอก
+ระบบเว็บไซต์และ CMS สำหรับสถานศึกษาแบบ **White-Label Self-Hosted** ที่โรงเรียนใดก็สามารถนำไปติดตั้งและใช้งานได้เองทันที ขับเคลื่อนด้วย **Go 1.26 Single Binary (`//go:embed`)**, **SQLite / PostgreSQL 16 (GORM)** และ **React 19 (Vite + Tailwind CSS v4)** พร้อม **First-Run Setup Wizard (`/setup`)**, **ระบบเปลี่ยนสีประจำโรงเรียน**, **ตัวจัดการข้อมูลโรงเรียนแบบ UI** และ **MCP Server สำหรับ AI Agent**
+
+> 📖 คู่มือการติดตั้งและดูแลรักษาฉบับภาษาไทย: [docs/SELF_HOSTING_TH.md](docs/SELF_HOSTING_TH.md)
 
 ---
 
 ## ✨ คุณสมบัติเด่น (Key Features)
 
-- 📰 **หน้าแรกสไตล์เว็บข่าว (News Portal):** 
-  - แถบข่าวด่วน (Breaking News Ticker) ด้านบนสุด
-  - สไลเดอร์ข่าวเด่น (Featured News Slider) พร้อมสลับภาพอัตโนมัติและระบบสัมผัส/ลูกศร
-  - คอลัมน์ข่าวยอดนิยมประจำสัปดาห์ (Trending Stories)
-  - ตัวกรองหมวดหมู่ข่าว (วิชาการ, กิจกรรม, ข่าวสาร AI) พร้อมระบบค้นหาแบบ Real-time
-  - หน้าต่างอ่านข่าวฉบับเต็ม (Full Article Reader Modal) ที่นับยอดวิวแบบเรียลไทม์
-- 🤖 **AI Agent-Ready Mode:**
-  - มี REST API พิเศษ (`/api/v1/agent/posts`) พร้อมยืนยันตัวตนด้วย Header `X-Agent-Key`
-  - รองรับ AI Agents (เช่น Claude, ChatGPT, Typhoon) ให้สามารถดึงบริบทข่าว และส่งร่างข่าวเข้ามาเผยแพร่ในระบบได้โดยตรง
-- 🍃 **Clean Green & White Design:**
-  - ธีมสีเขียวมรกต (`emerald`) ตัดกับขาว สบายตา เหมาะกับสถาบันการศึกษา
-  - รองรับภาษาไทยสมบูรณ์แบบด้วยฟอนต์ `Prompt` พร้อมปรับ Line-height ให้อ่านง่าย
-  - Fully Responsive 100% รองรับทั้งสมาร์ทโฟน แท็บเล็ต และเดสก์ท็อป
-- ⚡ **High Performance & Single Binary Packaging:**
-  - Backend เขียนด้วย Go Standard Library (`net/http`) ผสาน GORM ต่อ PostgreSQL
-  - ใช้เทคนิค `//go:embed all:dist` รวม Frontend และ Backend เข้าเป็นไฟล์ Execute เดียว จบในตัว ไม่ต้องมี Node.js บน Server ปลายทาง
-- 🔄 **Developer Experience:**
-  - พัฒนา Go ด้วย Hot Reload ผ่าน `air`
-  - จัดการฐานข้อมูลผ่าน GORM AutoMigrate และ Connection Pooling
+- **White-Label พร้อมติดตั้งทันที (First-Run Setup Wizard `/setup`):**
+  - เปิดเว็บครั้งแรกจะพาเข้าวิซาร์ด 4 ขั้นตอน: สร้างบัญชี Super Admin (ไม่ใช้ `admin123`) → กรอกข้อมูลโรงเรียนและอัปโหลดโลโก้ → เลือกสีประจำโรงเรียนพร้อม Live Preview → กรอกข้อมูลติดต่อและเลือกว่าจะสร้างข้อมูลตัวอย่างหรือไม่
+- **ระบบสีประจำโรงเรียน (School Theme Engine):**
+  - ชุดสีมาตรฐาน 8 แบบ (`emerald`, `royal-blue`, `crimson`, `purple`, `amber`, `sky`, `rose`, `indigo`) และ `custom` Hex color พร้อม SSR CSS injection ป้องกันหน้าจอกระพริบ (FOUC)
+- **ตัวจัดการข้อมูลโรงเรียนแบบ UI (ไม่ต้องแก้โค้ดหรือ JSON):**
+  - จัดการระบบ **E-Service** (พร้อมแม่แบบ สพฐ. SGS/DMC/ITA), **โครงสร้างและทำเนียบบุคลากร**, **ประวัติความเป็นมา วิสัยทัศน์ พันธกิจ เอกลักษณ์ และโซเชียลมีเดีย**
+  - รองรับการอัปโหลดรูปภาพตรงและเลือกจากคลังสื่อได้ทุกฟอร์ม
+- **รองรับ 2 โหมดฐานข้อมูล (SQLite & PostgreSQL):**
+  - **SQLite (ค่าเริ่มต้น):** รันจบใน 1 Container หรือ 1 Binary เก็บไฟล์ที่ `./data/school-cms.db` (เปิด WAL mode อัตโนมัติ)
+  - **PostgreSQL 16:** พร้อม `docker-compose.postgres.yml` และ Caddy Auto-HTTPS profile
+- **สำรองและนำเข้าข้อมูล (JSON Backup Export/Import):**
+  - ดาวน์โหลดไฟล์ `.json` (การตั้งค่า, ธีม, บุคลากร, E-Service, หน้าเพจ, ข่าวสาร) และนำเข้าแบบ `merge` หรือ `replace` ได้จากหน้าแอดมิน (ตัดรหัสผ่าน, `jwt_secret` และ API Keys ออกอัตโนมัติ)
+- **Auto-Persisted `JWT_SECRET`:**
+  - หากไม่กำหนด `JWT_SECRET` ใน `.env` ระบบจะสุ่มคีย์ปลอดภัยและเก็บไว้ในฐานข้อมูลอัตโนมัติ รีสตาร์ตเครื่องแล้วเซสชันไม่หลุด
+- **AI Agent-Ready & MCP Server:**
+  - รองรับ REST API (`/api/v1/agent/*`) และ MCP (Streamable HTTP `/mcp`, Legacy SSE `/mcp/sse`, และ `--mcp-stdio`)
+- **Plugins & Storage Extensions:**
+  - รองรับ Local Disk, Cloudflare R2, Amazon S3, Google Drive OAuth, ตัวนับผู้เข้าชม, ป้ายประกาศ, ริบบิ้น และแถบลิงก์หน่วยงาน
 
 ---
 
-## 🛠️ สถาปัตยกรรมทางเทคนิค (Tech Stack)
+## 🚀 ติดตั้งด่วน (Quick Start)
 
-| ส่วนของระบบ | เทคโนโลยีที่เลือกใช้ |
-| :--- | :--- |
-| **Backend** | Go 1.26 (`net/http` Native Routing + Graceful Shutdown) |
-| **ORM & Database** | GORM (`gorm.io/gorm`) + PostgreSQL 16 Driver (`gorm.io/driver/postgres`) |
-| **Frontend** | React 19, Vite, Tailwind CSS v4, Lucide Icons |
-| **Dev Tool** | Air (`air`) สำหรับ Hot Reload โค้ด Go |
-| **Typography** | Google Fonts `Prompt` |
-
----
-
-## 🚀 เริ่มต้นใช้งาน (Getting Started)
-
-### 1. โคลนโปรเจกต์
+### แบบที่ 1: SQLite (1 Container — ง่ายที่สุด)
 ```bash
 git clone https://github.com/allstartech999/school-cms.git
 cd school-cms
+docker compose -f docker-compose.sqlite.yml up -d --build
 ```
+เปิดเบราว์เซอร์ไปที่ `http://localhost:8080` เพื่อเริ่ม **Setup Wizard (`/setup`)**
 
-### 2. ตั้งค่า Environment Variables
-คัดลอกไฟล์ตัวอย่าง `.env.example` เป็น `.env` และกำหนดค่าเชื่อมต่อฐานข้อมูล PostgreSQL:
+### แบบที่ 2: PostgreSQL 16 (+ ตัวเลือก Auto-HTTPS ด้วย Caddy)
 ```bash
-cp .env.example .env
-```
-```env
-PORT=8080
-DB_HOST=server.krufame.work
-DB_PORT=5432
-DB_USER=school_cms
-DB_PASSWORD=your_password
-DB_NAME=school_cms
-DB_SSLMODE=disable
+cp .env.example .env   # แก้ DB_PASSWORD และ JWT_SECRET
+docker compose -f docker-compose.postgres.yml up -d --build
+
+# หรือเปิด HTTPS อัตโนมัติด้วย Caddy:
+cp Caddyfile.example Caddyfile   # แก้เป็นโดเมนของโรงเรียน
+docker compose -f docker-compose.postgres.yml --profile https up -d --build
 ```
 
-### 3. รันโปรเจกต์ (Development Mode)
-- **รัน Go Backend ด้วย Air Hot Reload:**
-  ```bash
-  air
-  ```
-- **รัน Vite Frontend (หากต้องการแก้ไข UI ควบคู่):**
-  ```bash
-  cd frontend
-  npm install
-  npm run dev
-  ```
-
-### 4. บิลด์เป็น Single Binary (Production)
+### แบบที่ 3: โหมดพัฒนา (Development Mode)
 ```bash
-# 1. บิลด์ Frontend ลงโฟลเดอร์ dist/
-cd frontend
-npm run build
-cd ..
+# Terminal 1 — Backend (Go + Air hot reload)
+air
 
-# 2. บิลด์ไฟล์ Go Executable รวม Frontend ในตัว
-go build -o school-cms .
-
-# 3. รันไฟล์ไบนารีเดียวพร้อมใช้งานได้ทันที (ไม่ต้องพึ่ง Node.js)
-./school-cms
+# Terminal 2 — Frontend (Vite dev server)
+cd frontend && npm install && npm run dev
 ```
 
 ---
 
-## 📡 สรุป API Endpoints
+## 📡 API หลัก
 
-### ข้อมูลสาธารณะ (Public APIs)
-- `GET /api/v1/posts` - ดึงรายการข่าวสาร (Query: `category`, `search`, `limit`)
-- `GET /api/v1/posts/{id}` - ดึงรายละเอียดข่าวตาม ID หรือ Slug (เพิ่มยอดเข้าชมอัตโนมัติ)
-- `GET /api/v1/pages` - ดึงรายการหน้าเพจทั้งหมด
-- `GET /api/v1/pages/{slug}` - ดึงเนื้อหาหน้าเพจตาม Slug (เช่น `about`, `contact`)
-- `GET /api/v1/stats` - ข้อมูลสรุปจำนวนข่าว, หน้าเพจ, อัตลักษณ์โรงเรียน (logo, favicon, ชื่อโรงเรียน)
-- `GET /api/v1/settings` - ดึงการตั้งค่าอัตลักษณ์โรงเรียน (school_name, school_name_en, school_subtitle, logo_url, favicon_url)
-- `PUT /api/v1/settings` - ปรับปรุงอัตลักษณ์โรงเรียน เช่น URL โลโก้ และ Favicon (Admin หรือ AI Agent Auth)
-- `GET /api/v1/homepage` - ดึงการตั้งค่าโครงสร้างหน้าแรก (Hero, Announcements, Ticker)
-- `PUT /api/v1/homepage` - ปรับปรุงโครงสร้างหน้าแรก (Admin หรือ AI Agent Auth)
-- `GET /api/v1/menu` - ดึงโครงสร้างเมนูนำทาง (Dynamic Navigation Bar)
-- `PUT /api/v1/menu` - ปรับแต่งเมนูนำทาง
-- `GET /api/v1/images` - **Next.js-style On-demand Image Optimizer** (Query: `url`, `w`, `q`, `format`)
-- `GET /uploads/{path}?w=...&q=...` - เสิร์ฟไฟล์อัปโหลด พร้อมรองรับการ optimize ปรับขนาดและแปลง WebP แบบ On-the-fly ในตัว
+### Setup & Public APIs
+- `GET /api/v1/setup/status` — สถานะการตั้งค่าเริ่มต้น
+- `POST /api/v1/setup/upload-logo` — อัปโหลดโลโก้ (เปิดเฉพาะก่อนตั้งค่าเสร็จ)
+- `POST /api/v1/setup/complete` — บันทึกการตั้งค่าเริ่มต้นและสร้าง Super Admin
+- `GET /api/v1/settings` / `PUT /api/v1/settings` — ข้อมูลอัตลักษณ์ ธีมสี การติดต่อ SEO และ JSON data
+- `GET /api/v1/posts`, `/api/v1/pages`, `/api/v1/categories`, `/api/v1/homepage`, `/api/v1/menu`, `/api/v1/media`
+- `GET /api/v1/images` และ `GET /uploads/{path}?w=...&q=...` — On-demand Image Optimizer (WebP)
 
-### ระบบ MCP Server (Model Context Protocol)
-เซิร์ฟเวอร์มีระบบ MCP ในตัว รองรับทั้ง **Stdio Mode** (`--mcp-stdio`) และ **SSE Server** (`/mcp/sse`):
-- `get_site_settings`: อ่านข้อมูลอัตลักษณ์, โลโก้ และ Favicon ปัจจุบัน
-- `update_site_settings`: แก้ไขโลโก้โรงเรียน (`logo_url`), Favicon (`favicon_url`), ชื่อโรงเรียน และสังกัด
-- `upload_media_by_url`: ดูดภาพจาก URL มาเก็บในคลังสื่อโรงเรียนเพื่อนำ URL มาใช้เป็นโลโก้หรือเนื้อหา
-- `create_or_update_page` / `list_pages` / `get_page` / `delete_page`: ระบบจัดการหน้าเพจแบบ Gutenberg Blocks
-- `get_homepage_config` / `update_homepage_config`: จัดการ Hero Banner และ Sections หน้าแรก
-- `manage_navigation_menu`: จัดการเมนูนำทาง Navbar
+### Admin APIs (`X-Admin-Token` / `Authorization: Bearer`)
+- `POST /api/v1/admin/login`, `POST /api/v1/admin/verify`, `POST /api/v1/admin/change-password`
+- `GET /api/v1/admin/backup/export` — ส่งออกไฟล์สำรอง `.json` (Admin only, ไม่รวม secrets)
+- `POST /api/v1/admin/backup/import?mode=merge|replace` — นำเข้าไฟล์สำรอง `.json` (Admin only)
+- CRUD: `/api/v1/posts`, `/api/v1/pages`, `/api/v1/categories`, `/api/v1/media/upload`, `/api/v1/users`, `/api/v1/agent-keys`, `/api/v1/extensions`
 
-### ระบบแอดมิน (Admin APIs - Header: `X-Admin-Token`)
-- `POST /api/v1/admin/login` - ยืนยันรหัสผ่านเพื่อรับ Token
-- `POST /api/v1/posts` - สร้างข่าวใหม่
-- `PUT /api/v1/posts/{id}` - แก้ไขข่าว
-- `DELETE /api/v1/posts/{id}` - ลบข่าว
-
-### โหมด AI Agent (Header: `X-Agent-Key`)
-- `GET /api/v1/agent/posts` - ดึงประวัติข่าวล่าสุดไปประมวลผลหรือสรุปความ
-- `POST /api/v1/agent/posts` - ให้ AI Agent ส่งข่าวเข้ามาบันทึกในระบบ
+### AI Agent & MCP (`X-Agent-Key`)
+- REST: `GET/POST /api/v1/agent/posts`, `GET/POST /api/v1/agent/pages`, `POST /api/v1/agent/media/fetch|batch|upload`
+- MCP: `/mcp` (Streamable HTTP), `/mcp/sse` (legacy SSE), หรือ `./school-cms --mcp-stdio`
 
 ---
 

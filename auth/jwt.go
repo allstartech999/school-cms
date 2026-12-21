@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,9 +17,64 @@ import (
 )
 
 var (
-	jwtSecretOnce sync.Once
-	jwtSecretKey  []byte
+	jwtSecretMu  sync.RWMutex
+	jwtSecretKey []byte
 )
+
+func readEnvSecret() string {
+	for _, k := range []string{"JWT_SECRET", "SECRET_KEY", "APP_KEY"} {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// HasConfiguredEnvSecret reports whether a JWT secret was supplied via environment variable.
+func HasConfiguredEnvSecret() bool {
+	return readEnvSecret() != ""
+}
+
+// SetJWTSecret replaces the active JWT signing secret in a thread-safe manner.
+func SetJWTSecret(secret []byte) {
+	jwtSecretMu.Lock()
+	defer jwtSecretMu.Unlock()
+	copied := make([]byte, len(secret))
+	copy(copied, secret)
+	jwtSecretKey = copied
+}
+
+// EnsurePersistentJWTSecret loads the signing secret from env, or from storage via load,
+// or generates a cryptographically secure 32-byte hex secret and saves it via save.
+func EnsurePersistentJWTSecret(load func() (string, error), save func(string) error) error {
+	if envSecret := readEnvSecret(); envSecret != "" {
+		SetJWTSecret([]byte(envSecret))
+		return nil
+	}
+
+	if load != nil {
+		if stored, err := load(); err == nil && len(strings.TrimSpace(stored)) >= 32 {
+			SetJWTSecret([]byte(strings.TrimSpace(stored)))
+			return nil
+		}
+	}
+
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return fmt.Errorf("failed to generate random JWT secret: %w", err)
+	}
+	hexSecret := hex.EncodeToString(buf)
+
+	if save != nil {
+		if err := save(hexSecret); err != nil {
+			SetJWTSecret([]byte(hexSecret))
+			return fmt.Errorf("failed to persist generated JWT secret: %w", err)
+		}
+	}
+
+	SetJWTSecret([]byte(hexSecret))
+	return nil
+}
 
 // DefaultTokenDuration defines how long an admin token is valid (e.g. 7 days)
 const DefaultTokenDuration = 7 * 24 * time.Hour
@@ -39,28 +95,40 @@ type Claims struct {
 
 // GetJWTSecret returns the active secret key for signing JWTs
 func GetJWTSecret() []byte {
-	jwtSecretOnce.Do(func() {
-		secret := os.Getenv("JWT_SECRET")
-		if secret == "" {
-			secret = os.Getenv("SECRET_KEY")
-		}
-		if secret == "" {
-			secret = os.Getenv("APP_KEY")
-		}
-		if secret != "" {
-			jwtSecretKey = []byte(secret)
-			return
-		}
+	jwtSecretMu.RLock()
+	if len(jwtSecretKey) > 0 {
+		out := make([]byte, len(jwtSecretKey))
+		copy(out, jwtSecretKey)
+		jwtSecretMu.RUnlock()
+		return out
+	}
+	jwtSecretMu.RUnlock()
 
-		// Fallback: Generate a persistent random key in memory for this server instance
-		buf := make([]byte, 32)
-		if _, err := rand.Read(buf); err == nil {
-			jwtSecretKey = buf
-		} else {
-			jwtSecretKey = []byte("school-cms-secure-jwt-default-key-fallback-2026")
-		}
-	})
-	return jwtSecretKey
+	jwtSecretMu.Lock()
+	defer jwtSecretMu.Unlock()
+	if len(jwtSecretKey) > 0 {
+		out := make([]byte, len(jwtSecretKey))
+		copy(out, jwtSecretKey)
+		return out
+	}
+
+	if envSecret := readEnvSecret(); envSecret != "" {
+		jwtSecretKey = []byte(envSecret)
+		out := make([]byte, len(jwtSecretKey))
+		copy(out, jwtSecretKey)
+		return out
+	}
+
+	// Fallback: Generate a random key in memory for standalone callers/tests
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err == nil {
+		jwtSecretKey = buf
+	} else {
+		jwtSecretKey = []byte("school-cms-secure-jwt-default-key-fallback-2026")
+	}
+	out := make([]byte, len(jwtSecretKey))
+	copy(out, jwtSecretKey)
+	return out
 }
 
 // GenerateToken creates a signed HS256 JWT token for a user

@@ -394,6 +394,304 @@ func DefaultExtensionCatalog() []models.ExtensionCatalogItem {
 				},
 			},
 		},
+		{
+			ID:          "widget-popup-banner",
+			Name:        "Popup ประกาศหน้าแรก (Announcement Modal)",
+			Category:    "utility",
+			Description: "แสดงหน้าต่างป๊อปอัพประกาศสำคัญหรือโปสเตอร์กิจกรรมทันทีเมื่อผู้เข้าชมเปิดหน้าแรก รองรับกำหนดช่วงวันที่แสดงและปุ่มลิงก์ปลายทาง",
+			Version:     "1.0.0",
+			Author:      "School CMS Core",
+			Icon:        "Megaphone",
+			Installed:   false,
+			Enabled:     false,
+			Config: map[string]interface{}{
+				"title":       "ประกาศสำคัญโรงเรียน",
+				"image_url":   "",
+				"message":     "",
+				"link_url":    "",
+				"link_label":  "ดูรายละเอียดเพิ่มเติม",
+				"close_label": "ปิดหน้าต่าง",
+				"start_date":  "",
+				"end_date":    "",
+				"frequency":   "per_session",
+			},
+			ConfigSchema: []models.ExtensionFieldSchema{
+				{
+					Key:         "title",
+					Label:       "หัวข้อประกาศ",
+					Type:        "text",
+					Default:     "ประกาศสำคัญโรงเรียน",
+					Description: "หัวข้อที่จะแสดงด้านบนของหน้าต่าง Popup",
+				},
+				{
+					Key:         "image_url",
+					Label:       "ลิงก์รูปภาพโปสเตอร์ (Image URL)",
+					Type:        "text",
+					Placeholder: "/uploads/... หรือ https://...",
+					Description: "รูปภาพประกาศที่ต้องการแสดง (อัปโหลดได้จากคลังสื่อแล้วคัดลอกลิงก์มาวาง)",
+				},
+				{
+					Key:         "message",
+					Label:       "ข้อความประกาศเพิ่มเติม",
+					Type:        "textarea",
+					Placeholder: "รายละเอียดประกาศสั้นๆ (ไม่บังคับ)",
+					Description: "แสดงข้อความใต้รูปภาพหรือใช้แทนเมื่อไม่มีรูปภาพ",
+				},
+				{
+					Key:         "link_url",
+					Label:       "ลิงก์ปลายทาง (URL)",
+					Type:        "text",
+					Placeholder: "https://... หรือ /posts/1",
+					Description: "ลิงก์สำหรับปุ่มดูรายละเอียดเพิ่มเติม (เว้นว่างเพื่อซ่อนปุ่ม)",
+				},
+				{
+					Key:         "link_label",
+					Label:       "ข้อความปุ่มลิงก์",
+					Type:        "text",
+					Default:     "ดูรายละเอียดเพิ่มเติม",
+				},
+				{
+					Key:         "close_label",
+					Label:       "ข้อความปุ่มปิดหน้าต่าง",
+					Type:        "text",
+					Default:     "ปิดหน้าต่าง",
+				},
+				{
+					Key:         "start_date",
+					Label:       "วันที่เริ่มแสดง (YYYY-MM-DD)",
+					Type:        "text",
+					Placeholder: "2026-01-01",
+					Description: "เว้นว่างเพื่อให้แสดงทันที",
+				},
+				{
+					Key:         "end_date",
+					Label:       "วันที่สิ้นสุดการแสดง (YYYY-MM-DD)",
+					Type:        "text",
+					Placeholder: "2026-12-31",
+					Description: "เว้นว่างเพื่อให้แสดงต่อเนื่องจนกว่าจะปิดใช้งาน",
+				},
+				{
+					Key:         "frequency",
+					Label:       "ความถี่ในการแสดงผล",
+					Type:        "select",
+					Default:     "per_session",
+					Options:     []string{"per_session", "once_per_day", "always"},
+					Description: "per_session = ครั้งเดียวต่อการเปิดเว็บ, once_per_day = วันละครั้ง, always = แสดงทุกครั้ง",
+				},
+			},
+		},
+		{
+			ID:          "analytics-visitor-counter",
+			Name:        "สถิติผู้เข้าชมเว็บไซต์ (Visitor Counter)",
+			Category:    "analytics",
+			Description: "นับจำนวนผู้เข้าชมเว็บไซต์จริงลงฐานข้อมูล แยกแสดง วันนี้ / สัปดาห์นี้ / เดือนนี้ / ปีนี้ / สะสมทั้งหมด พร้อมตัวเลือกรูปแบบดิจิทัล",
+			Version:     "1.0.0",
+			Author:      "School CMS Core",
+			Icon:        "BarChart3",
+			Installed:   false,
+			Enabled:     false,
+			Config: map[string]interface{}{
+				"title":         "สถิติผู้เข้าชมเว็บไซต์",
+				"display_style": "compact",
+				"placement":     "footer",
+				"count_mode":    "unique_daily",
+				"base_offset":   0,
+			},
+			ConfigSchema: []models.ExtensionFieldSchema{
+				{
+					Key:         "title",
+					Label:       "หัวข้อกล่องสถิติ",
+					Type:        "text",
+					Default:     "สถิติผู้เข้าชมเว็บไซต์",
+				},
+				{
+					Key:         "display_style",
+					Label:       "รูปแบบการแสดงผล",
+					Type:        "select",
+					Default:     "compact",
+					Options:     []string{"compact", "detailed", "digital"},
+					Description: "compact = ย่อใน Footer, detailed = 5 การ์ดสถิติ, digital = ตัวเลขดิจิทัล",
+				},
+				{
+					Key:         "placement",
+					Label:       "ตำแหน่งที่แสดงผล",
+					Type:        "select",
+					Default:     "footer",
+					Options:     []string{"footer", "homepage_section", "both"},
+					Description: "เลือกให้แสดงใน Footer, เป็น Section บนหน้าแรก หรือทั้งสองตำแหน่ง",
+				},
+				{
+					Key:         "count_mode",
+					Label:       "โหมดการนับ",
+					Type:        "select",
+					Default:     "unique_daily",
+					Options:     []string{"unique_daily", "pageviews"},
+					Description: "unique_daily = นับผู้เข้าชมไม่ซ้ำต่อวัน, pageviews = นับทุกครั้งที่เปิดหน้า",
+				},
+				{
+					Key:         "base_offset",
+					Label:       "ยอดสะสมเริ่มต้น (Base Offset)",
+					Type:        "number",
+					Default:     "0",
+					Description: "จำนวนผู้เข้าชมเดิมที่ต้องการนำมารวมกับยอดสะสมทั้งหมด (เช่น ย้ายมาจากเว็บเก่า)",
+				},
+			},
+		},
+		{
+			ID:          "widget-floating-chat",
+			Name:        "ปุ่มแชทลอย LINE / Messenger & Back to Top",
+			Category:    "utility",
+			Description: "เพิ่มปุ่มติดต่อด่วนแบบลอย (LINE Official, Facebook Messenger, โทรศัพท์) และปุ่มกลับขึ้นด้านบน โดยหลบมุมอัตโนมัติไม่ทับปุ่มควบคุมเดิม",
+			Version:     "1.0.0",
+			Author:      "School CMS Core",
+			Icon:        "MessageCircle",
+			Installed:   false,
+			Enabled:     false,
+			Config: map[string]interface{}{
+				"line_url":         "",
+				"messenger_url":    "",
+				"phone_number":     "",
+				"show_back_to_top": true,
+				"position":         "right",
+				"tooltip_text":     "ติดต่อสอบถาม",
+			},
+			ConfigSchema: []models.ExtensionFieldSchema{
+				{
+					Key:         "line_url",
+					Label:       "ลิงก์ LINE Official Account",
+					Type:        "text",
+					Placeholder: "https://line.me/R/ti/p/@yourschool",
+				},
+				{
+					Key:         "messenger_url",
+					Label:       "ลิงก์ Facebook Messenger",
+					Type:        "text",
+					Placeholder: "https://m.me/yourschool",
+				},
+				{
+					Key:         "phone_number",
+					Label:       "เบอร์โทรศัพท์ด่วน",
+					Type:        "text",
+					Placeholder: "043996058",
+				},
+				{
+					Key:         "show_back_to_top",
+					Label:       "แสดงปุ่มกลับขึ้นด้านบน (Back to Top)",
+					Type:        "boolean",
+					Default:     "true",
+				},
+				{
+					Key:         "position",
+					Label:       "ตำแหน่งบนหน้าจอ",
+					Type:        "select",
+					Default:     "right",
+					Options:     []string{"right", "left"},
+				},
+				{
+					Key:         "tooltip_text",
+					Label:       "ข้อความ Tooltip",
+					Type:        "text",
+					Default:     "ติดต่อสอบถาม",
+				},
+			},
+		},
+		{
+			ID:          "widget-partner-links",
+			Name:        "สไลเดอร์ลิงก์หน่วยงานที่เกี่ยวข้อง (Partner Agencies)",
+			Category:    "utility",
+			Description: "แถบ Carousel แสดงลิงก์หน่วยงานราชการและเครือข่ายทางการศึกษา เช่น กระทรวงศึกษาธิการ, สพฐ., SGS, DMC, ITA",
+			Version:     "1.0.0",
+			Author:      "School CMS Core",
+			Icon:        "Link2",
+			Installed:   false,
+			Enabled:     false,
+			Config: map[string]interface{}{
+				"title":       "หน่วยงานที่เกี่ยวข้องและเครือข่ายทางการศึกษา",
+				"subtitle":    "ลิงก์หน่วยงานราชการและระบบสารสนเทศทางการศึกษา",
+				"auto_scroll": true,
+				"links_json":  `[{"name":"กระทรวงศึกษาธิการ","short":"MOE","url":"https://www.moe.go.th/","logo_url":"","color":"#047857"},{"name":"สำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน","short":"OBEC","url":"https://www.obec.go.th/","logo_url":"","color":"#0284c7"},{"name":"ระบบผลการเรียน SGS","short":"SGS","url":"https://sgs.bopp-obec.info/","logo_url":"","color":"#d97706"},{"name":"ระบบข้อมูล DMC","short":"DMC","url":"https://portal.bopp-obec.info/","logo_url":"","color":"#0d9488"},{"name":"การประเมิน ITA","short":"ITA","url":"https://itas.nacc.go.th/","logo_url":"","color":"#be123c"}]`,
+			},
+			ConfigSchema: []models.ExtensionFieldSchema{
+				{
+					Key:         "title",
+					Label:       "หัวข้อส่วนลิงก์หน่วยงาน",
+					Type:        "text",
+					Default:     "หน่วยงานที่เกี่ยวข้องและเครือข่ายทางการศึกษา",
+				},
+				{
+					Key:         "subtitle",
+					Label:       "คำบรรยายรอง",
+					Type:        "text",
+					Default:     "ลิงก์หน่วยงานราชการและระบบสารสนเทศทางการศึกษา",
+				},
+				{
+					Key:         "auto_scroll",
+					Label:       "เลื่อนอัตโนมัติ (Auto Scroll)",
+					Type:        "boolean",
+					Default:     "true",
+				},
+				{
+					Key:         "links_json",
+					Label:       "รายการหน่วยงาน (JSON Array)",
+					Type:        "textarea",
+					Default:     `[{"name":"กระทรวงศึกษาธิการ","short":"MOE","url":"https://www.moe.go.th/","logo_url":"","color":"#047857"},{"name":"สำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน","short":"OBEC","url":"https://www.obec.go.th/","logo_url":"","color":"#0284c7"},{"name":"ระบบผลการเรียน SGS","short":"SGS","url":"https://sgs.bopp-obec.info/","logo_url":"","color":"#d97706"},{"name":"ระบบข้อมูล DMC","short":"DMC","url":"https://portal.bopp-obec.info/","logo_url":"","color":"#0d9488"},{"name":"การประเมิน ITA","short":"ITA","url":"https://itas.nacc.go.th/","logo_url":"","color":"#be123c"}]`,
+					Description: "แต่ละรายการประกอบด้วย name, short, url, logo_url, color",
+				},
+			},
+		},
+		{
+			ID:          "widget-ribbon",
+			Name:        "ริบบิ้นมุมหน้าจอ (Ceremonial Corner Ribbon)",
+			Category:    "utility",
+			Description: "แสดงโบว์หรือริบบิ้นมุมหน้าจอสำหรับช่วงพิธีการ วันสำคัญ หรือการถวายความอาลัย เลือกปรับรูปแบบและตำแหน่งได้จากหลังบ้าน",
+			Version:     "1.0.0",
+			Author:      "School CMS Core",
+			Icon:        "Flag",
+			Installed:   false,
+			Enabled:     false,
+			Config: map[string]interface{}{
+				"style_preset": "black_bow",
+				"image_url":    "",
+				"label":        "",
+				"position":     "top_right",
+				"link_url":     "",
+			},
+			ConfigSchema: []models.ExtensionFieldSchema{
+				{
+					Key:         "style_preset",
+					Label:       "รูปแบบริบบิ้น",
+					Type:        "select",
+					Default:     "black_bow",
+					Options:     []string{"black_bow", "gold_banner", "emerald_badge", "custom_image"},
+					Description: "black_bow = โบว์ดำ SVG, gold_banner = แถบทอง, emerald_badge = แถบเขียว, custom_image = รูปภาพกำหนดเอง",
+				},
+				{
+					Key:         "image_url",
+					Label:       "ลิงก์รูปภาพริบบิ้น (ใช้เมื่อเลือก custom_image)",
+					Type:        "text",
+					Placeholder: "/uploads/... หรือ https://...",
+				},
+				{
+					Key:         "label",
+					Label:       "ข้อความบนแถบริบบิ้น",
+					Type:        "text",
+					Placeholder: "เช่น ทรงพระเจริญ / ยินดีต้อนรับ",
+				},
+				{
+					Key:         "position",
+					Label:       "ตำแหน่งมุมหน้าจอ",
+					Type:        "select",
+					Default:     "top_right",
+					Options:     []string{"top_right", "top_left"},
+				},
+				{
+					Key:         "link_url",
+					Label:       "ลิงก์เมื่อคลิก (ไม่บังคับ)",
+					Type:        "text",
+					Placeholder: "https://...",
+				},
+			},
+		},
 	}
 }
 
@@ -455,12 +753,18 @@ func ListExtensions(w http.ResponseWriter, r *http.Request) {
 			item.CreatedAt = &dbExt.CreatedAt
 			item.UpdatedAt = &dbExt.UpdatedAt
 
-			// Merge config from DB
+			// Merge config from DB over catalog defaults so newly added fields are preserved
 			if dbExt.Config != "" {
-				var cfg map[string]interface{}
-				if err := json.Unmarshal([]byte(dbExt.Config), &cfg); err == nil {
-					// Mask secret fields
-					item.Config = maskConfigSecrets(cfg)
+				var dbCfg map[string]interface{}
+				if err := json.Unmarshal([]byte(dbExt.Config), &dbCfg); err == nil {
+					merged := make(map[string]interface{}, len(item.Config)+len(dbCfg))
+					for k, v := range item.Config {
+						merged[k] = v
+					}
+					for k, v := range dbCfg {
+						merged[k] = v
+					}
+					item.Config = maskConfigSecrets(merged)
 				}
 			}
 		} else if item.ID == "storage-local" {
@@ -511,6 +815,108 @@ func ListExtensions(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"extensions":             result,
 		"active_storage_engine": activeStorageID,
+	})
+}
+
+// EnsureDefaultPluginsSeeded seeds default school plugins once so admins can freely disable or uninstall them later.
+func EnsureDefaultPluginsSeeded() {
+	const flagKey = "default_school_plugins_seeded_v1"
+	var flag models.Setting
+	if err := db.DB.Where("key = ?", flagKey).First(&flag).Error; err == nil && flag.Value == "true" {
+		return
+	}
+
+	defaultEnabledIDs := []string{"analytics-visitor-counter", "widget-partner-links"}
+	catalog := DefaultExtensionCatalog()
+	catalogMap := make(map[string]models.ExtensionCatalogItem, len(catalog))
+	for _, item := range catalog {
+		catalogMap[item.ID] = item
+	}
+
+	for _, id := range defaultEnabledIDs {
+		var existing models.Extension
+		if err := db.DB.Where("id = ?", id).First(&existing).Error; err == nil {
+			continue
+		}
+		item, ok := catalogMap[id]
+		if !ok {
+			continue
+		}
+		cfgBytes, _ := json.Marshal(item.Config)
+		schemaBytes, _ := json.Marshal(item.ConfigSchema)
+		ext := models.Extension{
+			ID:           item.ID,
+			Name:         item.Name,
+			Category:     item.Category,
+			Description:  item.Description,
+			Version:      item.Version,
+			Author:       item.Author,
+			Icon:         item.Icon,
+			Installed:    true,
+			Enabled:      true,
+			Config:       string(cfgBytes),
+			ConfigSchema: string(schemaBytes),
+		}
+		_ = db.DB.Create(&ext).Error
+	}
+
+	_ = db.DB.Save(&models.Setting{Key: flagKey, Value: "true"}).Error
+}
+
+// ListPublicExtensions handles GET /api/v1/extensions/public
+// Returns only installed & enabled non-storage plugins with secret keys stripped.
+func ListPublicExtensions(w http.ResponseWriter, r *http.Request) {
+	allowedCategories := []string{"utility", "analytics", "seo"}
+	var exts []models.Extension
+	if err := db.DB.Where("installed = ? AND enabled = ? AND category IN ?", true, true, allowedCategories).Find(&exts).Error; err != nil {
+		WriteError(w, http.StatusInternalServerError, "Failed to load public extensions: "+err.Error())
+		return
+	}
+
+	catalog := DefaultExtensionCatalog()
+	catalogMap := make(map[string]models.ExtensionCatalogItem, len(catalog))
+	for _, item := range catalog {
+		catalogMap[item.ID] = item
+	}
+
+	publicItems := make([]models.PublicExtensionItem, 0, len(exts))
+	for _, ext := range exts {
+		if ext.Category == "storage" {
+			continue
+		}
+		merged := make(map[string]interface{})
+		if catItem, ok := catalogMap[ext.ID]; ok {
+			for k, v := range catItem.Config {
+				merged[k] = v
+			}
+		}
+		if strings.TrimSpace(ext.Config) != "" {
+			var dbCfg map[string]interface{}
+			if err := json.Unmarshal([]byte(ext.Config), &dbCfg); err == nil {
+				for k, v := range dbCfg {
+					merged[k] = v
+				}
+			}
+		}
+
+		safeCfg := make(map[string]interface{}, len(merged))
+		for k, v := range merged {
+			if isSecretKey(k) {
+				continue
+			}
+			safeCfg[k] = v
+		}
+
+		publicItems = append(publicItems, models.PublicExtensionItem{
+			ID:       ext.ID,
+			Name:     ext.Name,
+			Category: ext.Category,
+			Config:   safeCfg,
+		})
+	}
+
+	WriteJSON(w, http.StatusOK, map[string]interface{}{
+		"extensions": publicItems,
 	})
 }
 

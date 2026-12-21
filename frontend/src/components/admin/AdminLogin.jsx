@@ -69,7 +69,7 @@ export default function AdminLogin({ onLoginSuccess, onClose, schoolInfo }) {
             </div>
             <h2 className="text-lg sm:text-xl font-bold tracking-tight">เข้าสู่ระบบผู้ดูแลระบบ</h2>
             <p className="text-emerald-100/80 text-[11px] sm:text-xs mt-1">
-              {schoolInfo?.school_name || 'โรงเรียนโพนงามพิทยานุกูล'} CMS Admin Portal
+              {schoolInfo?.school_name || 'School CMS'} Admin Portal
             </p>
           </div>
         </div>

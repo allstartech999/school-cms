@@ -1,0 +1,6 @@
+# Replace with your school's domain name (DNS A record pointing to this server)
+# Caddy automatically provisions and renews Let's Encrypt HTTPS certificates.
+school.example.ac.th {
+	encode gzip zstd
+	reverse_proxy school-cms:8080
+}

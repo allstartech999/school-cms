@@ -388,12 +388,32 @@ func registerTools(s *server.MCPServer) {
 	// 16. Tool: update_site_settings
 	s.AddTool(
 		mcp.NewTool("update_site_settings",
-			mcp.WithDescription("ปรับปรุงการตั้งค่าอัตลักษณ์และ SEO ของโรงเรียน เช่น โลโก้, Favicon, ชื่อโรงเรียน, สังกัด, SEO Title, Description, Keywords, OG Image, Google Site Verification"),
-			mcp.WithString("logo_url", mcp.Description("URL รูปภาพโลโก้/ตราสัญลักษณ์โรงเรียน (เช่น /images/ppk-emblem-2d.png หรือ URL ที่อัปโหลดผ่าน upload_media_by_url)")),
-			mcp.WithString("favicon_url", mcp.Description("URL รูปภาพ Favicon สำหรับแท็บเบราว์เซอร์ (เช่น /images/ppk-emblem-2d.png หรือ URL ที่อัปโหลดผ่าน upload_media_by_url)")),
+			mcp.WithDescription("ปรับปรุงการตั้งค่าอัตลักษณ์ ธีมสี ข้อมูลติดต่อ และ SEO ของโรงเรียน"),
+			mcp.WithString("logo_url", mcp.Description("URL รูปภาพโลโก้/ตราสัญลักษณ์โรงเรียน (เช่น /images/placeholder-logo.svg หรือ URL ที่อัปโหลดผ่าน upload_media_by_url)")),
+			mcp.WithString("favicon_url", mcp.Description("URL รูปภาพ Favicon สำหรับแท็บเบราว์เซอร์ (เช่น /images/placeholder-logo.svg หรือ URL ที่อัปโหลดผ่าน upload_media_by_url)")),
 			mcp.WithString("school_name", mcp.Description("ชื่อโรงเรียนภาษาไทย")),
 			mcp.WithString("school_name_en", mcp.Description("ชื่อโรงเรียนภาษาอังกฤษ")),
-			mcp.WithString("school_subtitle", mcp.Description("ข้อความสังกัดหรือคำขวัญย่อย")),
+			mcp.WithString("school_short_name", mcp.Description("อักษรย่อโรงเรียน (เช่น ส.ก., ร.ร.ต.)")),
+			mcp.WithString("school_subtitle", mcp.Description("ข้อความสังกัดหรือหน่วยงานต้นสังกัด")),
+			mcp.WithString("school_subtitle_short", mcp.Description("ข้อความสังกัดแบบสั้นสำหรับแสดงบน Navbar")),
+			mcp.WithString("school_motto", mcp.Description("คำขวัญโรงเรียน")),
+			mcp.WithString("school_vision", mcp.Description("วิสัยทัศน์โรงเรียน")),
+			mcp.WithString("theme_preset", mcp.Description("ชุดสีประจำโรงเรียน (emerald, royal-blue, crimson, purple, amber, sky, rose, indigo, custom)")),
+			mcp.WithString("theme_primary_color", mcp.Description("สีหลักแบบ Hex เช่น #059669 (ใช้เมื่อ theme_preset=custom)")),
+			mcp.WithString("theme_secondary_color", mcp.Description("สีรองแบบ Hex เช่น #0D9488 (ใช้เมื่อ theme_preset=custom)")),
+			mcp.WithString("school_address", mcp.Description("ที่อยู่โรงเรียน")),
+			mcp.WithString("school_address_note", mcp.Description("หมายเหตุที่อยู่เพิ่มเติม")),
+			mcp.WithString("school_phone", mcp.Description("เบอร์โทรศัพท์")),
+			mcp.WithString("school_email", mcp.Description("อีเมลติดต่อ")),
+			mcp.WithString("school_website", mcp.Description("เว็บไซต์ทางการ")),
+			mcp.WithString("school_office_hours", mcp.Description("เวลาทำการ")),
+			mcp.WithString("school_map_query", mcp.Description("คำค้นหาสำหรับ Google Maps Embed")),
+			mcp.WithString("school_directions", mcp.Description("คำอธิบายเส้นทางการเดินทาง")),
+			mcp.WithString("school_campus_label", mcp.Description("ป้ายพื้นที่โรงเรียน (เช่น Campus 32 ไร่)")),
+			mcp.WithString("social_links_json", mcp.Description("JSON Array ของลิงก์โซเชียลมีเดีย")),
+			mcp.WithString("e_services_json", mcp.Description("JSON Array ของรายการระบบ E-Service")),
+			mcp.WithString("personnel_json", mcp.Description("JSON Object ข้อมูลผู้บริหารและบุคลากร (director, administrators, teachers)")),
+			mcp.WithString("school_profile_json", mcp.Description("JSON Object ข้อมูลประวัติและเอกลักษณ์โรงเรียน")),
 			mcp.WithString("seo_title", mcp.Description("พาดหัว SEO ประจำเว็บไซต์")),
 			mcp.WithString("seo_description", mcp.Description("คำอธิบายเว็บไซต์สำหรับผลการค้นหาบน Search Engine และการแชร์ลิงก์โซเชียล")),
 			mcp.WithString("seo_keywords", mcp.Description("คำค้นหาหลัก (Keywords) คั่นด้วยเครื่องหมายจุลภาค")),
@@ -1088,66 +1108,53 @@ func handleUpdateSiteSettings(ctx context.Context, request mcp.CallToolRequest) 
 	req := models.UpdateSiteSettingsRequest{}
 	args := request.GetArguments()
 	if args != nil {
-		if val, ok := args["school_name"]; ok {
-			if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
-				v := strings.TrimSpace(s)
-				req.SchoolName = &v
+		setStr := func(key string, target **string) {
+			if val, ok := args[key]; ok {
+				if s, ok := val.(string); ok {
+					v := strings.TrimSpace(s)
+					*target = &v
+				}
 			}
 		}
-		if val, ok := args["school_name_en"]; ok {
-			if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
-				v := strings.TrimSpace(s)
-				req.SchoolNameEn = &v
+		setNonEmptyStr := func(key string, target **string) {
+			if val, ok := args[key]; ok {
+				if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
+					v := strings.TrimSpace(s)
+					*target = &v
+				}
 			}
 		}
-		if val, ok := args["school_subtitle"]; ok {
-			if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
-				v := strings.TrimSpace(s)
-				req.SchoolSubtitle = &v
-			}
-		}
-		if val, ok := args["logo_url"]; ok {
-			if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
-				v := strings.TrimSpace(s)
-				req.LogoURL = &v
-			}
-		}
-		if val, ok := args["favicon_url"]; ok {
-			if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
-				v := strings.TrimSpace(s)
-				req.FaviconURL = &v
-			}
-		}
-		if val, ok := args["seo_title"]; ok {
-			if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
-				v := strings.TrimSpace(s)
-				req.SeoTitle = &v
-			}
-		}
-		if val, ok := args["seo_description"]; ok {
-			if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
-				v := strings.TrimSpace(s)
-				req.SeoDescription = &v
-			}
-		}
-		if val, ok := args["seo_keywords"]; ok {
-			if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
-				v := strings.TrimSpace(s)
-				req.SeoKeywords = &v
-			}
-		}
-		if val, ok := args["og_default_image"]; ok {
-			if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
-				v := strings.TrimSpace(s)
-				req.OgDefaultImage = &v
-			}
-		}
-		if val, ok := args["google_site_verification"]; ok {
-			if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
-				v := strings.TrimSpace(s)
-				req.GoogleSiteVerification = &v
-			}
-		}
+
+		setNonEmptyStr("school_name", &req.SchoolName)
+		setNonEmptyStr("school_name_en", &req.SchoolNameEn)
+		setStr("school_short_name", &req.SchoolShortName)
+		setNonEmptyStr("school_subtitle", &req.SchoolSubtitle)
+		setStr("school_subtitle_short", &req.SchoolSubtitleShort)
+		setStr("school_motto", &req.SchoolMotto)
+		setStr("school_vision", &req.SchoolVision)
+		setNonEmptyStr("logo_url", &req.LogoURL)
+		setNonEmptyStr("favicon_url", &req.FaviconURL)
+		setNonEmptyStr("theme_preset", &req.ThemePreset)
+		setNonEmptyStr("theme_primary_color", &req.ThemePrimaryColor)
+		setNonEmptyStr("theme_secondary_color", &req.ThemeSecondaryColor)
+		setStr("school_address", &req.SchoolAddress)
+		setStr("school_address_note", &req.SchoolAddressNote)
+		setStr("school_phone", &req.SchoolPhone)
+		setStr("school_email", &req.SchoolEmail)
+		setStr("school_website", &req.SchoolWebsite)
+		setStr("school_office_hours", &req.SchoolOfficeHours)
+		setStr("school_map_query", &req.SchoolMapQuery)
+		setStr("school_directions", &req.SchoolDirections)
+		setStr("school_campus_label", &req.SchoolCampusLabel)
+		setStr("social_links_json", &req.SocialLinksJSON)
+		setStr("e_services_json", &req.EServicesJSON)
+		setStr("personnel_json", &req.PersonnelJSON)
+		setStr("school_profile_json", &req.SchoolProfileJSON)
+		setNonEmptyStr("seo_title", &req.SeoTitle)
+		setNonEmptyStr("seo_description", &req.SeoDescription)
+		setNonEmptyStr("seo_keywords", &req.SeoKeywords)
+		setNonEmptyStr("og_default_image", &req.OgDefaultImage)
+		setStr("google_site_verification", &req.GoogleSiteVerification)
 	}
 
 	updated, err := handlers.SaveSiteSettingsInternal(req)

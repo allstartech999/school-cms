@@ -11,22 +11,60 @@ import (
 const (
 	DefaultHomepageConfig = `{
   "hero": {
-    "badge": "โรงเรียนคุณภาพมาตรฐานสากล สพม.มหาสารคาม",
-    "heading": "โรงเรียนโพนงามพิทยานุกูล",
-    "subheading": "เป็นองค์กรคุณภาพ สืบสานศาสตร์พระราชา จัดการศึกษาสู่ความเป็นเลิศ",
-    "primary_cta": "ข่าวสารและกิจกรรมล่าสุด",
-    "primary_url": "news",
-    "image_url": "/images/hero-banner.jpg"
+    "badge": "ยินดีต้อนรับสู่เว็บไซต์สถานศึกษา",
+    "heading": "",
+    "subheading": "",
+    "primary_cta": "ระบบบริการออนไลน์ (E-Service)",
+    "primary_url": "eservice",
+    "image_url": "/images/placeholder-news.svg"
   },
-  "announcement": "ขอเชิญชวนศิษย์เก่าทุกท่านร่วมลงทะเบียนเครือข่ายศิษย์เก่าออนไลน์ (PPK Alumni) เพื่อร่วมพัฒนาโรงเรียน",
+  "announcement": "",
   "show_ticker": true,
   "show_slider": true,
   "show_eservices": true,
   "show_recent_news": true,
   "show_trending": true,
+  "show_documents": true,
+  "show_pride": true,
+  "show_gallery": true,
+  "show_learning_areas": true,
+  "show_director": true,
+  "show_campus_explorer": false,
+  "show_spatial_story": false,
   "custom_blocks": "[]"
 }`
 )
+
+func boolPtr(v bool) *bool {
+	return &v
+}
+
+func applyHomepageConfigDefaults(cfg *models.HomepageConfig) {
+	if cfg == nil {
+		return
+	}
+	if cfg.ShowDocuments == nil {
+		cfg.ShowDocuments = boolPtr(true)
+	}
+	if cfg.ShowPride == nil {
+		cfg.ShowPride = boolPtr(true)
+	}
+	if cfg.ShowGallery == nil {
+		cfg.ShowGallery = boolPtr(true)
+	}
+	if cfg.ShowLearningAreas == nil {
+		cfg.ShowLearningAreas = boolPtr(true)
+	}
+	if cfg.ShowDirector == nil {
+		cfg.ShowDirector = boolPtr(true)
+	}
+	if cfg.ShowCampusExplorer == nil {
+		cfg.ShowCampusExplorer = boolPtr(false)
+	}
+	if cfg.ShowSpatialStory == nil {
+		cfg.ShowSpatialStory = boolPtr(false)
+	}
+}
 
 // GetHomepageConfig handles GET /api/v1/homepage
 func GetHomepageConfig(w http.ResponseWriter, r *http.Request) {
@@ -36,6 +74,7 @@ func GetHomepageConfig(w http.ResponseWriter, r *http.Request) {
 		// Return default
 		var defCfg models.HomepageConfig
 		_ = json.Unmarshal([]byte(DefaultHomepageConfig), &defCfg)
+		applyHomepageConfigDefaults(&defCfg)
 		WriteJSON(w, http.StatusOK, defCfg)
 		return
 	}
@@ -44,10 +83,12 @@ func GetHomepageConfig(w http.ResponseWriter, r *http.Request) {
 	if err := json.Unmarshal([]byte(setting.Value), &cfg); err != nil {
 		var defCfg models.HomepageConfig
 		_ = json.Unmarshal([]byte(DefaultHomepageConfig), &defCfg)
+		applyHomepageConfigDefaults(&defCfg)
 		WriteJSON(w, http.StatusOK, defCfg)
 		return
 	}
 
+	applyHomepageConfigDefaults(&cfg)
 	WriteJSON(w, http.StatusOK, cfg)
 }
 
@@ -314,10 +355,12 @@ func GetHomepageConfigInternal() models.HomepageConfig {
 	if err := db.DB.Where("key = ?", "homepage_config").First(&s).Error; err == nil && strings.TrimSpace(s.Value) != "" {
 		var cfg models.HomepageConfig
 		if err := json.Unmarshal([]byte(s.Value), &cfg); err == nil {
+			applyHomepageConfigDefaults(&cfg)
 			return cfg
 		}
 	}
 	var defCfg models.HomepageConfig
 	_ = json.Unmarshal([]byte(DefaultHomepageConfig), &defCfg)
+	applyHomepageConfigDefaults(&defCfg)
 	return defCfg
 }

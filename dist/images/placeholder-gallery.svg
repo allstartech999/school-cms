@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="bg-gallery" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F766E"/>
+      <stop offset="50%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <radialGradient id="sky-glow" cx="22%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#E0F2FE" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#E0F2FE" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg-gallery)"/>
+  <rect width="800" height="500" fill="url(#sky-glow)"/>
+  <path d="M0 390 Q200 320 400 375 T800 350 L800 500 L0 500 Z" fill="#022C22" fill-opacity="0.22"/>
+  <path d="M0 420 Q240 365 480 410 T800 390 L800 500 L0 500 Z" fill="#022C22" fill-opacity="0.28"/>
+  <g transform="translate(400,205)">
+    <rect x="-46" y="-46" width="92" height="92" rx="24" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2"/>
+    <rect x="-24" y="-18" width="48" height="36" rx="7" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+    <circle cx="-10" cy="-6" r="4.5" fill="#A7F3D0"/>
+    <path d="M-20 14 L-6 1 L5 10 L14 2 L20 14" fill="none" stroke="#ECFDF5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="400" y="295" text-anchor="middle" font-family="Prompt, sans-serif" font-size="22" font-weight="600" fill="#FFFFFF" fill-opacity="0.92">ภาพกิจกรรมโรงเรียน</text>
+  <text x="400" y="323" text-anchor="middle" font-family="Prompt, sans-serif" font-size="14" font-weight="400" fill="#E0F2FE" fill-opacity="0.82">ระบบเว็บไซต์สถานศึกษา</text>
+</svg>

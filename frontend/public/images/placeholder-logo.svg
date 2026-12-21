@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="shield-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 8 L112 24 V60 C112 90 91 112 64 120 C37 112 16 90 16 60 V24 Z" fill="url(#shield-grad)" stroke="#ECFDF5" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M64 18 L102 31 V59 C102 83 85 102 64 109 C43 102 26 83 26 59 V31 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Open book emblem -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M64 52 C56 46 46 46 38 49 V78 C46 75 56 75 64 81"/>
+    <path d="M64 52 C72 46 82 46 90 49 V78 C82 75 72 75 64 81"/>
+    <line x1="64" y1="52" x2="64" y2="81"/>
+  </g>
+  <!-- Star above book -->
+  <path d="M64 31 L66.9 36.9 L73.4 37.8 L68.7 42.4 L69.8 48.9 L64 45.8 L58.2 48.9 L59.3 42.4 L54.6 37.8 L61.1 36.9 Z" fill="#FDE68A"/>
+</svg>

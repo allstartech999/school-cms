@@ -26,7 +26,13 @@ import {
   X,
   FileCode,
   Check,
-  Copy
+  Copy,
+  Megaphone,
+  BarChart3,
+  MessageCircle,
+  Link2,
+  Flag,
+  CalendarDays
 } from 'lucide-react';
 import {
   fetchExtensions,
@@ -56,6 +62,18 @@ function renderExtensionIcon(iconName, className = "w-6 h-6") {
       return <Activity className={className} />;
     case 'Sparkles':
       return <Sparkles className={className} />;
+    case 'Megaphone':
+      return <Megaphone className={className} />;
+    case 'BarChart3':
+      return <BarChart3 className={className} />;
+    case 'MessageCircle':
+      return <MessageCircle className={className} />;
+    case 'Link2':
+      return <Link2 className={className} />;
+    case 'Flag':
+      return <Flag className={className} />;
+    case 'CalendarDays':
+      return <CalendarDays className={className} />;
     default:
       return <Puzzle className={className} />;
   }
@@ -115,7 +133,7 @@ export default function AdminExtensions({ token, showNotification }) {
       // Category filter
       if (selectedCategory !== 'all') {
         if (selectedCategory === 'other') {
-          if (['storage', 'analytics', 'seo'].includes(ext.category)) return false;
+          if (['storage', 'analytics', 'seo', 'utility'].includes(ext.category)) return false;
         } else if (ext.category !== selectedCategory) {
           return false;
         }
@@ -190,8 +208,16 @@ export default function AdminExtensions({ token, showNotification }) {
 
   // Open Configure Modal
   const openConfigModal = (ext) => {
+    const initialForm = {};
+    if (Array.isArray(ext.config_schema)) {
+      ext.config_schema.forEach((field) => {
+        if (field.default !== undefined) {
+          initialForm[field.key] = field.type === 'boolean' ? field.default === 'true' || field.default === true : field.default;
+        }
+      });
+    }
     setConfigModalExt(ext);
-    setConfigForm(ext.config || {});
+    setConfigForm({ ...initialForm, ...(ext.config || {}) });
     setShowSecrets({});
     setTestResult(null);
   };
@@ -475,6 +501,7 @@ export default function AdminExtensions({ token, showNotification }) {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           {[
             { id: 'all', label: 'ทั้งหมด' },
+            { id: 'utility', label: 'วิดเจ็ต & ส่วนเสริม' },
             { id: 'storage', label: 'ระบบจัดเก็บไฟล์ (Storage)' },
             { id: 'analytics', label: 'สถิติและการตลาด' },
             { id: 'seo', label: 'SEO & โซเชียล' },
@@ -585,6 +612,8 @@ export default function AdminExtensions({ token, showNotification }) {
                             ? 'bg-amber-50 text-amber-600 border border-amber-100'
                             : ext.category === 'seo'
                             ? 'bg-purple-50 text-purple-600 border border-purple-100'
+                            : ext.category === 'utility'
+                            ? 'bg-emerald-50 text-emerald-600 border border-emerald-100'
                             : 'bg-neutral-100 text-neutral-700 border border-neutral-200'
                         }`}
                       >
@@ -609,6 +638,8 @@ export default function AdminExtensions({ token, showNotification }) {
                           ? 'bg-amber-50 text-amber-700 border border-amber-200'
                           : ext.category === 'seo'
                           ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                          : ext.category === 'utility'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                           : 'bg-neutral-100 text-neutral-700 border border-neutral-200'
                       }`}
                     >
@@ -898,7 +929,7 @@ export default function AdminExtensions({ token, showNotification }) {
 
                         {field.type === 'textarea' ? (
                           <textarea
-                            rows={3}
+                            rows={field.key.endsWith('_json') ? 6 : 3}
                             value={value}
                             placeholder={field.placeholder}
                             onChange={(e) =>
@@ -906,6 +937,34 @@ export default function AdminExtensions({ token, showNotification }) {
                             }
                             className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none font-mono"
                           />
+                        ) : field.type === 'select' ? (
+                          <select
+                            value={value}
+                            onChange={(e) =>
+                              setConfigForm({ ...configForm, [field.key]: e.target.value })
+                            }
+                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none cursor-pointer"
+                          >
+                            {(field.options || []).map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        ) : field.type === 'boolean' ? (
+                          <label className="flex items-center gap-2.5 py-1.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={value === true || value === 'true'}
+                              onChange={(e) =>
+                                setConfigForm({ ...configForm, [field.key]: e.target.checked })
+                              }
+                              className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                            />
+                            <span className="text-neutral-700 font-medium">
+                              {value === true || value === 'true' ? 'เปิดใช้งานตัวเลือกนี้' : 'ปิดใช้งานตัวเลือกนี้'}
+                            </span>
+                          </label>
                         ) : isSecret ? (
                           <div className="relative">
                             <input

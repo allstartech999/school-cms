@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"school-cms/db"
 	"school-cms/models"
+	"sort"
 	"strings"
 )
 
@@ -267,8 +268,19 @@ func GetNavigationMenuInternal() []models.MenuItem {
 			for i := range menu {
 				if menu[i].ID == p.MenuParent {
 					exists := false
-					for _, ch := range menu[i].Children {
-						if ch.Path == item.Path {
+					for j := range menu[i].Children {
+						if menu[i].Children[j].Path == item.Path {
+							if strings.TrimSpace(p.MenuTitle) != "" {
+								menu[i].Children[j].Title = p.MenuTitle
+							}
+							if p.MenuOrder > 0 {
+								menu[i].Children[j].Order = p.MenuOrder
+							}
+							if p.MenuIcon != "" {
+								menu[i].Children[j].Icon = p.MenuIcon
+							}
+							menu[i].Children[j].ShowInMenu = p.ShowInMenu
+							menu[i].Children[j].ShowInBottomNav = p.ShowInBottomNav
 							exists = true
 							break
 						}
@@ -289,6 +301,14 @@ func GetNavigationMenuInternal() []models.MenuItem {
 				item.Order = 35
 			}
 			menu = append(menu, item)
+		}
+	}
+
+	for i := range menu {
+		if len(menu[i].Children) > 1 {
+			sort.SliceStable(menu[i].Children, func(a, b int) bool {
+				return menu[i].Children[a].Order < menu[i].Children[b].Order
+			})
 		}
 	}
 

@@ -64,6 +64,7 @@ import {
   createPage,
   updatePage,
   deletePage,
+  fetchMenu,
   fetchAdminStats,
   fetchMedia,
   uploadMedia,
@@ -178,6 +179,13 @@ export default function AdminDashboard({
 
   const [pageModalOpen, setPageModalOpen] = useState(false);
   const [editingPage, setEditingPage] = useState(null);
+  const [navMenuParents, setNavMenuParents] = useState([
+    { id: 'about', title: 'เกี่ยวกับโรงเรียน' },
+    { id: 'eservice', title: 'ระบบ E-Service' },
+    { id: 'news', title: 'ข่าวและประกาศ' },
+    { id: 'home', title: 'หน้าแรก' },
+    { id: 'contact', title: 'ติดต่อเรา' }
+  ]);
   const [pageFormData, setPageFormData] = useState({
     title: '',
     slug: '',
@@ -187,6 +195,9 @@ export default function AdminDashboard({
     status: 'published',
     show_in_menu: false,
     show_in_bottom_nav: false,
+    menu_title: '',
+    menu_order: 0,
+    menu_parent: '',
     menu_icon: ''
   });
 
@@ -280,11 +291,12 @@ export default function AdminDashboard({
     setLoading(true);
     let sessionExpired = false;
     try {
-      const [statsData, postsData, categoriesData, pagesData, mediaData, homeData, settingsData, usersData, keysData, gdriveStatusData] = await Promise.all([
+      const [statsData, postsData, categoriesData, pagesData, menuData, mediaData, homeData, settingsData, usersData, keysData, gdriveStatusData] = await Promise.all([
         fetchAdminStats(token).catch(err => { if (err.status === 401) sessionExpired = true; return null; }),
         fetchPosts({ limit: 100 }).catch(() => []),
         fetchCategories().catch(() => []),
         fetchPages().catch(() => []),
+        fetchMenu().catch(() => []),
         fetchMedia(100).catch(() => []),
         fetchHomepageConfig().catch(() => null),
         fetchSiteSettings().catch(() => null),
@@ -310,6 +322,13 @@ export default function AdminDashboard({
       if (postsData) setPosts(Array.isArray(postsData) ? postsData : []);
       if (categoriesData) setCategories(Array.isArray(categoriesData) ? categoriesData : []);
       if (pagesData) setPages(Array.isArray(pagesData) ? pagesData : []);
+      if (Array.isArray(menuData) && menuData.length > 0) {
+        setNavMenuParents(
+          menuData
+            .filter((item) => item && item.id)
+            .map((item) => ({ id: item.id, title: item.title || item.id, type: item.type || 'route' }))
+        );
+      }
       if (mediaData) setMediaList(Array.isArray(mediaData) ? mediaData : []);
       if (homeData) setHomepageConfigState(homeData);
       if (settingsData) {
@@ -620,6 +639,12 @@ export default function AdminDashboard({
     }
   };
 
+  const getMenuParentLabel = (parentId) => {
+    if (!parentId) return '';
+    const found = navMenuParents.find((m) => m.id === parentId);
+    return found ? found.title : parentId;
+  };
+
   // Handle Page Modal Open
   const handleOpenCreatePage = () => {
     setEditingPage(null);
@@ -632,6 +657,9 @@ export default function AdminDashboard({
       status: 'published',
       show_in_menu: false,
       show_in_bottom_nav: false,
+      menu_title: '',
+      menu_order: 0,
+      menu_parent: '',
       menu_icon: ''
     });
     setPageModalOpen(true);
@@ -656,6 +684,9 @@ export default function AdminDashboard({
       status: page.status || 'published',
       show_in_menu: !!page.show_in_menu,
       show_in_bottom_nav: !!page.show_in_bottom_nav,
+      menu_title: page.menu_title || '',
+      menu_order: Number(page.menu_order) || 0,
+      menu_parent: page.menu_parent || '',
       menu_icon: page.menu_icon || ''
     });
     setPageModalOpen(true);
@@ -670,7 +701,12 @@ export default function AdminDashboard({
 
     setSubmittingPage(true);
     try {
-      const payload = { ...pageFormData };
+      const payload = {
+        ...pageFormData,
+        menu_title: (pageFormData.menu_title || '').trim(),
+        menu_parent: (pageFormData.menu_parent || '').trim(),
+        menu_order: Number(pageFormData.menu_order) || 0
+      };
       if (payload.layout_type === 'blocks') {
         const extracted = extractTextFromBlocks(payload.layout_data);
         if (!payload.content?.trim() && extracted) {
@@ -686,8 +722,18 @@ export default function AdminDashboard({
       }
 
       setPageModalOpen(false);
-      const updatedPages = await fetchPages();
+      const [updatedPages, updatedMenu] = await Promise.all([
+        fetchPages(),
+        fetchMenu().catch(() => [])
+      ]);
       setPages(updatedPages);
+      if (Array.isArray(updatedMenu) && updatedMenu.length > 0) {
+        setNavMenuParents(
+          updatedMenu
+            .filter((item) => item && item.id)
+            .map((item) => ({ id: item.id, title: item.title || item.id, type: item.type || 'route' }))
+        );
+      }
       const updatedStats = await fetchAdminStats(token);
       setStats(updatedStats);
     } catch (err) {
@@ -2007,11 +2053,17 @@ export default function AdminDashboard({
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                                 page.show_in_menu
-                                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                  ? page.menu_parent
+                                    ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                    : 'bg-blue-50 text-blue-700 border border-blue-200'
                                   : 'bg-neutral-100 text-neutral-500 border border-neutral-200'
                               }`}
                             >
-                              {page.show_in_menu ? 'บนบาร์' : 'ซ่อน'}
+                              {page.show_in_menu
+                                ? page.menu_parent
+                                  ? `เมนูย่อย: ${getMenuParentLabel(page.menu_parent)}`
+                                  : 'บนบาร์'
+                                : 'ซ่อน'}
                             </span>
                             {page.show_in_bottom_nav && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -2098,11 +2150,17 @@ export default function AdminDashboard({
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                             page.show_in_menu
-                              ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                              ? page.menu_parent
+                                ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                : 'bg-blue-50 text-blue-700 border border-blue-200'
                               : 'bg-neutral-100 text-neutral-500 border border-neutral-200'
                           }`}
                         >
-                          {page.show_in_menu ? 'บนบาร์' : 'ซ่อน'}
+                          {page.show_in_menu
+                            ? page.menu_parent
+                              ? `เมนูย่อย: ${getMenuParentLabel(page.menu_parent)}`
+                              : 'บนบาร์'
+                            : 'ซ่อน'}
                         </span>
                         {page.show_in_bottom_nav && (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -3988,32 +4046,99 @@ export default function AdminDashboard({
               </div>
 
               {/* Menu Display Options */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-neutral-50 rounded-2xl border border-neutral-200">
-                <div>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={pageFormData.show_in_menu}
-                      onChange={(e) => setPageFormData({ ...pageFormData, show_in_menu: e.target.checked })}
-                      className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
-                    />
-                    <span className="font-semibold text-neutral-700 text-xs sm:text-sm">แสดงในเมนูนำทางหลักด้านบน</span>
-                  </label>
-                  <p className="text-[11px] text-neutral-400 ml-6">แสดงใน Navbar หลักของเว็บไซต์</p>
+              <div className="space-y-3 p-3 bg-neutral-50 rounded-2xl border border-neutral-200">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pageFormData.show_in_menu}
+                        onChange={(e) => setPageFormData({ ...pageFormData, show_in_menu: e.target.checked })}
+                        className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                      />
+                      <span className="font-semibold text-neutral-700 text-xs sm:text-sm">แสดงในเมนูนำทางหลักด้านบน</span>
+                    </label>
+                    <p className="text-[11px] text-neutral-400 ml-6">แสดงใน Navbar หลักของเว็บไซต์</p>
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pageFormData.show_in_bottom_nav}
+                        onChange={(e) => setPageFormData({ ...pageFormData, show_in_bottom_nav: e.target.checked })}
+                        className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                      />
+                      <span className="font-semibold text-neutral-700 text-xs sm:text-sm">แสดงในเมนูลัดด้านล่างบนมือถือ (Mobile Bottom Nav)</span>
+                    </label>
+                    <p className="text-[11px] text-neutral-400 ml-6">แสดงเป็นปุ่มลัดด้านล่างเมื่อเปิดบนสมาร์ทโฟน</p>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={pageFormData.show_in_bottom_nav}
-                      onChange={(e) => setPageFormData({ ...pageFormData, show_in_bottom_nav: e.target.checked })}
-                      className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
-                    />
-                    <span className="font-semibold text-neutral-700 text-xs sm:text-sm">แสดงในเมนูลัดด้านล่างบนมือถือ (Mobile Bottom Nav)</span>
-                  </label>
-                  <p className="text-[11px] text-neutral-400 ml-6">แสดงเป็นปุ่มลัดด้านล่างเมื่อเปิดบนสมาร์ทโฟน</p>
-                </div>
+                {pageFormData.show_in_menu && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-neutral-200/80">
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1 text-xs">
+                        แสดงภายใต้เมนูหลัก
+                      </label>
+                      <select
+                        value={pageFormData.menu_parent || ''}
+                        onChange={(e) => setPageFormData({ ...pageFormData, menu_parent: e.target.value })}
+                        className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-xs focus:border-emerald-500 outline-none cursor-pointer"
+                      >
+                        <option value="">แสดงเป็นเมนูหลักด้านบน</option>
+                        {navMenuParents
+                          .filter((item) => item.id !== `page-${editingPage?.slug || ''}`)
+                          .map((item) => (
+                            <option key={item.id} value={item.id}>
+                              เมนูย่อยของ: {item.title}
+                            </option>
+                          ))}
+                        {pageFormData.menu_parent &&
+                          !navMenuParents.some((item) => item.id === pageFormData.menu_parent) && (
+                            <option value={pageFormData.menu_parent}>
+                              เมนูย่อยของ: {pageFormData.menu_parent}
+                            </option>
+                          )}
+                      </select>
+                      <p className="text-[10px] text-neutral-400 mt-1">
+                        หากเลือกเมนูหลัก หน้านี้จะซ่อนอยู่ใต้เมนูดรอปดาวน์
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1 text-xs">
+                        ชื่อที่แสดงในเมนู (ไม่บังคับ)
+                      </label>
+                      <input
+                        type="text"
+                        value={pageFormData.menu_title || ''}
+                        onChange={(e) => setPageFormData({ ...pageFormData, menu_title: e.target.value })}
+                        placeholder="เว้นว่างเพื่อใช้ชื่อหน้าเพจ"
+                        className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-xs focus:border-emerald-500 outline-none"
+                      />
+                      <p className="text-[10px] text-neutral-400 mt-1">
+                        ใช้เมื่อต้องการให้ชื่อบนเมนูสั้นกว่าชื่อหน้าเพจ
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1 text-xs">
+                        ลำดับการแสดงผล
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={pageFormData.menu_order ?? 0}
+                        onChange={(e) => setPageFormData({ ...pageFormData, menu_order: e.target.value })}
+                        className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-xs focus:border-emerald-500 outline-none"
+                      />
+                      <p className="text-[10px] text-neutral-400 mt-1">
+                        ตัวเลขน้อยจะแสดงก่อน (เช่น 1, 2, 3)
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Menu Icon Selector */}

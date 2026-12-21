@@ -23,3 +23,13 @@
 - **Backend:** Go (`net/http` standard library router, GORM ORM, PostgreSQL driver).
 - **Frontend:** React 19, Vite, Tailwind CSS v4, Lucide Icons.
 - **Embedded Production Binary:** Production serves single binary via `//go:embed all:dist`.
+
+## 🎨 Admin UI & UX Guidelines
+- **Plain Language for School Admins:** Avoid exposing developer/infrastructure jargon (e.g., `GitHub Releases`, `Watchtower`, `SHA256`, `atomic`, `os/arch`, `(แคช)`, deploy-mode badges) in end-user/admin UI copy.
+- **Auto-Detect Silently:** Detect OS, architecture, and deployment mode (`docker` / `watchtower` / `binary`) on the backend and present simple Thai status + action buttons (e.g., current version, last checked, update or not).
+
+## 📦 Releases & Self-Updater
+- **Default Branch:** `master` (GitHub Actions in `.github/workflows/docker-publish.yml` triggers on `[main, master]` and tags `v*`).
+- **Tag Release:** `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z` publishes multi-arch GHCR Docker images (`linux/amd64`, `linux/arm64`) and native CGO (`libwebp`) single binaries for `linux/amd64`, `linux/arm64`, and `windows/amd64` with `checksums.txt`.
+- **Cross-Platform Restart:** Keep OS-specific restart logic split (`handlers/updater_unix.go` uses `SIGTERM`; `handlers/updater_windows.go` uses `os.Exit(0)`).
+- **GitLab Mirror:** GitLab ignores `.github/workflows/`; updates and Docker images are served from GitHub (`allstartech999/school-cms`).

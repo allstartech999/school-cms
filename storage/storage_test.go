@@ -138,3 +138,20 @@ func TestS3CompatibleProvider(t *testing.T) {
 		t.Fatalf("S3 TestConnection failed: %v", err)
 	}
 }
+
+func TestForcedFiloStorageProvider(t *testing.T) {
+	t.Setenv("FORCE_FILO_STORAGE", "true")
+	t.Setenv("FILO_ENDPOINT", "http://filo.local:8081")
+	t.Setenv("FILO_API_KEY", "test-filo-key")
+	t.Setenv("FILO_PROJECT_KEY", "schools/demo")
+	InvalidateProviderCache()
+	t.Cleanup(InvalidateProviderCache)
+
+	if !IsFiloStorageForced() {
+		t.Fatal("expected IsFiloStorageForced() to return true")
+	}
+	p := GetActiveProvider()
+	if p.ID() != "storage-filo" {
+		t.Fatalf("expected active provider storage-filo, got %s", p.ID())
+	}
+}

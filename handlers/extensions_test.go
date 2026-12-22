@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"school-cms/db"
 	"school-cms/models"
+	"strings"
 	"testing"
 )
 
@@ -239,5 +240,52 @@ func TestEnsureDefaultPluginsSeededIdempotent(t *testing.T) {
 	}
 	if ext.Installed || ext.Enabled {
 		t.Errorf("Expected uninstalled plugin to remain disabled after re-running seeder, got installed=%v enabled=%v", ext.Installed, ext.Enabled)
+	}
+}
+
+func TestForcedFiloStorageLocksExtensions(t *testing.T) {
+	if _, err := db.InitTestDB(); err != nil {
+		t.Fatalf("Failed to init test db: %v", err)
+	}
+
+	t.Setenv("FORCE_FILO_STORAGE", "true")
+	t.Setenv("FILO_ENDPOINT", "http://filo.local:8081")
+	t.Setenv("FILO_API_KEY", "secret-key")
+	t.Setenv("FILO_PROJECT_KEY", "schools/demo")
+
+	if got := GetActiveStorageExtensionID(); got != "storage-filo" {
+		t.Fatalf("expected active storage storage-filo, got %s", got)
+	}
+
+	// Uninstall must be blocked
+	reqUn, _ := http.NewRequest(http.MethodPost, "/api/v1/extensions/storage-filo/uninstall", nil)
+	reqUn.SetPathValue("id", "storage-filo")
+	rrUn := httptest.NewRecorder()
+	UninstallExtension(rrUn, reqUn)
+	if rrUn.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 uninstalling forced storage-filo, got %d: %s", rrUn.Code, rrUn.Body.String())
+	}
+
+	// Toggling storage extension must be blocked
+	reqTog, _ := http.NewRequest(http.MethodPut, "/api/v1/extensions/storage-r2/toggle", nil)
+	reqTog.SetPathValue("id", "storage-r2")
+	rrTog := httptest.NewRecorder()
+	ToggleExtension(rrTog, reqTog)
+	if rrTog.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 toggling storage while forced, got %d: %s", rrTog.Code, rrTog.Body.String())
+	}
+
+	// ListExtensions must report storage_locked=true and mask api key
+	reqList, _ := http.NewRequest(http.MethodGet, "/api/v1/extensions", nil)
+	rrList := httptest.NewRecorder()
+	ListExtensions(rrList, reqList)
+	if rrList.Code != http.StatusOK {
+		t.Fatalf("ListExtensions returned %d: %s", rrList.Code, rrList.Body.String())
+	}
+	if !strings.Contains(rrList.Body.String(), `"storage_locked":true`) {
+		t.Fatalf("expected storage_locked:true in response, got %s", rrList.Body.String())
+	}
+	if strings.Contains(rrList.Body.String(), "secret-key") {
+		t.Fatalf("expected FILO_API_KEY secret to be masked in ListExtensions response")
 	}
 }

@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"os"
 	"school-cms/db"
 	"school-cms/models"
+	"strings"
 	"sync"
 )
 
@@ -56,7 +58,47 @@ func GetActiveProvider() Provider {
 	return p
 }
 
+// IsFiloStorageForced reports whether Filo Storage is forced via environment variables
+// (FORCE_FILO_STORAGE=true/1/yes).
+func IsFiloStorageForced() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("FORCE_FILO_STORAGE"))) {
+	case "true", "1", "yes":
+		return true
+	default:
+		return false
+	}
+}
+
+// ForcedFiloConfig returns the Filo Storage configuration map loaded from environment variables.
+func ForcedFiloConfig() map[string]interface{} {
+	projectKey := strings.TrimSpace(os.Getenv("FILO_PROJECT_KEY"))
+	if projectKey == "" {
+		projectKey = "school-cms"
+	}
+	return map[string]interface{}{
+		"filo_endpoint":    strings.TrimSpace(os.Getenv("FILO_ENDPOINT")),
+		"filo_api_key":     strings.TrimSpace(os.Getenv("FILO_API_KEY")),
+		"filo_project_key": projectKey,
+	}
+}
+
 func resolveActiveProvider() Provider {
+	if IsFiloStorageForced() {
+		cfg := ForcedFiloConfig()
+		endpoint, _ := cfg["filo_endpoint"].(string)
+		apiKey, _ := cfg["filo_api_key"].(string)
+		if endpoint == "" || apiKey == "" {
+			log.Printf("[STORAGE] FORCE_FILO_STORAGE is enabled but FILO_ENDPOINT or FILO_API_KEY is missing")
+		} else {
+			provider, err := NewFiloStorageProvider(cfg)
+			if err != nil {
+				log.Printf("[STORAGE] Failed to initialize forced Filo provider: %v", err)
+			} else {
+				return provider
+			}
+		}
+	}
+
 	if db.DB == nil {
 		return NewLocalStorage()
 	}

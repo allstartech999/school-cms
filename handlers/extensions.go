@@ -719,6 +719,9 @@ func maskConfigSecrets(cfg map[string]interface{}) map[string]interface{} {
 
 // GetActiveStorageExtensionID returns the ID of currently active storage extension
 func GetActiveStorageExtensionID() string {
+	if storage.IsFiloStorageForced() {
+		return "storage-filo"
+	}
 	var setting models.Setting
 	if err := db.DB.Where("key = ?", "active_storage_extension").First(&setting).Error; err == nil && setting.Value != "" {
 		return setting.Value
@@ -741,6 +744,7 @@ func ListExtensions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	activeStorageID := GetActiveStorageExtensionID()
+	forcedFilo := storage.IsFiloStorageForced()
 	catalog := DefaultExtensionCatalog()
 	result := make([]models.ExtensionCatalogItem, 0, len(catalog)+len(dbExts))
 
@@ -771,6 +775,24 @@ func ListExtensions(w http.ResponseWriter, r *http.Request) {
 			// storage-local is always installed and enabled by default if not yet recorded
 			item.Installed = true
 			item.Enabled = true
+		}
+
+		if forcedFilo && item.Category == "storage" {
+			if item.ID == "storage-filo" {
+				item.Installed = true
+				item.Enabled = true
+				forcedCfg := storage.ForcedFiloConfig()
+				merged := make(map[string]interface{}, len(item.Config)+len(forcedCfg))
+				for k, v := range item.Config {
+					merged[k] = v
+				}
+				for k, v := range forcedCfg {
+					merged[k] = v
+				}
+				item.Config = maskConfigSecrets(merged)
+			} else {
+				item.Enabled = false
+			}
 		}
 
 		item.IsActiveStorage = (item.Category == "storage" && item.ID == activeStorageID && item.Enabled)
@@ -813,8 +835,9 @@ func ListExtensions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"extensions":             result,
+		"extensions":            result,
 		"active_storage_engine": activeStorageID,
+		"storage_locked":        forcedFilo,
 	})
 }
 
@@ -1066,6 +1089,10 @@ func UninstallExtension(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "Local Disk Storage cannot be uninstalled as it is the core fallback storage engine")
 		return
 	}
+	if storage.IsFiloStorageForced() && id == "storage-filo" {
+		WriteError(w, http.StatusForbidden, "ระบบจัดเก็บไฟล์ถูกกำหนดจากส่วนกลาง ไม่สามารถถอนการติดตั้ง Filo Storage ได้")
+		return
+	}
 
 	var ext models.Extension
 	if err := db.DB.Where("id = ?", id).First(&ext).Error; err != nil {
@@ -1133,6 +1160,11 @@ func ToggleExtension(w http.ResponseWriter, r *http.Request) {
 			ConfigSchema: string(schemaBytes),
 		}
 		db.DB.Create(&ext)
+	}
+
+	if ext.Category == "storage" && storage.IsFiloStorageForced() {
+		WriteError(w, http.StatusForbidden, "ระบบจัดเก็บไฟล์ถูกกำหนดให้ใช้ Filo Storage จากส่วนกลาง ไม่สามารถเปลี่ยนหรือปิดการใช้งานได้")
+		return
 	}
 
 	if !ext.Installed {
@@ -1254,6 +1286,19 @@ func UpdateExtensionConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if existingCfg == nil {
 		existingCfg = make(map[string]interface{})
+	}
+
+	// Reject overriding centrally managed Filo Storage connection fields
+	if storage.IsFiloStorageForced() && ext.ID == "storage-filo" {
+		for _, lockedKey := range []string{"filo_endpoint", "filo_api_key", "filo_project_key"} {
+			if v, exists := req.Config[lockedKey]; exists {
+				if strVal, ok := v.(string); ok && strVal == MaskedSecretPlaceholder {
+					continue
+				}
+				WriteError(w, http.StatusForbidden, "การเชื่อมต่อ Filo Storage ถูกจัดการจากส่วนกลาง ไม่สามารถแก้ไขค่าเหล่านี้ได้")
+				return
+			}
+		}
 	}
 
 	// Merge incoming config

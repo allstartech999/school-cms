@@ -76,8 +76,12 @@ func (p *FiloStorageProvider) Save(ctx context.Context, uniqueName string, r io.
 		bodyBuf := &bytes.Buffer{}
 		writer := multipart.NewWriter(bodyBuf)
 
+		pathPrefix := strings.Trim(p.projectKey, "/")
+		if pathPrefix == "" {
+			pathPrefix = "school-cms"
+		}
 		_ = writer.WriteField("owner_id", "school-admin")
-		_ = writer.WriteField("path", "school-cms/media")
+		_ = writer.WriteField("path", pathPrefix+"/media")
 
 		part, err := writer.CreateFormFile("file", uniqueName)
 		if err != nil {

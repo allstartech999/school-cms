@@ -14,6 +14,9 @@ import {
   Trash2,
   Copy,
   Bold,
+  Italic,
+  Strikethrough,
+  Quote,
   Link2,
   Eye,
   Code2,
@@ -23,6 +26,8 @@ import {
   FolderOpen,
   X,
   Search,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import { uploadMedia } from '../../api';
 import PostContent from '../PostContent';
@@ -119,6 +124,23 @@ export function parseMarkdownToBlocks(markdown = '') {
     } else if (trimmed === '---') {
       flushParagraph();
       blocks.push({ id: makeBlockId(), type: 'hr' });
+    } else if (trimmed.startsWith('> ')) {
+      flushParagraph();
+      const quoteText = trimmed.slice(2);
+      const prev = blocks[blocks.length - 1];
+      if (prev && prev.type === 'blockquote') {
+        prev.text += '\n' + quoteText;
+      } else {
+        blocks.push({ id: makeBlockId(), type: 'blockquote', text: quoteText });
+      }
+    } else if (trimmed === '>') {
+      flushParagraph();
+      const prev = blocks[blocks.length - 1];
+      if (prev && prev.type === 'blockquote') {
+        prev.text += '\n';
+      } else {
+        blocks.push({ id: makeBlockId(), type: 'blockquote', text: '' });
+      }
     } else if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
       flushParagraph();
       const itemText = trimmed.slice(2);
@@ -160,6 +182,11 @@ export function serializeBlocksToMarkdown(blocks = []) {
           return `### ${block.text || ''}`.trimEnd();
         case 'paragraph':
           return (block.text || '').trim();
+        case 'blockquote':
+          return (block.text || '')
+            .split('\n')
+            .map((line) => `> ${line}`)
+            .join('\n');
         case 'image':
           return block.url ? `![${block.alt || ''}](${block.url})` : '';
         case 'pdf':
@@ -193,6 +220,7 @@ const BLOCK_CATALOG = [
   { type: 'paragraph', label: 'ย่อหน้า', icon: Type, defaultData: { text: '' } },
   { type: 'h2', label: 'หัวข้อใหญ่ (H2)', icon: Heading2, defaultData: { text: '' } },
   { type: 'h3', label: 'หัวข้อย่อย (H3)', icon: Heading3, defaultData: { text: '' } },
+  { type: 'blockquote', label: 'ข้อความอ้างอิง', icon: Quote, defaultData: { text: '' } },
   { type: 'image', label: 'รูปภาพ', icon: ImageIcon, defaultData: { url: '', alt: '' } },
   { type: 'pdf', label: 'เอกสาร PDF', icon: FileText, defaultData: { url: '', title: '' } },
   { type: 'bullet_list', label: 'รายการ (Bullet)', icon: List, defaultData: { items: [''] } },
@@ -222,18 +250,51 @@ export default function VisualContentEditor({
   const quickImgRef = useRef(null);
   const quickPdfRef = useRef(null);
   const [uploadingQuick, setUploadingQuick] = useState(null); // 'image' | 'pdf' | null
+  const [activeListItem, setActiveListItem] = useState({}); // { [blockId]: itemIdx }
+  const [past, setPast] = useState([]);
+  const [future, setFuture] = useState([]);
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const [linkModal, setLinkModal] = useState(null);
+  // linkModal: { kind: 'text'|'list', blockId, itemIdx?, start, end, label, url, el }
 
   // Sync from parent when switching post/page or external edits
   if (value !== lastSyncedMarkdown) {
     setLastSyncedMarkdown(value);
     setBlocks(parseMarkdownToBlocks(value));
+    setPast([]);
+    setFuture([]);
   }
 
   const commitBlocks = (nextBlocks) => {
-    setBlocks(nextBlocks);
+    const prevMd = lastSyncedMarkdown || '';
     const md = serializeBlocksToMarkdown(nextBlocks);
+    if (md !== prevMd) {
+      setPast((prev) => [...prev.slice(-49), prevMd]);
+      setFuture([]);
+    }
+    setBlocks(nextBlocks);
     setLastSyncedMarkdown(md);
     onChange?.(md);
+  };
+
+  const handleUndo = () => {
+    if (past.length === 0) return;
+    const prevMd = past[past.length - 1];
+    setPast((prev) => prev.slice(0, -1));
+    setFuture((prev) => [lastSyncedMarkdown || '', ...prev.slice(0, 49)]);
+    setLastSyncedMarkdown(prevMd);
+    setBlocks(parseMarkdownToBlocks(prevMd));
+    onChange?.(prevMd);
+  };
+
+  const handleRedo = () => {
+    if (future.length === 0) return;
+    const nextMd = future[0];
+    setFuture((prev) => prev.slice(1));
+    setPast((prev) => [...prev.slice(-49), lastSyncedMarkdown || '']);
+    setLastSyncedMarkdown(nextMd);
+    setBlocks(parseMarkdownToBlocks(nextMd));
+    onChange?.(nextMd);
   };
 
   const addBlock = (type, extra = {}) => {
@@ -276,8 +337,8 @@ export default function VisualContentEditor({
 
   const wrapSelection = (blockId, fieldValue, textareaEl, prefix, suffix) => {
     if (!textareaEl) return;
-    const start = textareaEl.selectionStart;
-    const end = textareaEl.selectionEnd;
+    const start = textareaEl.selectionStart ?? fieldValue.length;
+    const end = textareaEl.selectionEnd ?? fieldValue.length;
     const selected = fieldValue.slice(start, end) || 'ข้อความ';
     const nextVal =
       fieldValue.slice(0, start) + prefix + selected + suffix + fieldValue.slice(end);
@@ -290,14 +351,84 @@ export default function VisualContentEditor({
 
   const handleInsertLink = (blockId, fieldValue, textareaEl) => {
     if (!textareaEl) return;
-    const url = window.prompt('วางลิงก์ (URL) ที่ต้องการเชื่อมโยง:', 'https://');
-    if (!url || !url.trim()) return;
-    const start = textareaEl.selectionStart;
-    const end = textareaEl.selectionEnd;
-    const label = fieldValue.slice(start, end) || 'คลิกที่นี่';
-    const nextVal =
-      fieldValue.slice(0, start) + `[${label}](${url.trim()})` + fieldValue.slice(end);
-    updateBlock(blockId, { text: nextVal });
+    const start = textareaEl.selectionStart ?? fieldValue.length;
+    const end = textareaEl.selectionEnd ?? fieldValue.length;
+    const selectedText = fieldValue.slice(start, end);
+    setLinkModal({
+      kind: 'text',
+      blockId,
+      start,
+      end,
+      label: selectedText || '',
+      url: 'https://',
+      el: textareaEl,
+    });
+  };
+
+  const wrapListItemSelection = (block, itemIdx, inputEl, prefix, suffix) => {
+    if (!inputEl) return;
+    const items = [...(block.items || [])];
+    const fieldValue = items[itemIdx] || '';
+    const start = inputEl.selectionStart ?? fieldValue.length;
+    const end = inputEl.selectionEnd ?? fieldValue.length;
+    const selected = fieldValue.slice(start, end) || 'ข้อความ';
+    items[itemIdx] =
+      fieldValue.slice(0, start) + prefix + selected + suffix + fieldValue.slice(end);
+    updateBlock(block.id, { items });
+    requestAnimationFrame(() => {
+      inputEl.focus();
+      inputEl.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
+    });
+  };
+
+  const handleInsertListItemLink = (block, itemIdx, inputEl) => {
+    if (!inputEl) return;
+    const items = [...(block.items || [])];
+    const fieldValue = items[itemIdx] || '';
+    const start = inputEl.selectionStart ?? fieldValue.length;
+    const end = inputEl.selectionEnd ?? fieldValue.length;
+    const selectedText = fieldValue.slice(start, end);
+    setLinkModal({
+      kind: 'list',
+      blockId: block.id,
+      itemIdx,
+      start,
+      end,
+      label: selectedText || '',
+      url: 'https://',
+      el: inputEl,
+    });
+  };
+
+  const applyLinkModal = () => {
+    if (!linkModal) return;
+    const cleanUrl = (linkModal.url || '').trim();
+    if (!cleanUrl || cleanUrl === 'https://' || cleanUrl === 'http://') return;
+    const label = (linkModal.label || '').trim() || cleanUrl;
+    const markdownLink = `[${label}](${cleanUrl})`;
+    if (linkModal.kind === 'list') {
+      const targetBlock = blocks.find((b) => b.id === linkModal.blockId);
+      if (targetBlock) {
+        const items = [...(targetBlock.items || [])];
+        const fieldValue = items[linkModal.itemIdx] || '';
+        items[linkModal.itemIdx] =
+          fieldValue.slice(0, linkModal.start) + markdownLink + fieldValue.slice(linkModal.end);
+        updateBlock(targetBlock.id, { items });
+      }
+    } else {
+      const targetBlock = blocks.find((b) => b.id === linkModal.blockId);
+      if (targetBlock) {
+        const fieldValue = targetBlock.text || '';
+        const nextVal =
+          fieldValue.slice(0, linkModal.start) + markdownLink + fieldValue.slice(linkModal.end);
+        updateBlock(targetBlock.id, { text: nextVal });
+      }
+    }
+    const focusEl = linkModal.el;
+    setLinkModal(null);
+    if (focusEl) {
+      requestAnimationFrame(() => focusEl.focus());
+    }
   };
 
   const handleUploadFile = async (file, type, targetBlockId = null) => {
@@ -363,8 +494,59 @@ export default function VisualContentEditor({
     setMode(nextMode);
   };
 
+  const handleDropFiles = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingOver(false);
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (files.length === 0) return;
+    for (const file of files) {
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+      const isImage = (file.type || '').startsWith('image/');
+      if (isPdf) {
+        await handleUploadFile(file, 'pdf');
+      } else if (isImage) {
+        await handleUploadFile(file, 'image');
+      }
+    }
+  };
+
+  const handlePasteMedia = async (e) => {
+    const items = Array.from(e.clipboardData?.items || []);
+    const imgItem = items.find((item) => item.kind === 'file' && item.type.startsWith('image/'));
+    if (!imgItem) return;
+    const file = imgItem.getAsFile();
+    if (!file) return;
+    e.preventDefault();
+    await handleUploadFile(file, 'image');
+  };
+
   return (
-    <div className="border border-neutral-200 rounded-2xl bg-neutral-50/60 overflow-hidden">
+    <div
+      className="relative border border-neutral-200 rounded-2xl bg-neutral-50/60 overflow-hidden"
+      onDragOver={(e) => {
+        if (Array.from(e.dataTransfer?.types || []).includes('Files')) {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsDraggingOver(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          setIsDraggingOver(false);
+        }
+      }}
+      onDrop={handleDropFiles}
+      onPaste={handlePasteMedia}
+    >
+      {isDraggingOver && (
+        <div className="absolute inset-0 z-30 bg-emerald-600/15 backdrop-blur-[1px] border-2 border-dashed border-emerald-500 rounded-2xl flex flex-col items-center justify-center pointer-events-none">
+          <Upload className="w-8 h-8 text-emerald-700 mb-1.5" />
+          <p className="text-xs sm:text-sm font-bold text-emerald-800">
+            ปล่อยไฟล์รูปภาพหรือ PDF เพื่ออัปโหลดและแทรก
+          </p>
+        </div>
+      )}
       {/* Hidden quick upload inputs */}
       <input
         type="file"
@@ -438,6 +620,27 @@ export default function VisualContentEditor({
             )}
             <span>แนบ PDF</span>
           </button>
+
+          <div className="h-5 w-px bg-neutral-200 mx-0.5 hidden sm:block" />
+
+          <button
+            type="button"
+            disabled={past.length === 0}
+            onClick={handleUndo}
+            title="ย้อนกลับ (Undo)"
+            className="inline-flex items-center justify-center p-1.5 rounded-lg text-neutral-600 hover:bg-neutral-100 border border-neutral-200/80 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={future.length === 0}
+            onClick={handleRedo}
+            title="ทำซ้ำ (Redo)"
+            className="inline-flex items-center justify-center p-1.5 rounded-lg text-neutral-600 hover:bg-neutral-100 border border-neutral-200/80 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
         </div>
 
         {/* Mode Switcher */}
@@ -452,7 +655,7 @@ export default function VisualContentEditor({
             }`}
           >
             <LayoutList className="w-3 h-3" />
-            <span>Visual</span>
+            <span>แก้ไข</span>
           </button>
           <button
             type="button"
@@ -517,13 +720,13 @@ export default function VisualContentEditor({
 
       {/* Body */}
       {mode === 'visual' && (
-        <div className="p-3 space-y-2.5 min-h-[260px] max-h-[480px] overflow-y-auto">
+        <div className="p-3 space-y-2.5 min-h-[160px]">
           {blocks.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-10 text-center bg-white rounded-xl border border-dashed border-neutral-300 px-4">
               <LayoutList className="w-8 h-8 text-neutral-300 mb-2" />
               <p className="text-xs font-medium text-neutral-600 mb-1">{placeholder}</p>
               <p className="text-[11px] text-neutral-400 mb-4">
-                รองรับการแก้ไขแบบ Visual และซิงก์เป็น Markdown อัตโนมัติสำหรับ AI Agent (MCP)
+                เพิ่มย่อหน้า หัวข้อ รายการ ลิงก์ ตัวหนา รูปภาพ หรือเอกสาร PDF ได้เลย
               </p>
               <div className="flex flex-wrap justify-center gap-1.5">
                 <button
@@ -605,9 +808,9 @@ export default function VisualContentEditor({
 
                     {/* Block Content Editor */}
                     <div className="p-3">
-                      {block.type === 'paragraph' && (
+                      {(block.type === 'paragraph' || block.type === 'blockquote') && (
                         <div className="space-y-1.5">
-                          <div className="flex items-center gap-1">
+                          <div className="flex flex-wrap items-center gap-1">
                             <button
                               type="button"
                               onClick={(e) => {
@@ -627,6 +830,32 @@ export default function VisualContentEditor({
                                 const ta = e.currentTarget
                                   .closest('.space-y-1\\.5')
                                   ?.querySelector('textarea');
+                                wrapSelection(block.id, block.text || '', ta, '*', '*');
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-semibold cursor-pointer"
+                              title="ตัวเอียง (Italic)"
+                            >
+                              <Italic className="w-3 h-3" /> เอียง
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                const ta = e.currentTarget
+                                  .closest('.space-y-1\\.5')
+                                  ?.querySelector('textarea');
+                                wrapSelection(block.id, block.text || '', ta, '~~', '~~');
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-semibold cursor-pointer"
+                              title="ขีดฆ่า (Strikethrough)"
+                            >
+                              <Strikethrough className="w-3 h-3" /> ขีดฆ่า
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                const ta = e.currentTarget
+                                  .closest('.space-y-1\\.5')
+                                  ?.querySelector('textarea');
                                 handleInsertLink(block.id, block.text || '', ta);
                               }}
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-semibold cursor-pointer"
@@ -636,11 +865,34 @@ export default function VisualContentEditor({
                             </button>
                           </div>
                           <textarea
-                            rows={3}
+                            rows={block.type === 'blockquote' ? 2 : 3}
                             value={block.text || ''}
                             onChange={(e) => updateBlock(block.id, { text: e.target.value })}
-                            placeholder="พิมพ์เนื้อหาย่อหน้านี้..."
-                            className="w-full py-2 px-3 bg-neutral-50 rounded-lg border border-neutral-200 text-xs sm:text-sm focus:bg-white focus:border-emerald-500 outline-none leading-relaxed"
+                            onKeyDown={(e) => {
+                              if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
+                                const key = e.key.toLowerCase();
+                                if (key === 'b') {
+                                  e.preventDefault();
+                                  wrapSelection(block.id, block.text || '', e.currentTarget, '**', '**');
+                                } else if (key === 'i') {
+                                  e.preventDefault();
+                                  wrapSelection(block.id, block.text || '', e.currentTarget, '*', '*');
+                                } else if (key === 'k') {
+                                  e.preventDefault();
+                                  handleInsertLink(block.id, block.text || '', e.currentTarget);
+                                }
+                              }
+                            }}
+                            placeholder={
+                              block.type === 'blockquote'
+                                ? 'พิมพ์ข้อความอ้างอิงหรือคำคม...'
+                                : 'พิมพ์เนื้อหาย่อหน้านี้... (Ctrl+B หนา, Ctrl+I เอียง, Ctrl+K ลิงก์)'
+                            }
+                            className={`w-full py-2 px-3 rounded-lg border text-xs sm:text-sm outline-none leading-relaxed ${
+                              block.type === 'blockquote'
+                                ? 'bg-emerald-50/40 border-l-4 border-l-emerald-500 border-emerald-200 italic focus:bg-white focus:border-emerald-500'
+                                : 'bg-neutral-50 border-neutral-200 focus:bg-white focus:border-emerald-500'
+                            }`}
                           />
                         </div>
                       )}
@@ -776,6 +1028,57 @@ export default function VisualContentEditor({
 
                       {(block.type === 'bullet_list' || block.type === 'numbered_list') && (
                         <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-1 pb-0.5">
+                            {[
+                              { label: 'หนา', icon: Bold, prefix: '**', suffix: '**', title: 'ตัวหนา (Bold)' },
+                              { label: 'เอียง', icon: Italic, prefix: '*', suffix: '*', title: 'ตัวเอียง (Italic)' },
+                              { label: 'ขีดฆ่า', icon: Strikethrough, prefix: '~~', suffix: '~~', title: 'ขีดฆ่า (Strikethrough)' },
+                            ].map((fmt) => {
+                              const FmtIcon = fmt.icon;
+                              return (
+                                <button
+                                  key={fmt.label}
+                                  type="button"
+                                  onClick={(e) => {
+                                    const container = e.currentTarget.closest('.space-y-1\\.5');
+                                    const targetIdx = Math.min(
+                                      activeListItem[block.id] ?? 0,
+                                      Math.max((block.items || []).length - 1, 0)
+                                    );
+                                    const inputEl = container?.querySelector(
+                                      `[data-list-item="${block.id}-${targetIdx}"]`
+                                    );
+                                    wrapListItemSelection(block, targetIdx, inputEl, fmt.prefix, fmt.suffix);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-semibold cursor-pointer"
+                                  title={fmt.title}
+                                >
+                                  <FmtIcon className="w-3 h-3" /> {fmt.label}
+                                </button>
+                              );
+                            })}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                const container = e.currentTarget.closest('.space-y-1\\.5');
+                                const targetIdx = Math.min(
+                                  activeListItem[block.id] ?? 0,
+                                  Math.max((block.items || []).length - 1, 0)
+                                );
+                                const inputEl = container?.querySelector(
+                                  `[data-list-item="${block.id}-${targetIdx}"]`
+                                );
+                                handleInsertListItemLink(block, targetIdx, inputEl);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-semibold cursor-pointer"
+                              title="แทรกลิงก์ (Link)"
+                            >
+                              <Link2 className="w-3 h-3" /> ลิงก์
+                            </button>
+                            <span className="text-[10px] text-neutral-400 ml-1">
+                              กด Enter เพื่อเพิ่มข้อถัดไป
+                            </span>
+                          </div>
                           {(block.items || []).map((item, itemIdx) => (
                             <div key={itemIdx} className="flex items-center gap-2">
                               <span className="w-5 text-center text-xs font-bold text-emerald-700 shrink-0">
@@ -783,11 +1086,47 @@ export default function VisualContentEditor({
                               </span>
                               <input
                                 type="text"
+                                data-list-item={`${block.id}-${itemIdx}`}
                                 value={item}
+                                onFocus={() =>
+                                  setActiveListItem((prev) => ({ ...prev, [block.id]: itemIdx }))
+                                }
                                 onChange={(e) => {
                                   const nextItems = [...(block.items || [])];
                                   nextItems[itemIdx] = e.target.value;
                                   updateBlock(block.id, { items: nextItems });
+                                }}
+                                onKeyDown={(e) => {
+                                  if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
+                                    const key = e.key.toLowerCase();
+                                    if (key === 'b') {
+                                      e.preventDefault();
+                                      wrapListItemSelection(block, itemIdx, e.currentTarget, '**', '**');
+                                      return;
+                                    } else if (key === 'i') {
+                                      e.preventDefault();
+                                      wrapListItemSelection(block, itemIdx, e.currentTarget, '*', '*');
+                                      return;
+                                    } else if (key === 'k') {
+                                      e.preventDefault();
+                                      handleInsertListItemLink(block, itemIdx, e.currentTarget);
+                                      return;
+                                    }
+                                  }
+                                  if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault();
+                                    const nextItems = [...(block.items || [])];
+                                    const nextIdx = itemIdx + 1;
+                                    nextItems.splice(nextIdx, 0, '');
+                                    updateBlock(block.id, { items: nextItems });
+                                    setActiveListItem((prev) => ({ ...prev, [block.id]: nextIdx }));
+                                    const container = e.currentTarget.closest('.space-y-1\\.5');
+                                    requestAnimationFrame(() => {
+                                      container
+                                        ?.querySelector(`[data-list-item="${block.id}-${nextIdx}"]`)
+                                        ?.focus();
+                                    });
+                                  }
                                 }}
                                 placeholder={`รายการที่ ${itemIdx + 1}`}
                                 className="flex-1 py-1.5 px-2.5 bg-neutral-50 rounded-lg border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
@@ -845,7 +1184,7 @@ export default function VisualContentEditor({
       )}
 
       {mode === 'preview' && (
-        <div className="p-4 bg-white min-h-[260px] max-h-[480px] overflow-y-auto">
+        <div className="p-4 bg-white min-h-[160px]">
           {value ? (
             <PostContent content={value} />
           ) : (
@@ -872,7 +1211,8 @@ export default function VisualContentEditor({
           />
           <div className="mt-1.5 flex items-center justify-between text-[11px] text-neutral-400">
             <span>
-              รองรับ <code>## หัวข้อ</code>, <code>**ตัวหนา**</code>, <code>![คำบรรยาย](url)</code>,{' '}
+              รองรับ <code>## หัวข้อ</code>, <code>**หนา**</code>, <code>*เอียง*</code>,{' '}
+              <code>~~ขีดฆ่า~~</code>, <code>&gt; อ้างอิง</code>, <code>![คำบรรยาย](url)</code>,{' '}
               <code>@[pdf:ชื่อ](url)</code>
             </span>
             <span>{value?.length || 0} ตัวอักษร</span>
@@ -882,9 +1222,85 @@ export default function VisualContentEditor({
 
       {/* Footer status bar */}
       <div className="px-3 py-1.5 bg-neutral-100/70 border-t border-neutral-200 flex items-center justify-between text-[11px] text-neutral-500">
-        <span>{blocks.length} บล็อก • ซิงก์อัตโนมัติกับรูปแบบ MCP (Markdown)</span>
+        <span>{blocks.length} บล็อกเนื้อหา</span>
         <span>{value?.length || 0} ตัวอักษร</span>
       </div>
+
+      {/* Insert Link Modal */}
+      {linkModal && (
+        <div
+          className="fixed inset-0 z-80 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLinkModal(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-neutral-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-100">
+              <h4 className="text-sm font-bold text-neutral-900 inline-flex items-center gap-1.5">
+                <Link2 className="w-4 h-4 text-emerald-600" />
+                <span>แทรกลิงก์</span>
+              </h4>
+              <button
+                type="button"
+                onClick={() => setLinkModal(null)}
+                className="w-7 h-7 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  ข้อความที่แสดง
+                </label>
+                <input
+                  type="text"
+                  value={linkModal.label}
+                  onChange={(e) => setLinkModal((prev) => ({ ...prev, label: e.target.value }))}
+                  placeholder="เช่น ดาวน์โหลดเอกสาร หรือ คลิกที่นี่"
+                  className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  ลิงก์ (URL)
+                </label>
+                <input
+                  type="url"
+                  autoFocus
+                  value={linkModal.url}
+                  onChange={(e) => setLinkModal((prev) => ({ ...prev, url: e.target.value }))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      applyLinkModal();
+                    }
+                  }}
+                  placeholder="https://example.com"
+                  className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs font-mono focus:bg-white focus:border-emerald-500 outline-none"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setLinkModal(null)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-neutral-600 hover:bg-neutral-100 cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  onClick={applyLinkModal}
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                >
+                  แทรกลิงก์
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Media Library Picker Modal */}
       {pickerBlockId && (

@@ -1,4 +1,5 @@
 import React from 'react';
+import PostContent from '../PostContent';
 
 export default function TwoColumnsBlock({
   badge,
@@ -22,8 +23,8 @@ export default function TwoColumnsBlock({
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
             {heading}
           </h2>
-          <div className="text-slate-600 text-sm sm:text-base leading-relaxed whitespace-pre-line space-y-4">
-            {content}
+          <div className="max-w-none">
+            <PostContent content={content} />
           </div>
         </div>
 

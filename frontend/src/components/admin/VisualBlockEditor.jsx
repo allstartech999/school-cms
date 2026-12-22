@@ -44,12 +44,13 @@ import {
 import { uploadMedia } from '../../api';
 import BlockRenderer from '../BlockRenderer';
 import AdminImagePickerField from './AdminImagePickerField';
+import VisualContentEditor from './VisualContentEditor';
 
 const BLOCK_DEFS = [
   {
     type: 'hero_banner',
     group: 'เลย์เอาต์และเนื้อหา',
-    label: 'Hero Banner',
+    label: 'แบนเนอร์หัวข้อใหญ่',
     description: 'ส่วนหัวหน้าขนาดใหญ่ พร้อมปุ่ม CTA และรูปภาพ',
     icon: Sparkles,
     defaultProps: {
@@ -65,7 +66,7 @@ const BLOCK_DEFS = [
   {
     type: 'rich_text',
     group: 'เลย์เอาต์และเนื้อหา',
-    label: 'Rich Text',
+    label: 'เนื้อหาบทความ',
     description: 'หัวข้อและเนื้อหาข้อความยาว',
     icon: Type,
     defaultProps: {
@@ -77,7 +78,7 @@ const BLOCK_DEFS = [
   {
     type: 'two_columns',
     group: 'เลย์เอาต์และเนื้อหา',
-    label: 'Two Columns',
+    label: '2 คอลัมน์ (ข้อความคู่รูป)',
     description: 'แบ่ง 2 คอลัมน์ ข้อความคู่กับรูปภาพ',
     icon: Columns2,
     defaultProps: {
@@ -91,7 +92,7 @@ const BLOCK_DEFS = [
   {
     type: 'stats_bar',
     group: 'เลย์เอาต์และเนื้อหา',
-    label: 'Stats Bar',
+    label: 'แถบตัวเลขสถิติ',
     description: 'แถบตัวเลขสถิติสำคัญ',
     icon: BarChart3,
     defaultProps: {
@@ -105,7 +106,7 @@ const BLOCK_DEFS = [
   {
     type: 'feature_grid',
     group: 'เลย์เอาต์และเนื้อหา',
-    label: 'Feature Grid',
+    label: 'การ์ดจุดเด่น',
     description: 'การ์ดจุดเด่น / หัวข้อเป็นตาราง',
     icon: LayoutGrid,
     defaultProps: {
@@ -122,7 +123,7 @@ const BLOCK_DEFS = [
   {
     type: 'image_gallery',
     group: 'สื่อและบุคลากร',
-    label: 'Image Gallery',
+    label: 'แกลเลอรีรูปภาพ',
     description: 'แกลเลอรีรูปภาพหลายรูปพร้อมคำบรรยาย',
     icon: Images,
     defaultProps: {
@@ -135,7 +136,7 @@ const BLOCK_DEFS = [
   {
     type: 'accordion_faq',
     group: 'สื่อและบุคลากร',
-    label: 'FAQ (คำถามที่พบบ่อย)',
+    label: 'คำถามที่พบบ่อย (FAQ)',
     description: 'รายการคำถาม-คำตอบแบบกดเปิดปิดได้',
     icon: HelpCircle,
     defaultProps: {
@@ -147,7 +148,7 @@ const BLOCK_DEFS = [
   {
     type: 'person_cards',
     group: 'สื่อและบุคลากร',
-    label: 'Person Cards',
+    label: 'การ์ดบุคคล',
     description: 'การ์ดแนะนำบุคคล ทีมงาน หรือผู้เชี่ยวชาญ',
     icon: Users,
     defaultProps: {
@@ -772,11 +773,14 @@ export default function VisualBlockEditor({
             </div>
             <div>
               <label className={labelCls}>เนื้อหาข้อความ</label>
-              <textarea
-                rows={5}
+              <VisualContentEditor
                 value={p.content || ''}
-                onChange={(e) => update({ content: e.target.value })}
-                className={inputCls}
+                onChange={(nextContent) => update({ content: nextContent })}
+                token={token}
+                mediaList={mediaList}
+                onMediaUploaded={onMediaUploaded}
+                showNotification={showNotification}
+                placeholder='กดปุ่ม "+ เพิ่มบล็อก" เพื่อเพิ่มย่อหน้า หัวข้อ รายการ รูปภาพ หรือเอกสาร PDF'
               />
             </div>
           </div>
@@ -818,11 +822,14 @@ export default function VisualBlockEditor({
             </div>
             <div>
               <label className={labelCls}>เนื้อหา</label>
-              <textarea
-                rows={4}
+              <VisualContentEditor
                 value={p.content || ''}
-                onChange={(e) => update({ content: e.target.value })}
-                className={inputCls}
+                onChange={(nextContent) => update({ content: nextContent })}
+                token={token}
+                mediaList={mediaList}
+                onMediaUploaded={onMediaUploaded}
+                showNotification={showNotification}
+                placeholder='กดปุ่ม "+ เพิ่มบล็อก" เพื่อเพิ่มย่อหน้า หัวข้อ รายการ รูปภาพ หรือเอกสาร PDF'
               />
             </div>
             <AdminImagePickerField
@@ -2774,21 +2781,23 @@ export default function VisualBlockEditor({
                                     }
                                     className={inputCls}
                                   />
-                                  <textarea
-                                    rows={2}
-                                    placeholder="เนื้อหา"
+                                  <VisualContentEditor
                                     value={child.props?.content || ''}
-                                    onChange={(e) =>
+                                    onChange={(nextContent) =>
                                       setColBlocks(
                                         colIdx,
                                         childList.map((it, j) =>
                                           j === cBlockIdx
-                                            ? { ...it, props: { ...(it.props || {}), content: e.target.value } }
+                                            ? { ...it, props: { ...(it.props || {}), content: nextContent } }
                                             : it
                                         )
                                       )
                                     }
-                                    className={inputCls}
+                                    token={token}
+                                    mediaList={mediaList}
+                                    onMediaUploaded={onMediaUploaded}
+                                    showNotification={showNotification}
+                                    placeholder='กดปุ่ม "+ เพิ่มบล็อก" เพื่อใส่เนื้อหาในคอลัมน์นี้'
                                   />
                                 </div>
                               ) : (
@@ -3134,7 +3143,7 @@ export default function VisualBlockEditor({
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-2xs"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>เพิ่มบล็อก (Add Block)</span>
+          <span>เพิ่มบล็อก</span>
         </button>
 
         {/* Mode Switcher */}
@@ -3149,7 +3158,7 @@ export default function VisualBlockEditor({
             }`}
           >
             <Columns3 className="w-3 h-3" />
-            <span>Split (เห็นผลจริง)</span>
+            <span>แก้ไขพร้อมตัวอย่าง</span>
           </button>
           <button
             type="button"
@@ -3173,7 +3182,7 @@ export default function VisualBlockEditor({
             }`}
           >
             <Eye className="w-3 h-3" />
-            <span>เต็มจอ Preview</span>
+            <span>ดูตัวอย่างเต็มจอ</span>
           </button>
           <button
             type="button"
@@ -3185,7 +3194,7 @@ export default function VisualBlockEditor({
             }`}
           >
             <Code2 className="w-3 h-3" />
-            <span>JSON (Agent/MCP)</span>
+            <span>ขั้นสูง (โค้ด)</span>
           </button>
         </div>
       </div>

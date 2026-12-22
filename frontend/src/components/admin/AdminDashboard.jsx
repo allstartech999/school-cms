@@ -3939,10 +3939,10 @@ export default function AdminDashboard({
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <label className="block font-semibold text-neutral-700 text-xs">
-                    เนื้อหาข่าวสาร (Unified Block Editor — 23 บล็อก) *
+                    เนื้อหาข่าวสาร *
                   </label>
                   <span className="text-[11px] text-emerald-700 font-medium">
-                    ใช้ชุดบล็อกเดียวกับหน้าเพจ &amp; MCP
+                    เพิ่มข้อความ หัวข้อ รูปภาพ และเอกสารได้หลายรูปแบบ
                   </span>
                 </div>
                 <VisualBlockEditor
@@ -4203,10 +4203,10 @@ export default function AdminDashboard({
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <label className="block font-semibold text-neutral-700">
-                    ออกแบบเนื้อหาหน้าเพจ (Unified Block Editor — 23 บล็อก)
+                    ออกแบบเนื้อหาหน้าเพจ
                   </label>
                   <span className="text-[11px] text-emerald-700 font-medium">
-                    ใช้ชุดบล็อกเดียวกับข่าวสาร &amp; MCP
+                    เพิ่มข้อความ หัวข้อ รูปภาพ และเอกสารได้หลายรูปแบบ
                   </span>
                 </div>
                 <VisualBlockEditor

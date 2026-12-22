@@ -1,4 +1,5 @@
 import React from 'react';
+import PostContent from '../PostContent';
 
 export default function RichTextBlock({ heading, content, container = 'normal' }) {
   if (!content) return null;
@@ -14,8 +15,8 @@ export default function RichTextBlock({ heading, content, container = 'normal' }
             {heading}
           </h2>
         )}
-        <div className="prose prose-slate prose-emerald max-w-none text-slate-700 leading-relaxed space-y-4 whitespace-pre-line text-sm sm:text-base">
-          {content}
+        <div className="max-w-none">
+          <PostContent content={content} />
         </div>
       </div>
     </section>

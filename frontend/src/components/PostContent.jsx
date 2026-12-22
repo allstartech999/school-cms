@@ -84,6 +84,23 @@ export default function PostContent({ content }) {
     } else if (trimmed === '---') {
       flushParagraph();
       rawBlocks.push({ type: 'hr' });
+    } else if (trimmed.startsWith('> ')) {
+      flushParagraph();
+      const quoteText = trimmed.slice(2);
+      const prev = rawBlocks[rawBlocks.length - 1];
+      if (prev && prev.type === 'blockquote') {
+        prev.text += '\n' + quoteText;
+      } else {
+        rawBlocks.push({ type: 'blockquote', text: quoteText });
+      }
+    } else if (trimmed === '>') {
+      flushParagraph();
+      const prev = rawBlocks[rawBlocks.length - 1];
+      if (prev && prev.type === 'blockquote') {
+        prev.text += '\n';
+      } else {
+        rawBlocks.push({ type: 'blockquote', text: '' });
+      }
     } else if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
       flushParagraph();
       rawBlocks.push({ type: 'bullet', text: trimmed.replace(/^[\*\-]\s+/, '') });
@@ -123,14 +140,14 @@ export default function PostContent({ content }) {
   }
   flushImageGroup();
 
-  // Helper to render inline markdown (bold, links, code)
+  // Helper to render inline markdown (links, bold, italic, strikethrough)
   const renderInline = (str) => {
     if (!str) return null;
     const tokens = [];
     let remaining = str;
     let keyIdx = 0;
 
-    const regex = /(\[.*?\]\(.*?\)|\*\*.*?\*\*)/;
+    const regex = /(\[[^\]\n]+\]\([^)\n]+\)|\*\*[^*\n]+?\*\*|~~[^~\n]+?~~|\*(?!\s)[^*\n]+?(?<!\s)\*)/;
     while (remaining) {
       const match = remaining.match(regex);
       if (!match) {
@@ -173,6 +190,20 @@ export default function PostContent({ content }) {
           <strong key={`bold-${keyIdx++}`} className="font-semibold text-neutral-900">
             {boldText}
           </strong>
+        );
+      } else if (tokenStr.startsWith('~~')) {
+        const strikeText = tokenStr.slice(2, -2);
+        tokens.push(
+          <del key={`strike-${keyIdx++}`} className="line-through text-neutral-500">
+            {strikeText}
+          </del>
+        );
+      } else if (tokenStr.startsWith('*')) {
+        const italicText = tokenStr.slice(1, -1);
+        tokens.push(
+          <em key={`italic-${keyIdx++}`} className="italic text-neutral-800">
+            {italicText}
+          </em>
         );
       }
       remaining = remaining.slice(matchIdx + tokenStr.length);
@@ -241,13 +272,43 @@ export default function PostContent({ content }) {
           );
         }
 
-        // Headings
-        if (block.type === 'h1' || block.type === 'h2' || block.type === 'h3') {
+        // Headings (distinct semantic hierarchy)
+        if (block.type === 'h1') {
           return (
-            <h4 key={idx} className="text-lg sm:text-xl font-bold text-neutral-950 pt-3 pb-1 border-b border-neutral-100 flex items-center gap-2.5">
+            <h2 key={idx} className="text-xl sm:text-2xl font-extrabold text-neutral-950 pt-4 pb-1.5 border-b border-neutral-200 flex items-center gap-2.5">
+              <span className="w-1.5 h-6 bg-emerald-600 rounded-full inline-block shrink-0" />
+              <span>{renderInline(block.text)}</span>
+            </h2>
+          );
+        }
+
+        if (block.type === 'h2') {
+          return (
+            <h3 key={idx} className="text-lg sm:text-xl font-bold text-neutral-950 pt-3 pb-1 border-b border-neutral-100 flex items-center gap-2.5">
               <span className="w-1.5 h-5 bg-emerald-600 rounded-full inline-block shrink-0" />
               <span>{renderInline(block.text)}</span>
+            </h3>
+          );
+        }
+
+        if (block.type === 'h3') {
+          return (
+            <h4 key={idx} className="text-base sm:text-lg font-bold text-neutral-900 pt-2 flex items-center gap-2">
+              <span className="w-1 h-4 bg-emerald-500 rounded-full inline-block shrink-0" />
+              <span>{renderInline(block.text)}</span>
             </h4>
+          );
+        }
+
+        // Blockquote
+        if (block.type === 'blockquote') {
+          return (
+            <blockquote
+              key={idx}
+              className="border-l-4 border-emerald-500 bg-emerald-50/50 pl-4 pr-3 py-3 rounded-r-xl text-neutral-700 italic whitespace-pre-line"
+            >
+              {renderInline(block.text)}
+            </blockquote>
           );
         }
 

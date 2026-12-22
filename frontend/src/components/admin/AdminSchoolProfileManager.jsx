@@ -73,6 +73,7 @@ export default function AdminSchoolProfileManager({
   mediaList = [],
   onMediaUploaded,
   showNotification,
+  onOpenIdentitySettings,
 }) {
   const [subTab, setSubTab] = useState('basic'); // basic | history | social
   const [profile, setProfile] = useState(() => parseInitialProfile(siteSettings));
@@ -97,14 +98,34 @@ export default function AdminSchoolProfileManager({
   };
 
   const handleSave = async () => {
+    // Preserve extra keys stored inside school_profile_json (such as campusMap)
+    let existingRaw = {};
+    if (siteSettings?.school_profile_json) {
+      try {
+        const parsed = JSON.parse(siteSettings.school_profile_json);
+        if (parsed && typeof parsed === 'object') existingRaw = parsed;
+      } catch {
+        existingRaw = {};
+      }
+    }
+
+    // Top-level identity fields come from "ข้อมูลพื้นฐาน & ติดต่อ" (Single Source of Truth)
+    const syncedAbbrev = (siteSettings?.school_short_name ?? profile.abbreviation ?? '').trim();
+    const syncedFullName = (siteSettings?.school_name ?? profile.schoolFullName ?? '').trim();
+    const syncedSubtitle = (siteSettings?.school_subtitle ?? profile.subtitle ?? '').trim();
+    const syncedLogo = (siteSettings?.logo_url ?? profile.emblem2d ?? '').trim();
+    const syncedMotto = (siteSettings?.school_motto ?? profile.motto ?? '').trim();
+    const syncedVision = (siteSettings?.school_vision ?? profile.vision ?? '').trim();
+
     const cleanProfile = {
-      abbreviation: profile.abbreviation.trim(),
-      schoolFullName: profile.schoolFullName.trim(),
-      subtitle: profile.subtitle.trim(),
+      ...existingRaw,
+      abbreviation: syncedAbbrev,
+      schoolFullName: syncedFullName,
+      subtitle: syncedSubtitle,
       badge: profile.badge.trim(),
       historySubtitle: profile.historySubtitle.trim(),
       historyOriginSubtitle: profile.historyOriginSubtitle.trim(),
-      emblem2d: profile.emblem2d.trim(),
+      emblem2d: syncedLogo,
       emblem3d: profile.emblem3d.trim(),
       emblemMeaning: profile.emblemMeaning.trim(),
       colors: {
@@ -119,9 +140,9 @@ export default function AdminSchoolProfileManager({
               meaning: profile.paliMeaning.trim(),
             }
           : null,
-      motto: profile.motto.trim(),
+      motto: syncedMotto,
       basicMotto: profile.basicMotto.trim(),
-      vision: profile.vision.trim(),
+      vision: syncedVision,
       visionDesc: profile.visionDesc.trim(),
       missions: profile.missions.map((m) => m.trim()).filter(Boolean),
       historyParagraphs: profile.historyParagraphs.map((p) => p.trim()).filter(Boolean),
@@ -154,13 +175,9 @@ export default function AdminSchoolProfileManager({
         url: sl.url.trim(),
       }));
 
-    // Keep top-level identity fields synchronized with profile edits
     const patch = {
       school_profile_json: JSON.stringify(cleanProfile),
       social_links_json: JSON.stringify(cleanSocial),
-      school_short_name: profile.abbreviation.trim(),
-      school_vision: profile.vision.trim(),
-      school_motto: profile.motto.trim(),
     };
 
     const ok = await onSavePatch(
@@ -179,7 +196,7 @@ export default function AdminSchoolProfileManager({
             ข้อมูลพื้นฐาน ประวัติ วิสัยทัศน์ และโซเชียลมีเดีย
           </h3>
           <p className="text-xs text-neutral-500 mt-0.5">
-            แสดงผลบนหน้า /history, หน้า /pages/basic-info, หน้า /contact และซิงก์คำขวัญ/วิสัยทัศน์/อักษรย่ออัตโนมัติ
+            จัดการรายละเอียดเอกลักษณ์ ประวัติ พันธกิจ และช่องทางโซเชียลมีเดียของโรงเรียน
           </p>
         </div>
 
@@ -227,37 +244,28 @@ export default function AdminSchoolProfileManager({
       {/* SUBTAB 1: BASIC INFO */}
       {subTab === 'basic' && (
         <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs space-y-4 text-xs max-w-3xl">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div>
-              <label className="block font-semibold text-neutral-700 mb-1">อักษรย่อโรงเรียน</label>
-              <input
-                type="text"
-                value={profile.abbreviation}
-                onChange={(e) => updateField('abbreviation', e.target.value)}
-                placeholder="เช่น ส.ก., ร.ร.ต."
-                className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 focus:bg-white focus:border-emerald-500 outline-none"
-              />
+          {/* Synced Identity Summary (Single Source of Truth) */}
+          <div className="p-3.5 sm:p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="text-[11px] font-bold text-emerald-900">
+                ชื่อโรงเรียน, อักษรย่อ, สังกัด และโลโก้หลัก
+              </div>
+              <div className="text-xs text-emerald-800 truncate">
+                <span className="font-semibold">{siteSettings?.school_name || 'ยังไม่ระบุชื่อโรงเรียน'}</span>
+                {siteSettings?.school_short_name ? ` (${siteSettings.school_short_name})` : ''}
+                {siteSettings?.school_subtitle ? ` • ${siteSettings.school_subtitle}` : ''}
+              </div>
             </div>
-            <div className="sm:col-span-2">
-              <label className="block font-semibold text-neutral-700 mb-1">ชื่อเต็มโรงเรียน (แสดงในหน้าข้อมูลพื้นฐาน)</label>
-              <input
-                type="text"
-                value={profile.schoolFullName}
-                onChange={(e) => updateField('schoolFullName', e.target.value)}
-                className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 focus:bg-white focus:border-emerald-500 outline-none"
-              />
-            </div>
+            {onOpenIdentitySettings && (
+              <button
+                type="button"
+                onClick={onOpenIdentitySettings}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100/70 text-emerald-700 border border-emerald-200 text-[11px] font-semibold transition cursor-pointer shrink-0"
+              >
+                แก้ไขที่ข้อมูลพื้นฐาน & ติดต่อ →
+              </button>
+            )}
           </div>
-
-          <AdminImagePickerField
-            label="ตราสัญลักษณ์โรงเรียน (2D Graphic)"
-            value={profile.emblem2d}
-            onChange={(url) => updateField('emblem2d', url)}
-            token={token}
-            mediaList={mediaList}
-            onMediaUploaded={onMediaUploaded}
-            showNotification={showNotification}
-          />
 
           <AdminImagePickerField
             label="ตราสัญลักษณ์แบบนูน / 3D (ไม่บังคับ)"
@@ -399,14 +407,26 @@ export default function AdminSchoolProfileManager({
           {/* Vision & Motto */}
           <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs space-y-3.5">
             <h4 className="text-sm font-bold text-neutral-900">วิสัยทัศน์ พันธกิจ และคำขวัญ</h4>
-            <div>
-              <label className="block font-semibold text-neutral-700 mb-1">วิสัยทัศน์ (Vision)</label>
-              <textarea
-                rows={2}
-                value={profile.vision}
-                onChange={(e) => updateField('vision', e.target.value)}
-                className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 focus:bg-white focus:border-emerald-500 outline-none resize-none"
-              />
+            <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="space-y-1.5 min-w-0">
+                <div>
+                  <span className="text-[11px] font-bold text-emerald-900">วิสัยทัศน์หลัก: </span>
+                  <span className="text-xs text-emerald-800">{siteSettings?.school_vision || 'ยังไม่ระบุ'}</span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold text-emerald-900">คำขวัญหลัก: </span>
+                  <span className="text-xs text-emerald-800">{siteSettings?.school_motto || 'ยังไม่ระบุ'}</span>
+                </div>
+              </div>
+              {onOpenIdentitySettings && (
+                <button
+                  type="button"
+                  onClick={onOpenIdentitySettings}
+                  className="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100/70 text-emerald-700 border border-emerald-200 text-[11px] font-semibold transition cursor-pointer shrink-0"
+                >
+                  แก้ไขที่ข้อมูลพื้นฐาน & ติดต่อ →
+                </button>
+              )}
             </div>
             <div>
               <label className="block font-semibold text-neutral-700 mb-1">คำอธิบายขยายวิสัยทัศน์ (ไม่บังคับ)</label>
@@ -415,15 +435,6 @@ export default function AdminSchoolProfileManager({
                 value={profile.visionDesc}
                 onChange={(e) => updateField('visionDesc', e.target.value)}
                 className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 focus:bg-white focus:border-emerald-500 outline-none resize-none"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-neutral-700 mb-1">คำขวัญโรงเรียน (ซิงก์กับหน้าแรกและตั้งค่า)</label>
-              <input
-                type="text"
-                value={profile.motto}
-                onChange={(e) => updateField('motto', e.target.value)}
-                className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 focus:bg-white focus:border-emerald-500 outline-none"
               />
             </div>
 

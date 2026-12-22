@@ -453,7 +453,7 @@ export default function AdminExtensions({ token, showNotification }) {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  ระบบจัดเก็บไฟล์ปัจจุบัน (Active File Storage)
+                  ที่เก็บไฟล์สื่อปัจจุบัน
                 </span>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/25 text-emerald-300 border border-emerald-500/40">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -464,11 +464,11 @@ export default function AdminExtensions({ token, showNotification }) {
                 รูปภาพและไฟล์สื่อที่อัปโหลดใหม่จะถูกส่งไปยังระบบจัดเก็บนี้อัตโนมัติ
                 {activeStorageEngine === 'storage-local' ? (
                   <span className="text-neutral-400 ml-1">
-                    (จัดเก็บไว้ในเซิร์ฟเวอร์หลักของโรงเรียน สามารถเปลี่ยนไปใช้ Cloudflare R2 หรือ AWS S3 ได้เพียงเปิดใช้งานส่วนเสริมด้านล่าง)
+                    (เก็บไว้ในเครื่องเซิร์ฟเวอร์ของโรงเรียน สามารถสลับไปใช้พื้นที่เก็บไฟล์บนคลาวด์ได้จากรายการด้านล่าง)
                   </span>
                 ) : (
                   <span className="text-emerald-300 ml-1">
-                    (จัดเก็บไฟล์บน Cloud Storage ความเร็วสูงและกระจายแคชทั่วโลก)
+                    (จัดเก็บไฟล์บนพื้นที่คลาวด์ที่เชื่อมต่อไว้)
                   </span>
                 )}
               </p>
@@ -501,10 +501,10 @@ export default function AdminExtensions({ token, showNotification }) {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           {[
             { id: 'all', label: 'ทั้งหมด' },
-            { id: 'utility', label: 'วิดเจ็ต & ส่วนเสริม' },
-            { id: 'storage', label: 'ระบบจัดเก็บไฟล์ (Storage)' },
-            { id: 'analytics', label: 'สถิติและการตลาด' },
-            { id: 'seo', label: 'SEO & โซเชียล' },
+            { id: 'utility', label: 'วิดเจ็ตหน้าเว็บ' },
+            { id: 'storage', label: 'ที่เก็บไฟล์' },
+            { id: 'analytics', label: 'สถิติผู้เข้าชม' },
+            { id: 'seo', label: 'การค้นหา & โซเชียล' },
             { id: 'other', label: 'อื่นๆ' },
           ].map((cat) => (
             <button

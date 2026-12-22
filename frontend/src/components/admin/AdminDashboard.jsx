@@ -37,13 +37,17 @@ import {
   Tag,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Home,
   Building2,
   Newspaper,
   Phone,
   GraduationCap,
   Puzzle,
-  Palette
+  Palette,
+  Database,
+  Menu,
+  User
 } from 'lucide-react';
 import AdminExtensions from './AdminExtensions';
 import AdminSchoolDataTab from './AdminSchoolDataTab';
@@ -149,6 +153,34 @@ export default function AdminDashboard({
   const [homepageConfig, setHomepageConfigState] = useState(null);
   const [siteSettings, setSiteSettingsState] = useState(null);
   const [schoolDataSection, setSchoolDataSection] = useState('eservices');
+  const [settingsSection, setSettingsSection] = useState('identity'); // identity | theme | seo | backup | update | account
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const profileMenuRef = useRef(null);
+
+  const isAdmin = !currentUser || !currentUser.role || currentUser.role === 'admin' || currentUser.role === 'administrator';
+
+  const navigateTo = (tab, section = null) => {
+    setActiveTab(tab);
+    if (tab === 'settings' && section) {
+      setSettingsSection(section);
+    }
+    if (tab === 'school_data' && section) {
+      setSchoolDataSection(section);
+    }
+    setProfileMenuOpen(false);
+    setMobileNavOpen(false);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Posts Filters & Pagination
   const [postSearch, setPostSearch] = useState('');
@@ -1028,7 +1060,29 @@ export default function AdminDashboard({
     e.preventDefault();
     setSavingSettings(true);
     try {
-      const updated = await updateSiteSettings(siteSettings, { 'X-Admin-Token': token });
+      // Keep school_profile_json mirrored with top-level identity fields (Single Source of Truth)
+      let payload = { ...siteSettings };
+      try {
+        const existingProfile =
+          siteSettings?.school_profile_json && typeof siteSettings.school_profile_json === 'string'
+            ? JSON.parse(siteSettings.school_profile_json)
+            : {};
+        if (existingProfile && typeof existingProfile === 'object') {
+          payload.school_profile_json = JSON.stringify({
+            ...existingProfile,
+            abbreviation: (siteSettings.school_short_name || '').trim(),
+            schoolFullName: (siteSettings.school_name || '').trim(),
+            subtitle: (siteSettings.school_subtitle || '').trim(),
+            emblem2d: (siteSettings.logo_url || '').trim(),
+            motto: (siteSettings.school_motto || '').trim(),
+            vision: (siteSettings.school_vision || '').trim(),
+          });
+        }
+      } catch {
+        // leave school_profile_json untouched if malformed
+      }
+
+      const updated = await updateSiteSettings(payload, { 'X-Admin-Token': token });
       const savedSettings = updated?.settings || updated;
       setSiteSettingsState(savedSettings);
       onSiteSettingsUpdated?.(savedSettings);
@@ -1297,28 +1351,33 @@ export default function AdminDashboard({
 
       {/* Admin Navbar */}
       <header className="bg-neutral-900 text-white border-b border-neutral-800 sticky top-0 z-30 shadow-md">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+        <div className="w-full px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-sm shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              className="lg:hidden p-2 -ml-1 rounded-xl text-neutral-300 hover:text-white hover:bg-neutral-800 transition cursor-pointer shrink-0"
+              aria-label="เปิดเมนู"
+            >
+              {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+            <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
               {(stats?.school_short_name || stats?.school_name || 'S').charAt(0)}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="font-bold text-xs sm:text-sm tracking-tight text-white truncate max-w-[125px] xs:max-w-[200px] sm:max-w-xs md:max-w-none">
-                  {stats?.school_name || 'School CMS'}
-                </span>
-                <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
-                  {currentUser?.name || currentUser?.username || 'Admin'} ({currentUser?.role || 'admin'})
+                <span className="font-bold text-xs sm:text-sm tracking-tight text-white truncate max-w-[140px] sm:max-w-xs md:max-w-none">
+                  {stats?.school_name || 'ระบบจัดการเว็บไซต์โรงเรียน'}
                 </span>
               </div>
-              <p className="text-[10px] sm:text-[11px] text-neutral-400 truncate hidden xs:block">ระบบบริหารจัดการเว็บไซต์และเนื้อหาหลังบ้าน</p>
+              <p className="text-[10px] sm:text-[11px] text-neutral-400 truncate hidden sm:block">ระบบบริหารจัดการเว็บไซต์โรงเรียน</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               onClick={onViewSite}
-              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer border border-neutral-700"
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer border border-neutral-700"
               title="ดูหน้าเว็บหลัก"
             >
               <Globe className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -1333,151 +1392,194 @@ export default function AdminDashboard({
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-emerald-400' : ''}`} />
             </button>
 
-            <button
-              onClick={onLogout}
-              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-800/50 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
-              title="ออกจากระบบ"
-            >
-              <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">ออกจากระบบ</span>
-            </button>
+            {/* User Profile Dropdown */}
+            <div className="relative" ref={profileMenuRef}>
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((prev) => !prev)}
+                className="flex items-center gap-2 pl-2 pr-2 sm:pr-2.5 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-xs transition cursor-pointer"
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="menu"
+              >
+                <span className="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+                  <User className="w-3.5 h-3.5" />
+                </span>
+                <span className="hidden md:inline font-medium text-neutral-100 max-w-[120px] truncate">
+                  {currentUser?.name || currentUser?.username || 'ผู้ดูแลระบบ'}
+                </span>
+                <ChevronDown className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {profileMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-56 rounded-2xl bg-white text-neutral-800 border border-neutral-200 shadow-xl py-1.5 z-50 overflow-hidden"
+                >
+                  <div className="px-3.5 py-2.5 border-b border-neutral-100">
+                    <p className="text-xs font-bold text-neutral-900 truncate">
+                      {currentUser?.name || currentUser?.username || 'ผู้ดูแลระบบ'}
+                    </p>
+                    <p className="text-[11px] text-neutral-500 mt-0.5">
+                      สิทธิ์การใช้งาน: {isAdmin ? 'ผู้ดูแลระบบ' : 'เจ้าหน้าที่แก้ไขเนื้อหา'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => navigateTo('settings', 'account')}
+                    className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-neutral-700 hover:bg-neutral-50 flex items-center gap-2.5 transition cursor-pointer"
+                  >
+                    <KeyRound className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>เปลี่ยนรหัสผ่านของฉัน</span>
+                  </button>
+                  <div className="my-1 border-t border-neutral-100" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onLogout();
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-red-600 hover:bg-red-50 flex items-center gap-2.5 transition cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4 shrink-0" />
+                    <span>ออกจากระบบ</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-
-        {/* Tab Navigation Menu */}
-        <div className="max-w-7xl mx-auto px-2 sm:px-6 flex overflow-x-auto scrollbar-none border-t border-neutral-800/80">
-          <nav className="flex flex-nowrap lg:flex-wrap items-center gap-1 py-1.5 min-w-max lg:min-w-0">
-            <button
-              onClick={() => setActiveTab('overview')}
-              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                activeTab === 'overview'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-              }`}
-            >
-              <LayoutDashboard className="w-3.5 h-3.5" />
-              <span>ภาพรวม</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('posts')}
-              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                activeTab === 'posts'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>ข่าวสาร ({posts.length})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('pages')}
-              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                activeTab === 'pages'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-              }`}
-            >
-              <Files className="w-3.5 h-3.5" />
-              <span>หน้าเพจ ({pages.length})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('media')}
-              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                activeTab === 'media'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-              }`}
-            >
-              <ImageIcon className="w-3.5 h-3.5" />
-              <span>คลังสื่อ ({mediaList.length})</span>
-            </button>
-
-            {(!currentUser || !currentUser.role || currentUser.role === 'admin' || currentUser.role === 'administrator') && (
-              <button
-                onClick={() => setActiveTab('extensions')}
-                className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                  activeTab === 'extensions'
-                    ? 'bg-emerald-600 text-white'
-                    : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-                }`}
-              >
-                <Puzzle className="w-3.5 h-3.5" />
-                <span>ปลั๊กอิน</span>
-              </button>
-            )}
-
-            <button
-              onClick={() => setActiveTab('customizer')}
-              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                activeTab === 'customizer'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-              }`}
-            >
-              <Sliders className="w-3.5 h-3.5" />
-              <span>ปรับแต่งหน้าแรก</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('school_data')}
-              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                activeTab === 'school_data'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>ข้อมูลโรงเรียน</span>
-            </button>
-
-            {(!currentUser || currentUser.role === 'admin') && (
-              <button
-                onClick={() => setActiveTab('users')}
-                className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                  activeTab === 'users'
-                    ? 'bg-emerald-600 text-white'
-                    : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>ผู้ใช้งาน ({users.length})</span>
-              </button>
-            )}
-
-            {(!currentUser || currentUser.role === 'admin') && (
-              <button
-                onClick={() => setActiveTab('agent_keys')}
-                className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                  activeTab === 'agent_keys'
-                    ? 'bg-emerald-600 text-white'
-                    : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-                }`}
-              >
-                <Bot className="w-3.5 h-3.5" />
-                <span>API Keys ({agentKeys.length})</span>
-              </button>
-            )}
-
-            <button
-              onClick={() => setActiveTab('settings')}
-              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                activeTab === 'settings'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-              }`}
-            >
-              <Settings className="w-3.5 h-3.5" />
-              <span>ตั้งค่า & ธีม</span>
-            </button>
-          </nav>
         </div>
       </header>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 pb-24 md:pb-8">
+      {/* Sidebar + Main Content Shell */}
+      {(() => {
+        const navGroups = [
+          {
+            label: 'เนื้อหาเว็บไซต์',
+            items: [
+              { id: 'overview', label: 'ภาพรวม', icon: LayoutDashboard, active: activeTab === 'overview', onClick: () => navigateTo('overview') },
+              { id: 'posts', label: 'ข่าวสาร', icon: FileText, badge: posts.length, active: activeTab === 'posts', onClick: () => navigateTo('posts') },
+              { id: 'pages', label: 'หน้าเพจ', icon: Files, badge: pages.length, active: activeTab === 'pages', onClick: () => navigateTo('pages') },
+              { id: 'media', label: 'คลังสื่อ', icon: ImageIcon, badge: mediaList.length, active: activeTab === 'media', onClick: () => navigateTo('media') },
+            ],
+          },
+          {
+            label: 'ข้อมูลโรงเรียน',
+            items: [
+              { id: 'school_identity', label: 'ข้อมูลพื้นฐาน & ติดต่อ', icon: Phone, active: activeTab === 'settings' && settingsSection === 'identity', onClick: () => navigateTo('settings', 'identity') },
+              { id: 'school_data', label: 'ประวัติ บุคลากร & บริการ', icon: Building2, active: activeTab === 'school_data', onClick: () => navigateTo('school_data') },
+            ],
+          },
+          {
+            label: 'ตกแต่งหน้าเว็บ',
+            items: [
+              { id: 'customizer', label: 'หน้าแรก', icon: Sliders, active: activeTab === 'customizer', onClick: () => navigateTo('customizer') },
+              { id: 'theme', label: 'สีและธีม', icon: Palette, active: activeTab === 'settings' && settingsSection === 'theme', onClick: () => navigateTo('settings', 'theme') },
+              ...(isAdmin
+                ? [{ id: 'extensions', label: 'ส่วนเสริมหน้าเว็บ', icon: Puzzle, active: activeTab === 'extensions', onClick: () => navigateTo('extensions') }]
+                : []),
+            ],
+          },
+          ...(isAdmin
+            ? [
+                {
+                  label: 'ระบบและความปลอดภัย',
+                  items: [
+                    { id: 'users', label: 'ผู้ใช้งาน & สิทธิ์', icon: Users, badge: users.length, active: activeTab === 'users', onClick: () => navigateTo('users') },
+                    { id: 'seo', label: 'การค้นหาและแชร์', icon: Globe, active: activeTab === 'settings' && settingsSection === 'seo', onClick: () => navigateTo('settings', 'seo') },
+                    { id: 'backup', label: 'สำรองข้อมูล', icon: Database, active: activeTab === 'settings' && settingsSection === 'backup', onClick: () => navigateTo('settings', 'backup') },
+                    { id: 'update', label: 'อัปเดตระบบ', icon: RefreshCw, dot: Boolean(updateInfo?.has_update), active: activeTab === 'settings' && settingsSection === 'update', onClick: () => navigateTo('settings', 'update') },
+                    { id: 'agent_keys', label: 'เชื่อมต่อ AI (ขั้นสูง)', icon: Bot, badge: agentKeys.length, active: activeTab === 'agent_keys', onClick: () => navigateTo('agent_keys') },
+                  ],
+                },
+              ]
+            : []),
+        ];
+
+        const renderNavContent = () => (
+          <nav className="p-3 space-y-5">
+            {navGroups.map((group) => (
+              <div key={group.label}>
+                <div className="px-2.5 mb-1.5 text-[10px] font-bold tracking-wider text-neutral-400 uppercase">
+                  {group.label}
+                </div>
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={item.onClick}
+                        className={`w-full px-2.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition cursor-pointer ${
+                          item.active
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon className={`w-4 h-4 shrink-0 ${item.active ? 'text-white' : 'text-neutral-500'}`} />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.dot && (
+                          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="มีเวอร์ชันใหม่" />
+                        )}
+                        {!item.dot && typeof item.badge === 'number' && (
+                          <span
+                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${
+                              item.active
+                                ? 'bg-white/20 text-white'
+                                : 'bg-neutral-100 text-neutral-500'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+        );
+
+        return (
+          <div className="flex-1 flex w-full min-h-0">
+            {/* Desktop Sidebar */}
+            <aside className="hidden lg:block w-60 shrink-0 bg-white border-r border-neutral-200/80 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto">
+              {renderNavContent()}
+            </aside>
+
+            {/* Mobile Drawer */}
+            {mobileNavOpen && (
+              <div className="lg:hidden fixed inset-0 z-40 flex">
+                <div
+                  className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
+                  onClick={() => setMobileNavOpen(false)}
+                />
+                <aside className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl overflow-y-auto flex flex-col">
+                  <div className="px-4 h-14 border-b border-neutral-200 flex items-center justify-between shrink-0">
+                    <span className="text-xs font-bold text-neutral-900">เมนูจัดการเว็บไซต์</span>
+                    <button
+                      type="button"
+                      onClick={() => setMobileNavOpen(false)}
+                      className="p-1.5 rounded-lg text-neutral-500 hover:bg-neutral-100 cursor-pointer"
+                      aria-label="ปิดเมนู"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex-1 overflow-y-auto">
+                    {renderNavContent()}
+                  </div>
+                </aside>
+              </div>
+            )}
+
+            {/* Main Container */}
+            <main className="flex-1 min-w-0 max-w-6xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 pb-24 md:pb-8">
         {/* Google Drive Token / Connection Alert Banner */}
         {driveStatus?.enabled && driveStatus?.needs_reconnect && (
           <div className="mb-4 sm:mb-6 p-4 rounded-2xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
@@ -1487,10 +1589,10 @@ export default function AdminDashboard({
               </div>
               <div>
                 <h3 className="text-xs sm:text-sm font-bold text-red-900">
-                  การเชื่อมต่อ Google Drive หลุดหรือ Token หมดอายุ (อัปโหลดรูปภาพจะไม่ทำงาน)
+                  การเชื่อมต่อ Google Drive ขาดช่วง (อัปโหลดรูปภาพจะไม่ทำงานชั่วคราว)
                 </h3>
                 <p className="text-[11px] sm:text-xs text-red-700 mt-0.5 break-all">
-                  {driveStatus.error || 'OAuth Refresh Token หมดอายุหรือถูกเพิกถอน (invalid_grant) กรุณากด Re-connect หรือใช้ Service Account JSON'}
+                  {driveStatus.error || 'สิทธิ์การเชื่อมต่อหมดอายุ กรุณากดเชื่อมต่อใหม่อีกครั้ง'}
                 </p>
               </div>
             </div>
@@ -1503,15 +1605,15 @@ export default function AdminDashboard({
                   className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
                 >
                   {reconnectingDrive ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-                  <span>Re-connect Google Drive</span>
+                  <span>เชื่อมต่อ Google Drive ใหม่</span>
                 </button>
               )}
               <button
                 type="button"
-                onClick={() => setActiveTab('extensions')}
+                onClick={() => navigateTo('extensions')}
                 className="px-3 py-2 rounded-xl bg-white hover:bg-neutral-50 border border-red-200 text-red-700 text-xs font-semibold transition cursor-pointer"
               >
-                ตั้งค่า Extensions
+                ตั้งค่าส่วนเสริม
               </button>
             </div>
           </div>
@@ -1520,7 +1622,7 @@ export default function AdminDashboard({
         {/* ================= TAB 1: OVERVIEW ================= */}
         {activeTab === 'overview' && (
           <div className="space-y-4 sm:space-y-6">
-            {updateInfo?.has_update && !dismissUpdateBanner && (!currentUser || currentUser.role === 'admin') && (
+            {updateInfo?.has_update && !dismissUpdateBanner && isAdmin && (
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 shadow-xs">
                 <div className="flex items-start gap-2.5 min-w-0">
                   <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -1530,15 +1632,15 @@ export default function AdminDashboard({
                     </p>
                     <p className="text-[11px] text-amber-800/90">
                       {updateInfo.can_self_update
-                        ? 'สามารถกดอัปเดตได้จากหน้าตั้งค่า ระบบจะสำรองข้อมูลให้อัตโนมัติก่อนอัปเดต'
-                        : 'เปิดหน้าตั้งค่าเพื่อดูบันทึกการเปลี่ยนแปลงและคำสั่งอัปเดตสำหรับโหมด Docker'}
+                        ? 'สามารถกดอัปเดตได้จากเมนูอัปเดตระบบ ระบบจะสำรองข้อมูลให้อัตโนมัติก่อนอัปเดต'
+                        : 'เปิดเมนูอัปเดตระบบเพื่อดูรายละเอียดการเปลี่ยนแปลงและวิธีอัปเดต'}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setActiveTab('settings')}
+                    onClick={() => navigateTo('settings', 'update')}
                     className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer"
                   >
                     ไปหน้าอัปเดต
@@ -1625,18 +1727,18 @@ export default function AdminDashboard({
               </div>
             )}
 
-            {/* Quick Actions & AI Status Banner */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+            {/* Quick Actions & Optional AI Status Card (Admin Only) */}
+            <div className={`grid grid-cols-1 gap-4 sm:gap-6 ${isAdmin ? 'lg:grid-cols-3' : ''}`}>
               {/* Left: Quick Actions */}
-              <div className="lg:col-span-2 bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
+              <div className={`${isAdmin ? 'lg:col-span-2' : ''} bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="text-sm font-bold text-neutral-900">จัดการด่วน (Quick Actions)</h3>
-                    <p className="text-xs text-neutral-500 mt-0.5">เครื่องมือที่ใช้งานบ่อยสำหรับแอดมิน</p>
+                    <h3 className="text-sm font-bold text-neutral-900">ทางลัดใช้งานบ่อย</h3>
+                    <p className="text-xs text-neutral-500 mt-0.5">เลือกงานที่ต้องการจัดการได้ทันที</p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${isAdmin ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}`}>
                   <button
                     onClick={handleOpenCreatePost}
                     className="p-3.5 sm:p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/60 text-emerald-800 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
@@ -1664,7 +1766,7 @@ export default function AdminDashboard({
                   </button>
 
                   <button
-                    onClick={() => setActiveTab('media')}
+                    onClick={() => navigateTo('media')}
                     className="p-3.5 sm:p-4 rounded-xl border border-purple-200 bg-purple-50/50 hover:bg-purple-100/60 text-purple-800 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
                   >
                     <div className="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
@@ -1677,30 +1779,45 @@ export default function AdminDashboard({
                   </button>
 
                   <button
-                    onClick={() => setActiveTab('extensions')}
-                    className="p-3.5 sm:p-4 rounded-xl border border-amber-200 bg-amber-50/50 hover:bg-amber-100/60 text-amber-900 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
+                    onClick={() => navigateTo('settings', 'identity')}
+                    className="p-3.5 sm:p-4 rounded-xl border border-sky-200 bg-sky-50/50 hover:bg-sky-100/60 text-sky-900 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-amber-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
-                      <Puzzle className="w-4 h-4" />
+                    <div className="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
+                      <Phone className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="font-semibold text-xs">ปลั๊กอิน & Storage (Plugins)</div>
-                      <div className="text-[11px] text-amber-700/80 mt-0.5">Cloudflare R2, S3 & ส่วนเสริม</div>
+                      <div className="font-semibold text-xs">ข้อมูลพื้นฐาน & ติดต่อ</div>
+                      <div className="text-[11px] text-sky-700/80 mt-0.5">ชื่อ โลโก้ ที่อยู่ และเบอร์โทร</div>
                     </div>
                   </button>
 
                   <button
-                    onClick={() => setActiveTab('school_data')}
+                    onClick={() => navigateTo('school_data')}
                     className="p-3.5 sm:p-4 rounded-xl border border-teal-200 bg-teal-50/50 hover:bg-teal-100/60 text-teal-900 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
                   >
                     <div className="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
                       <Building2 className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="font-semibold text-xs">ข้อมูลโรงเรียน & บุคลากร</div>
-                      <div className="text-[11px] text-teal-700/80 mt-0.5">E-Service, ทำเนียบครู และประวัติ</div>
+                      <div className="font-semibold text-xs">ประวัติ บุคลากร & บริการ</div>
+                      <div className="text-[11px] text-teal-700/80 mt-0.5">E-Service, ทำเนียบครู และแผนที่ 3D</div>
                     </div>
                   </button>
+
+                  {isAdmin && (
+                    <button
+                      onClick={() => navigateTo('extensions')}
+                      className="p-3.5 sm:p-4 rounded-xl border border-amber-200 bg-amber-50/50 hover:bg-amber-100/60 text-amber-900 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-amber-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
+                        <Puzzle className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-semibold text-xs">ส่วนเสริมหน้าเว็บ</div>
+                        <div className="text-[11px] text-amber-700/80 mt-0.5">ป๊อปอัป แชท ที่เก็บไฟล์ และส่วนเสริม</div>
+                      </div>
+                    </button>
+                  )}
                 </div>
 
                 {/* Recent Posts List */}
@@ -1812,8 +1929,9 @@ export default function AdminDashboard({
                 </div>
               </div>
 
-              {/* Right: AI Agent & MCP Connection Box */}
-              <div className="bg-gradient-to-br from-neutral-900 via-neutral-950 to-emerald-950 text-white rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-md flex flex-col justify-between">
+              {/* Right: AI Agent & MCP Connection Box (Admin Only) */}
+              {isAdmin && (
+                <div className="bg-gradient-to-br from-neutral-900 via-neutral-950 to-emerald-950 text-white rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-md flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-2.5 mb-3">
                     <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30 shrink-0">
@@ -1875,7 +1993,7 @@ export default function AdminDashboard({
                         onClick={() => setActiveTab('agent_keys')}
                         className="text-emerald-400 hover:text-emerald-300 hover:underline cursor-pointer flex items-center gap-1"
                       >
-                        <span>จัดการ API Keys ทั้งหมด</span>
+                        <span>จัดการรหัสเชื่อมต่อ AI</span>
                         <span>&rarr;</span>
                       </button>
                     </div>
@@ -1891,10 +2009,11 @@ export default function AdminDashboard({
                   <span>สถานะการเชื่อมต่อ:</span>
                   <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    พร้อมใช้งาน (Online)
+                    พร้อมใช้งาน
                   </span>
                 </div>
               </div>
+              )}
             </div>
           </div>
         )}
@@ -2537,16 +2656,16 @@ export default function AdminDashboard({
         {/* ================= TAB 5: HOMEPAGE CUSTOMIZER ================= */}
         {activeTab === 'customizer' && (
           <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs max-w-3xl w-full">
-            <h3 className="text-sm font-bold text-neutral-900 mb-1">ปรับแต่งหน้าแรก (Homepage Customizer)</h3>
-            <p className="text-xs text-neutral-500 mb-5 sm:mb-6">แก้ไขข้อความพาดหัว, คำขวัญ, และแถบประกาศด่วนบนหน้าแรกของโรงเรียน</p>
+            <h3 className="text-sm font-bold text-neutral-900 mb-1">ปรับแต่งหน้าแรกเว็บไซต์</h3>
+            <p className="text-xs text-neutral-500 mb-5 sm:mb-6">แก้ไขหัวข้อหลัก ข้อความแนะนำ ปุ่มทางลัด และเลือกเปิด/ปิดแต่ละส่วนของหน้าแรก</p>
 
             {homepageConfig ? (
               <form onSubmit={handleSaveHomepageConfig} className="space-y-4 sm:space-y-5 text-xs">
                 {/* Hero Settings */}
                 <div className="p-3.5 sm:p-4 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-3">
-                  <h4 className="font-bold text-neutral-800 text-xs">ส่วน Hero Banner</h4>
+                  <h4 className="font-bold text-neutral-800 text-xs">ส่วนแบนเนอร์หลักด้านบน</h4>
                   <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">ข้อความป้ายกำกับด้านบน (Badge)</label>
+                    <label className="block font-semibold text-neutral-700 mb-1">ข้อความป้ายสั้นๆ ด้านบนหัวข้อ</label>
                     <input
                       type="text"
                       value={homepageConfig.hero?.badge || ''}
@@ -2561,7 +2680,7 @@ export default function AdminDashboard({
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">หัวข้อหลัก (Heading)</label>
+                    <label className="block font-semibold text-neutral-700 mb-1">หัวข้อหลัก</label>
                     <input
                       type="text"
                       value={homepageConfig.hero?.heading || ''}
@@ -2576,7 +2695,7 @@ export default function AdminDashboard({
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">คำขวัญ / คำบรรยายรอง (Subheading)</label>
+                    <label className="block font-semibold text-neutral-700 mb-1">คำขวัญ / คำบรรยายใต้หัวข้อ</label>
                     <textarea
                       rows="3"
                       value={homepageConfig.hero?.subheading || ''}
@@ -2593,7 +2712,7 @@ export default function AdminDashboard({
                   {/* Hero CTA Buttons */}
                   <div className="pt-2 border-t border-neutral-200/70 grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">ข้อความปุ่มหลัก (Primary CTA)</label>
+                      <label className="block font-semibold text-neutral-700 mb-1">ข้อความปุ่มหลัก</label>
                       <input
                         type="text"
                         placeholder="เข้าสู่ระบบ E-Service"
@@ -2623,7 +2742,7 @@ export default function AdminDashboard({
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">ข้อความปุ่มรอง (Secondary CTA)</label>
+                      <label className="block font-semibold text-neutral-700 mb-1">ข้อความปุ่มรอง</label>
                       <input
                         type="text"
                         placeholder="ข่าวและประกาศล่าสุด"
@@ -2682,7 +2801,7 @@ export default function AdminDashboard({
                         }
                         className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
                       />
-                      <span className="text-neutral-700 font-medium">แสดงป้ายข้อความลอย (Floating Glass Chips) รอบ Hero</span>
+                      <span className="text-neutral-700 font-medium">แสดงป้ายข้อความลอยรอบภาพด้านบน</span>
                     </label>
 
                     {homepageConfig.hero?.show_chips !== false && (() => {
@@ -2770,7 +2889,7 @@ export default function AdminDashboard({
 
                 {/* Announcement Ticker */}
                 <div className="p-3.5 sm:p-4 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-3">
-                  <h4 className="font-bold text-neutral-800 text-xs">แถบประกาศด่วน (News Ticker)</h4>
+                  <h4 className="font-bold text-neutral-800 text-xs">แถบประกาศด่วน</h4>
                   <div>
                     <label className="block font-semibold text-neutral-700 mb-1">ข้อความประกาศวิ่ง</label>
                     <input
@@ -2845,10 +2964,10 @@ export default function AdminDashboard({
               <div>
                 <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
                   <Users className="w-5 h-5 text-emerald-600" />
-                  <span>จัดการผู้ใช้งานระบบ (User Management)</span>
+                  <span>จัดการผู้ใช้งานและสิทธิ์</span>
                 </h3>
                 <p className="text-xs text-neutral-500 mt-0.5">
-                  จัดการบัญชีผู้ดูแลระบบและเจ้าหน้าที่สำหรับเข้าใช้งานระบบหลังบ้าน School CMS
+                  จัดการบัญชีผู้ดูแลระบบและเจ้าหน้าที่สำหรับเข้าใช้งานระบบหลังบ้านของโรงเรียน
                 </p>
               </div>
 
@@ -2871,7 +2990,7 @@ export default function AdminDashboard({
                   รายชื่อผู้ใช้ทั้งหมด ({users.length} บัญชี)
                 </span>
                 <span className="text-[11px] text-neutral-400">
-                  จัดเก็บรหัสผ่านแบบเข้ารหัสความปลอดภัยสูง (bcrypt)
+                  รหัสผ่านถูกเข้ารหัสอย่างปลอดภัย
                 </span>
               </div>
 
@@ -2990,10 +3109,10 @@ export default function AdminDashboard({
               <div>
                 <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
                   <Bot className="w-5 h-5 text-emerald-600" />
-                  <span>API Keys สำหรับ AI Agent (Agent API Keys)</span>
+                  <span>เชื่อมต่อ AI และระบบอัตโนมัติ (ขั้นสูง)</span>
                 </h3>
                 <p className="text-xs text-neutral-500 mt-0.5">
-                  สร้างและเพิกถอน API Key สำหรับเชื่อมต่อ AI Agent, Claude Desktop, Gemini หรือ Script ภายนอก
+                  สำหรับผู้ดูแลระบบเทคนิค ใช้สร้างและเพิกถอนรหัสเชื่อมต่อ (API Key) กับผู้ช่วย AI หรือโปรแกรมภายนอก
                 </p>
               </div>
 
@@ -3178,6 +3297,7 @@ export default function AdminDashboard({
             mediaList={mediaList}
             onMediaUploaded={handleMediaUploadedFromField}
             showNotification={showNotification}
+            onOpenIdentitySettings={() => navigateTo('settings', 'identity')}
           />
         )}
 
@@ -3186,602 +3306,586 @@ export default function AdminDashboard({
           <AdminExtensions token={token} showNotification={showNotification} />
         )}
 
-        {/* ================= TAB 7: SETTINGS & SECURITY ================= */}
-        {activeTab === 'settings' && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-            {/* Site Identity Settings */}
-            <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
-              <h3 className="text-sm font-bold text-neutral-900 mb-1">ข้อมูลอัตลักษณ์ของโรงเรียน</h3>
-              <p className="text-xs text-neutral-500 mb-5">ตั้งค่าชื่อโรงเรียน สังกัด และรูปภาพโลโก้</p>
+        {/* ================= TAB 7: SETTINGS (SPLIT INTO FOCUSED SECTIONS) ================= */}
+        {activeTab === 'settings' && (() => {
+          const settingsTabs = [
+            { id: 'identity', label: 'ข้อมูลพื้นฐาน & ติดต่อ', icon: Phone },
+            { id: 'theme', label: 'สีและธีม', icon: Palette },
+            ...(isAdmin
+              ? [
+                  { id: 'seo', label: 'การค้นหาและแชร์', icon: Globe },
+                  { id: 'backup', label: 'สำรองข้อมูล', icon: Database },
+                  { id: 'update', label: 'อัปเดตระบบ', icon: RefreshCw },
+                ]
+              : []),
+            { id: 'account', label: 'เปลี่ยนรหัสผ่าน', icon: KeyRound },
+          ];
 
-              {siteSettings ? (
-                <form onSubmit={handleSaveSiteSettings} className="space-y-4 text-xs">
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">ชื่อโรงเรียน (ภาษาไทย)</label>
-                    <input
-                      type="text"
-                      value={siteSettings.school_name || ''}
-                      onChange={(e) => setSiteSettingsState({ ...siteSettings, school_name: e.target.value })}
-                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                    />
-                  </div>
+          const effectiveSection =
+            !isAdmin && ['seo', 'backup', 'update'].includes(settingsSection)
+              ? 'identity'
+              : settingsSection;
 
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">ชื่อโรงเรียน (ภาษาอังกฤษ)</label>
-                    <input
-                      type="text"
-                      value={siteSettings.school_name_en || ''}
-                      onChange={(e) => setSiteSettingsState({ ...siteSettings, school_name_en: e.target.value })}
-                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                    />
-                  </div>
+          return (
+            <div className="space-y-4 sm:space-y-5 max-w-4xl">
+              {/* Sub-tab Strip */}
+              <div className="bg-white rounded-2xl p-2 border border-neutral-200/80 shadow-xs flex flex-wrap gap-1.5">
+                {settingsTabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const active = effectiveSection === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setSettingsSection(tab.id)}
+                      className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                        active
+                          ? 'bg-neutral-900 text-white shadow-xs'
+                          : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">อักษรย่อโรงเรียน (ไม่บังคับ)</label>
-                    <input
-                      type="text"
-                      value={siteSettings.school_short_name || ''}
-                      placeholder="เช่น ส.ก., ร.ร.ต."
-                      onChange={(e) => setSiteSettingsState({ ...siteSettings, school_short_name: e.target.value })}
-                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                    />
-                  </div>
+              {/* Section: Identity & Contact */}
+              {effectiveSection === 'identity' && (
+                <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
+                  <h3 className="text-sm sm:text-base font-bold text-neutral-900 mb-1">ข้อมูลพื้นฐานและการติดต่อโรงเรียน</h3>
+                  <p className="text-xs text-neutral-500 mb-5">ชื่อโรงเรียน สังกัด โลโก้ ที่อยู่ และช่องทางติดต่อที่แสดงบนหน้าเว็บไซต์</p>
 
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">สังกัด / หน่วยงานต้นสังกัด</label>
-                    <input
-                      type="text"
-                      value={siteSettings.school_subtitle || ''}
-                      onChange={(e) => setSiteSettingsState({ ...siteSettings, school_subtitle: e.target.value })}
-                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                    />
-                  </div>
+                  {siteSettings ? (
+                    <form onSubmit={handleSaveSiteSettings} className="space-y-5 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block font-semibold text-neutral-700 mb-1">ชื่อโรงเรียน (ภาษาไทย)</label>
+                          <input
+                            type="text"
+                            value={siteSettings.school_name || ''}
+                            onChange={(e) => setSiteSettingsState({ ...siteSettings, school_name: e.target.value })}
+                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                          />
+                        </div>
 
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">สังกัดแบบสั้น (แสดงบนแถบเมนูด้านบน)</label>
-                    <input
-                      type="text"
-                      value={siteSettings.school_subtitle_short || ''}
-                      placeholder="เช่น สพม. / สพป. / อำเภอ"
-                      onChange={(e) => setSiteSettingsState({ ...siteSettings, school_subtitle_short: e.target.value })}
-                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                    />
-                  </div>
+                        <div>
+                          <label className="block font-semibold text-neutral-700 mb-1">ชื่อโรงเรียน (ภาษาอังกฤษ)</label>
+                          <input
+                            type="text"
+                            value={siteSettings.school_name_en || ''}
+                            onChange={(e) => setSiteSettingsState({ ...siteSettings, school_name_en: e.target.value })}
+                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                          />
+                        </div>
 
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">คำขวัญโรงเรียน</label>
-                    <input
-                      type="text"
-                      value={siteSettings.school_motto || ''}
-                      onChange={(e) => setSiteSettingsState({ ...siteSettings, school_motto: e.target.value })}
-                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                    />
-                  </div>
+                        <div>
+                          <label className="block font-semibold text-neutral-700 mb-1">อักษรย่อโรงเรียน (ไม่บังคับ)</label>
+                          <input
+                            type="text"
+                            value={siteSettings.school_short_name || ''}
+                            placeholder="เช่น ส.ก., ร.ร.ต."
+                            onChange={(e) => setSiteSettingsState({ ...siteSettings, school_short_name: e.target.value })}
+                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                          />
+                        </div>
 
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">วิสัยทัศน์โรงเรียน</label>
-                    <textarea
-                      rows={2}
-                      value={siteSettings.school_vision || ''}
-                      onChange={(e) => setSiteSettingsState({ ...siteSettings, school_vision: e.target.value })}
-                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
-                    />
-                  </div>
+                        <div>
+                          <label className="block font-semibold text-neutral-700 mb-1">สังกัดแบบสั้น (แถบเมนูด้านบน)</label>
+                          <input
+                            type="text"
+                            value={siteSettings.school_subtitle_short || ''}
+                            placeholder="เช่น สพม. / สพป. / อำเภอ"
+                            onChange={(e) => setSiteSettingsState({ ...siteSettings, school_subtitle_short: e.target.value })}
+                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                          />
+                        </div>
+                      </div>
 
-                  <AdminImagePickerField
-                    label="URL โลโก้โรงเรียน"
-                    value={siteSettings.logo_url || ''}
-                    onChange={(url) => setSiteSettingsState({ ...siteSettings, logo_url: url })}
-                    token={token}
-                    mediaList={mediaList}
-                    onMediaUploaded={handleMediaUploadedFromField}
-                    showNotification={showNotification}
-                  />
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">สังกัด / หน่วยงานต้นสังกัด</label>
+                        <input
+                          type="text"
+                          value={siteSettings.school_subtitle || ''}
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_subtitle: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        />
+                      </div>
 
-                  <AdminImagePickerField
-                    label="URL ไอคอน Favicon"
-                    value={siteSettings.favicon_url || ''}
-                    onChange={(url) => setSiteSettingsState({ ...siteSettings, favicon_url: url })}
-                    token={token}
-                    mediaList={mediaList}
-                    onMediaUploaded={handleMediaUploadedFromField}
-                    showNotification={showNotification}
-                  />
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">คำขวัญโรงเรียน</label>
+                        <input
+                          type="text"
+                          value={siteSettings.school_motto || ''}
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_motto: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        />
+                      </div>
 
-                  {/* School Color Theme Section */}
-                  <div className="pt-4 border-t border-neutral-200/80 space-y-3">
-                    <div>
-                      <h4 className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
-                        <Palette className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>สีประจำโรงเรียน & ธีมเว็บไซต์</span>
-                      </h4>
-                      <p className="text-[11px] text-neutral-500 mt-0.5">
-                        คลิกเลือกชุดสีเพื่อดูตัวอย่างทันที (กดบันทึกเพื่อยืนยันใช้งานกับผู้เข้าชมทุกคน)
-                      </p>
-                    </div>
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">วิสัยทัศน์โรงเรียน</label>
+                        <textarea
+                          rows={2}
+                          value={siteSettings.school_vision || ''}
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_vision: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
+                        />
+                      </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {THEME_PRESETS.map((preset) => {
-                        const active = (siteSettings.theme_preset || 'emerald') === preset.id;
-                        return (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                        <AdminImagePickerField
+                          label="โลโก้โรงเรียน"
+                          value={siteSettings.logo_url || ''}
+                          onChange={(url) => setSiteSettingsState({ ...siteSettings, logo_url: url })}
+                          token={token}
+                          mediaList={mediaList}
+                          onMediaUploaded={handleMediaUploadedFromField}
+                          showNotification={showNotification}
+                        />
+
+                        <AdminImagePickerField
+                          label="ไอคอนหน้าเว็บ (แสดงบนแท็บเบราว์เซอร์)"
+                          value={siteSettings.favicon_url || ''}
+                          onChange={(url) => setSiteSettingsState({ ...siteSettings, favicon_url: url })}
+                          token={token}
+                          mediaList={mediaList}
+                          onMediaUploaded={handleMediaUploadedFromField}
+                          showNotification={showNotification}
+                        />
+                      </div>
+
+                      {/* Contact & Location */}
+                      <div className="pt-4 border-t border-neutral-200/80 space-y-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h4 className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
+                              <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>ข้อมูลการติดต่อและที่ตั้งโรงเรียน</span>
+                            </h4>
+                            <p className="text-[11px] text-neutral-500 mt-0.5">
+                              แสดงในหน้าติดต่อเรา ส่วนท้ายเว็บไซต์ และแผนที่นำทาง
+                            </p>
+                          </div>
                           <button
-                            key={preset.id}
                             type="button"
-                            onClick={() => {
-                              setSiteSettingsState({
-                                ...siteSettings,
-                                theme_preset: preset.id,
-                                theme_primary_color: preset.primaryHex,
-                                theme_secondary_color: preset.secondaryHex,
-                              });
-                              applySchoolTheme(
-                                {
-                                  preset: preset.id,
-                                  primaryColor: preset.primaryHex,
-                                  secondaryColor: preset.secondaryHex,
-                                },
-                                { persist: false }
-                              );
-                            }}
-                            className={`p-2 rounded-xl border text-left transition cursor-pointer flex items-center gap-2 ${
-                              active
-                                ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-500/20'
-                                : 'border-neutral-200 bg-neutral-50 hover:bg-white'
-                            }`}
+                            onClick={() => navigateTo('school_data', 'map')}
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold transition cursor-pointer shrink-0"
                           >
-                            <span
-                              className="w-5 h-5 rounded-full shrink-0 border border-black/10"
-                              style={{
-                                background: `linear-gradient(135deg, ${preset.swatch} 50%, ${preset.secondarySwatch} 50%)`,
-                              }}
-                            />
-                            <span className="text-[10px] font-semibold text-neutral-800 leading-tight truncate">
-                              {preset.name.split(' (')[0]}
-                            </span>
+                            จัดการแผนที่โรงเรียน 3D →
                           </button>
-                        );
-                      })}
-                    </div>
+                        </div>
 
-                    {/* Custom Hex Pickers */}
-                    <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-2.5">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="theme_preset_custom"
-                          checked={siteSettings.theme_preset === 'custom'}
-                          onChange={() => {
-                            const p = siteSettings.theme_primary_color || '#059669';
-                            const s = siteSettings.theme_secondary_color || '#0D9488';
-                            setSiteSettingsState({ ...siteSettings, theme_preset: 'custom' });
-                            applySchoolTheme({ preset: 'custom', primaryColor: p, secondaryColor: s }, { persist: false });
-                          }}
-                        />
-                        <span className="font-semibold text-neutral-700">กำหนดสีประจำโรงเรียนเอง (Custom Hex)</span>
-                      </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="color"
-                            value={/^#[0-9a-fA-F]{6}$/.test(siteSettings.theme_primary_color || '') ? siteSettings.theme_primary_color : '#059669'}
-                            onChange={(e) => {
-                              const val = e.target.value.toUpperCase();
-                              const sec = siteSettings.theme_secondary_color || val;
-                              setSiteSettingsState({
-                                ...siteSettings,
-                                theme_preset: 'custom',
-                                theme_primary_color: val,
-                              });
-                              applySchoolTheme({ preset: 'custom', primaryColor: val, secondaryColor: sec }, { persist: false });
-                            }}
-                            className="w-9 h-8 rounded-lg border border-neutral-200 cursor-pointer bg-white"
-                          />
-                          <input
-                            type="text"
-                            value={siteSettings.theme_primary_color || '#059669'}
-                            placeholder="#059669"
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setSiteSettingsState({
-                                ...siteSettings,
-                                theme_preset: 'custom',
-                                theme_primary_color: val,
-                              });
-                              if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
-                                applySchoolTheme(
-                                  {
-                                    preset: 'custom',
-                                    primaryColor: val.trim(),
-                                    secondaryColor: siteSettings.theme_secondary_color || val.trim(),
-                                  },
-                                  { persist: false }
-                                );
-                              }
-                            }}
-                            className="flex-1 py-1.5 px-2.5 bg-white rounded-lg border border-neutral-200 text-xs font-mono outline-none focus:border-emerald-500"
+                        <div>
+                          <label className="block font-semibold text-neutral-700 mb-1">ที่อยู่สถานศึกษา</label>
+                          <textarea
+                            rows={2}
+                            value={siteSettings.school_address || ''}
+                            placeholder="เลขที่ ... ตำบล ... อำเภอ ... จังหวัด ..."
+                            onChange={(e) => setSiteSettingsState({ ...siteSettings, school_address: e.target.value })}
+                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
                           />
                         </div>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="color"
-                            value={/^#[0-9a-fA-F]{6}$/.test(siteSettings.theme_secondary_color || '') ? siteSettings.theme_secondary_color : '#0D9488'}
-                            onChange={(e) => {
-                              const val = e.target.value.toUpperCase();
-                              const pri = siteSettings.theme_primary_color || val;
-                              setSiteSettingsState({
-                                ...siteSettings,
-                                theme_preset: 'custom',
-                                theme_secondary_color: val,
-                              });
-                              applySchoolTheme({ preset: 'custom', primaryColor: pri, secondaryColor: val }, { persist: false });
-                            }}
-                            className="w-9 h-8 rounded-lg border border-neutral-200 cursor-pointer bg-white"
-                          />
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block font-semibold text-neutral-700 mb-1">หมายเหตุที่อยู่ (ไม่บังคับ)</label>
+                            <input
+                              type="text"
+                              value={siteSettings.school_address_note || ''}
+                              onChange={(e) => setSiteSettingsState({ ...siteSettings, school_address_note: e.target.value })}
+                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-neutral-700 mb-1">ขนาดพื้นที่โรงเรียน (ไม่บังคับ)</label>
+                            <input
+                              type="text"
+                              value={siteSettings.school_campus_label || ''}
+                              placeholder="เช่น พื้นที่ 32 ไร่"
+                              onChange={(e) => setSiteSettingsState({ ...siteSettings, school_campus_label: e.target.value })}
+                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block font-semibold text-neutral-700 mb-1">หมายเลขโทรศัพท์</label>
+                            <input
+                              type="text"
+                              value={siteSettings.school_phone || ''}
+                              placeholder="0-xxxx-xxxx"
+                              onChange={(e) => setSiteSettingsState({ ...siteSettings, school_phone: e.target.value })}
+                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-neutral-700 mb-1">อีเมลติดต่อ</label>
+                            <input
+                              type="email"
+                              value={siteSettings.school_email || ''}
+                              placeholder="contact@myschool.ac.th"
+                              onChange={(e) => setSiteSettingsState({ ...siteSettings, school_email: e.target.value })}
+                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block font-semibold text-neutral-700 mb-1">เว็บไซต์ทางการ</label>
+                            <input
+                              type="text"
+                              value={siteSettings.school_website || ''}
+                              placeholder="https://www.myschool.ac.th"
+                              onChange={(e) => setSiteSettingsState({ ...siteSettings, school_website: e.target.value })}
+                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-neutral-700 mb-1">เวลาทำการ</label>
+                            <input
+                              type="text"
+                              value={siteSettings.school_office_hours || ''}
+                              placeholder="จันทร์ – ศุกร์: 08:30 – 16:30 น."
+                              onChange={(e) => setSiteSettingsState({ ...siteSettings, school_office_hours: e.target.value })}
+                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-neutral-700 mb-1">คำค้นหาสำหรับ Google Maps</label>
                           <input
                             type="text"
-                            value={siteSettings.theme_secondary_color || '#0D9488'}
-                            placeholder="#0D9488"
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setSiteSettingsState({
-                                ...siteSettings,
-                                theme_preset: 'custom',
-                                theme_secondary_color: val,
-                              });
-                              if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
-                                applySchoolTheme(
-                                  {
-                                    preset: 'custom',
-                                    primaryColor: siteSettings.theme_primary_color || val.trim(),
-                                    secondaryColor: val.trim(),
-                                  },
-                                  { persist: false }
-                                );
-                              }
-                            }}
-                            className="flex-1 py-1.5 px-2.5 bg-white rounded-lg border border-neutral-200 text-xs font-mono outline-none focus:border-emerald-500"
+                            value={siteSettings.school_map_query || ''}
+                            placeholder="เช่น ชื่อโรงเรียน อำเภอ จังหวัด"
+                            onChange={(e) => setSiteSettingsState({ ...siteSettings, school_map_query: e.target.value })}
+                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-neutral-700 mb-1">รายละเอียดเส้นทางการเดินทาง</label>
+                          <textarea
+                            rows={2}
+                            value={siteSettings.school_directions || ''}
+                            onChange={(e) => setSiteSettingsState({ ...siteSettings, school_directions: e.target.value })}
+                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
                           />
                         </div>
                       </div>
-                    </div>
-                  </div>
 
-                  {/* Contact & Location Section */}
-                  <div className="pt-4 border-t border-neutral-200/80 space-y-3">
-                    <div>
-                      <h4 className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
-                        <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>ข้อมูลการติดต่อ & แผนที่โรงเรียน</span>
-                      </h4>
-                      <p className="text-[11px] text-neutral-500 mt-0.5">
-                        แสดงในหน้าติดต่อเรา ท้ายเว็บไซต์ (Footer) และแผนที่ Google Maps
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">ที่อยู่สถานศึกษา</label>
-                      <textarea
-                        rows={2}
-                        value={siteSettings.school_address || ''}
-                        placeholder="เลขที่ ... ตำบล ... อำเภอ ... จังหวัด ..."
-                        onChange={(e) => setSiteSettingsState({ ...siteSettings, school_address: e.target.value })}
-                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block font-semibold text-neutral-700 mb-1">หมายเหตุที่อยู่ (ไม่บังคับ)</label>
-                        <input
-                          type="text"
-                          value={siteSettings.school_address_note || ''}
-                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_address_note: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-neutral-700 mb-1">ป้ายพื้นที่โรงเรียน (ไม่บังคับ)</label>
-                        <input
-                          type="text"
-                          value={siteSettings.school_campus_label || ''}
-                          placeholder="เช่น Campus 32 ไร่"
-                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_campus_label: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block font-semibold text-neutral-700 mb-1">หมายเลขโทรศัพท์</label>
-                        <input
-                          type="text"
-                          value={siteSettings.school_phone || ''}
-                          placeholder="0-xxxx-xxxx"
-                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_phone: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-neutral-700 mb-1">อีเมลติดต่อ</label>
-                        <input
-                          type="email"
-                          value={siteSettings.school_email || ''}
-                          placeholder="contact@myschool.ac.th"
-                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_email: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block font-semibold text-neutral-700 mb-1">เว็บไซต์ทางการ</label>
-                        <input
-                          type="text"
-                          value={siteSettings.school_website || ''}
-                          placeholder="https://www.myschool.ac.th"
-                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_website: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-neutral-700 mb-1">เวลาทำการ</label>
-                        <input
-                          type="text"
-                          value={siteSettings.school_office_hours || ''}
-                          placeholder="จันทร์ – ศุกร์: 08:30 – 16:30 น."
-                          onChange={(e) => setSiteSettingsState({ ...siteSettings, school_office_hours: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">คำค้นหาสำหรับ Google Maps</label>
-                      <input
-                        type="text"
-                        value={siteSettings.school_map_query || ''}
-                        placeholder="เช่น ชื่อโรงเรียน อำเภอ จังหวัด"
-                        onChange={(e) => setSiteSettingsState({ ...siteSettings, school_map_query: e.target.value })}
-                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">รายละเอียดเส้นทางการเดินทาง</label>
-                      <textarea
-                        rows={2}
-                        value={siteSettings.school_directions || ''}
-                        onChange={(e) => setSiteSettingsState({ ...siteSettings, school_directions: e.target.value })}
-                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
-                      />
-                    </div>
-                  </div>
-
-                  {/* SEO & Open Graph Section */}
-                  <div className="pt-4 border-t border-neutral-200/80 space-y-4">
-                    <div>
-                      <h4 className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
-                        <Globe className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>การตั้งค่า SEO & Social Sharing (Open Graph)</span>
-                      </h4>
-                      <p className="text-[11px] text-neutral-500 mt-0.5">
-                        ปรับแต่งข้อมูลที่จะปรากฏบนผลการค้นหา Google และภาพตัวอย่างเมื่อแชร์ลิงก์บน Facebook, LINE, Discord
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">SEO Title (พาดหัวเว็บไซต์สำหรับ Google & โซเชียล)</label>
-                      <input
-                        type="text"
-                        value={siteSettings.seo_title || ''}
-                        placeholder="เช่น โรงเรียนตัวอย่าง – ระบบเว็บไซต์สถานศึกษา"
-                        onChange={(e) => setSiteSettingsState({ ...siteSettings, seo_title: e.target.value })}
-                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">SEO Meta Description (คำอธิบายเว็บไซต์ย่อ)</label>
-                      <textarea
-                        rows={2}
-                        value={siteSettings.seo_description || ''}
-                        placeholder="คำอธิบายสั้นๆ แนะนำโรงเรียน จะปรากฏใต้ชื่อเว็บในหน้าค้นหา Google"
-                        onChange={(e) => setSiteSettingsState({ ...siteSettings, seo_description: e.target.value })}
-                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">SEO Keywords (คำค้นหาหลัก คั่นด้วยเครื่องหมายจุลภาค)</label>
-                      <input
-                        type="text"
-                        value={siteSettings.seo_keywords || ''}
-                        placeholder="เช่น โรงเรียน, สถานศึกษา, ข่าวสารการศึกษา, E-Service"
-                        onChange={(e) => setSiteSettingsState({ ...siteSettings, seo_keywords: e.target.value })}
-                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                      />
-                    </div>
-
-                    <AdminImagePickerField
-                      label="URL ภาพพรีวิวเริ่มต้น (Default Open Graph Image)"
-                      value={siteSettings.og_default_image || ''}
-                      onChange={(url) => setSiteSettingsState({ ...siteSettings, og_default_image: url })}
-                      placeholder="/images/placeholder-news.svg"
-                      previewShape="banner"
-                      token={token}
-                      mediaList={mediaList}
-                      onMediaUploaded={handleMediaUploadedFromField}
-                      showNotification={showNotification}
-                    />
-
-                    <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">Google Search Console Verification Tag</label>
-                      <input
-                        type="text"
-                        value={siteSettings.google_site_verification || ''}
-                        placeholder="เช่น google-site-verification token หรือ meta content code"
-                        onChange={(e) => setSiteSettingsState({ ...siteSettings, google_site_verification: e.target.value })}
-                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                      />
-                    </div>
-
-                    {/* Sitemap & Robots.txt links */}
-                    <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600">
-                      <span className="font-medium text-neutral-700">เครื่องมือสำหรับ Search Engine Crawler:</span>
-                      <div className="flex items-center gap-3">
-                        <a
-                          href="/sitemap.xml"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-emerald-700 hover:text-emerald-800 underline inline-flex items-center gap-1 font-semibold"
+                      <div className="flex justify-end pt-2 border-t border-neutral-100">
+                        <button
+                          type="submit"
+                          disabled={savingSettings}
+                          className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
                         >
-                          <FileText className="w-3 h-3" />
-                          <span>sitemap.xml</span>
-                        </a>
-                        <a
-                          href="/robots.txt"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-emerald-700 hover:text-emerald-800 underline inline-flex items-center gap-1 font-semibold"
-                        >
-                          <FileText className="w-3 h-3" />
-                          <span>robots.txt</span>
-                        </a>
+                          <Save className="w-3.5 h-3.5" />
+                          <span>{savingSettings ? 'กำลังบันทึก...' : 'บันทึกข้อมูลโรงเรียน'}</span>
+                        </button>
                       </div>
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end pt-2">
-                    <button
-                      type="submit"
-                      disabled={savingSettings}
-                      className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>{savingSettings ? 'กำลังบันทึก...' : 'บันทึกข้อมูลโรงเรียนและ SEO'}</span>
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <div className="text-center py-8 text-xs text-neutral-400">กำลังโหลด...</div>
+                    </form>
+                  ) : (
+                    <div className="text-center py-8 text-xs text-neutral-400">กำลังโหลด...</div>
+                  )}
+                </div>
               )}
-            </div>
 
-            {/* Change Password & Security */}
-            <div className="space-y-4 sm:space-y-6">
-              {/* Plugins & Storage Extension Shortcut Card */}
-              <div className="bg-gradient-to-br from-neutral-900 to-neutral-800 rounded-2xl p-4 sm:p-5 text-white border border-neutral-700/80 shadow-xs">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/30">
-                      <Puzzle className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-white">ปลั๊กอินและส่วนเสริมระบบ (Plugins & Storage)</h4>
-                      <p className="text-[11px] text-neutral-300 mt-0.5">
-                        ติดตั้งส่วนเสริม, เชื่อมต่อ Cloud Storage (Cloudflare R2, AWS S3, MinIO), สถิติ และ SEO
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-3 pt-3 border-t border-neutral-700/60 flex items-center justify-between">
-                  <span className="text-[11px] text-neutral-400">ระบบจัดเก็บไฟล์และ Extensions</span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('extensions')}
-                    className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-xs"
-                  >
-                    <span>เปิดหน้าปลั๊กอิน (Plugins)</span>
-                    <span>→</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
-                <div className="flex items-center gap-2 mb-1">
-                  <Key className="w-4 h-4 text-emerald-600" />
-                  <h3 className="text-sm font-bold text-neutral-900">
-                    เปลี่ยนรหัสผ่านผู้ใช้งาน ({currentUser?.name || currentUser?.username || 'ผู้ดูแลระบบ'})
+              {/* Section: School Color Theme */}
+              {effectiveSection === 'theme' && (
+                <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
+                  <h3 className="text-sm sm:text-base font-bold text-neutral-900 mb-1 flex items-center gap-2">
+                    <Palette className="w-4 h-4 text-emerald-600" />
+                    <span>สีประจำโรงเรียน & ธีมเว็บไซต์</span>
                   </h3>
+                  <p className="text-xs text-neutral-500 mb-5">
+                    คลิกเลือกชุดสีเพื่อดูตัวอย่างทันที แล้วกด “บันทึกสีและธีม” เพื่อใช้งานกับผู้เข้าชมทุกคน
+                  </p>
+
+                  {siteSettings ? (
+                    <form onSubmit={handleSaveSiteSettings} className="space-y-4 text-xs">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        {THEME_PRESETS.map((preset) => {
+                          const active = (siteSettings.theme_preset || 'emerald') === preset.id;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => {
+                                setSiteSettingsState({
+                                  ...siteSettings,
+                                  theme_preset: preset.id,
+                                  theme_primary_color: preset.primaryHex,
+                                  theme_secondary_color: preset.secondaryHex,
+                                });
+                                applySchoolTheme(
+                                  {
+                                    preset: preset.id,
+                                    primaryColor: preset.primaryHex,
+                                    secondaryColor: preset.secondaryHex,
+                                  },
+                                  { persist: false }
+                                );
+                              }}
+                              className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-center gap-2.5 ${
+                                active
+                                  ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-500/20'
+                                  : 'border-neutral-200 bg-neutral-50 hover:bg-white'
+                              }`}
+                            >
+                              <span
+                                className="w-6 h-6 rounded-full shrink-0 border border-black/10"
+                                style={{
+                                  background: `linear-gradient(135deg, ${preset.swatch} 50%, ${preset.secondarySwatch} 50%)`,
+                                }}
+                              />
+                              <span className="text-[11px] font-semibold text-neutral-800 leading-tight truncate">
+                                {preset.name.split(' (')[0]}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-3">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="theme_preset_custom"
+                            checked={siteSettings.theme_preset === 'custom'}
+                            onChange={() => {
+                              const p = siteSettings.theme_primary_color || '#059669';
+                              const s = siteSettings.theme_secondary_color || '#0D9488';
+                              setSiteSettingsState({ ...siteSettings, theme_preset: 'custom' });
+                              applySchoolTheme({ preset: 'custom', primaryColor: p, secondaryColor: s }, { persist: false });
+                            }}
+                          />
+                          <span className="font-semibold text-neutral-700">เลือกสีประจำโรงเรียนเอง</span>
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <span className="text-[11px] text-neutral-500">สีหลัก</span>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="color"
+                                value={/^#[0-9a-fA-F]{6}$/.test(siteSettings.theme_primary_color || '') ? siteSettings.theme_primary_color : '#059669'}
+                                onChange={(e) => {
+                                  const val = e.target.value.toUpperCase();
+                                  const sec = siteSettings.theme_secondary_color || val;
+                                  setSiteSettingsState({
+                                    ...siteSettings,
+                                    theme_preset: 'custom',
+                                    theme_primary_color: val,
+                                  });
+                                  applySchoolTheme({ preset: 'custom', primaryColor: val, secondaryColor: sec }, { persist: false });
+                                }}
+                                className="w-10 h-9 rounded-lg border border-neutral-200 cursor-pointer bg-white"
+                              />
+                              <input
+                                type="text"
+                                value={siteSettings.theme_primary_color || '#059669'}
+                                placeholder="#059669"
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setSiteSettingsState({
+                                    ...siteSettings,
+                                    theme_preset: 'custom',
+                                    theme_primary_color: val,
+                                  });
+                                  if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+                                    applySchoolTheme(
+                                      {
+                                        preset: 'custom',
+                                        primaryColor: val.trim(),
+                                        secondaryColor: siteSettings.theme_secondary_color || val.trim(),
+                                      },
+                                      { persist: false }
+                                    );
+                                  }
+                                }}
+                                className="flex-1 py-2 px-2.5 bg-white rounded-lg border border-neutral-200 text-xs font-mono outline-none focus:border-emerald-500"
+                              />
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <span className="text-[11px] text-neutral-500">สีรอง</span>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="color"
+                                value={/^#[0-9a-fA-F]{6}$/.test(siteSettings.theme_secondary_color || '') ? siteSettings.theme_secondary_color : '#0D9488'}
+                                onChange={(e) => {
+                                  const val = e.target.value.toUpperCase();
+                                  const pri = siteSettings.theme_primary_color || val;
+                                  setSiteSettingsState({
+                                    ...siteSettings,
+                                    theme_preset: 'custom',
+                                    theme_secondary_color: val,
+                                  });
+                                  applySchoolTheme({ preset: 'custom', primaryColor: pri, secondaryColor: val }, { persist: false });
+                                }}
+                                className="w-10 h-9 rounded-lg border border-neutral-200 cursor-pointer bg-white"
+                              />
+                              <input
+                                type="text"
+                                value={siteSettings.theme_secondary_color || '#0D9488'}
+                                placeholder="#0D9488"
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setSiteSettingsState({
+                                    ...siteSettings,
+                                    theme_preset: 'custom',
+                                    theme_secondary_color: val,
+                                  });
+                                  if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+                                    applySchoolTheme(
+                                      {
+                                        preset: 'custom',
+                                        primaryColor: siteSettings.theme_primary_color || val.trim(),
+                                        secondaryColor: val.trim(),
+                                      },
+                                      { persist: false }
+                                    );
+                                  }
+                                }}
+                                className="flex-1 py-2 px-2.5 bg-white rounded-lg border border-neutral-200 text-xs font-mono outline-none focus:border-emerald-500"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end pt-2 border-t border-neutral-100">
+                        <button
+                          type="submit"
+                          disabled={savingSettings}
+                          className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>{savingSettings ? 'กำลังบันทึก...' : 'บันทึกสีและธีม'}</span>
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="text-center py-8 text-xs text-neutral-400">กำลังโหลด...</div>
+                  )}
                 </div>
-                <p className="text-xs text-neutral-500 mb-5">เพื่อความปลอดภัย แนะนำให้เปลี่ยนรหัสผ่านเป็นประจำ</p>
-
-                <form onSubmit={handleChangePassword} className="space-y-3.5 text-xs">
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">รหัสผ่านปัจจุบัน</label>
-                    <input
-                      type="password"
-                      value={oldPassword}
-                      onChange={(e) => setOldPassword(e.target.value)}
-                      placeholder="กรอกรหัสผ่านปัจจุบัน..."
-                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
-                    <input
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="กรอกรหัสผ่านใหม่..."
-                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">ยืนยันรหัสผ่านใหม่</label>
-                    <input
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="กรอกรหัสผ่านใหม่อีกครั้ง..."
-                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                    />
-                  </div>
-
-                  <div className="flex justify-end pt-2">
-                    <button
-                      type="submit"
-                      disabled={passwordLoading}
-                      className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
-                    >
-                      <Key className="w-3.5 h-3.5" />
-                      <span>{passwordLoading ? 'กำลังเปลี่ยนรหัสผ่าน...' : 'เปลี่ยนรหัสผ่าน'}</span>
-                    </button>
-                  </div>
-                </form>
-              </div>
-
-              {/* Security Hint Box */}
-              <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-amber-900 text-xs space-y-1.5">
-                <div className="flex items-center gap-1.5 font-bold text-amber-800">
-                  <ShieldAlert className="w-4 h-4 shrink-0" />
-                  <span>คำแนะนำด้านความปลอดภัย</span>
-                </div>
-                <p className="text-[11px] leading-relaxed text-amber-800/90">
-                  หากท่านต้องการเปิดสิทธิ์ให้ AI Agent เข้ามาทำงานร่วมกัน สามารถให้ AI Agent ยิงคำขอผ่าน API พร้อม Header{' '}
-                  <code className="font-mono bg-amber-100/80 px-1 py-0.5 rounded text-amber-950">
-                    X-Agent-Key
-                  </code>{' '}
-                  โดยไม่ต้องเปิดเผยรหัสผ่านแอดมิน
-                </p>
-              </div>
-
-              {/* System Update (WordPress-style check & one-click binary update) */}
-              {(!currentUser || currentUser.role === 'admin') && (
-                <AdminUpdateCard
-                  token={token}
-                  showNotification={showNotification}
-                  updateInfo={updateInfo}
-                  onUpdateInfoChange={setUpdateInfo}
-                />
               )}
 
-              {/* JSON Backup Export & Import (Admin Only) */}
-              {(!currentUser || currentUser.role === 'admin') && (
+              {/* Section: SEO & Social Sharing (Admin Only) */}
+              {effectiveSection === 'seo' && isAdmin && (
+                <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
+                  <h3 className="text-sm sm:text-base font-bold text-neutral-900 mb-1 flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-emerald-600" />
+                    <span>การค้นหาบน Google และการแชร์บนโซเชียล</span>
+                  </h3>
+                  <p className="text-xs text-neutral-500 mb-5">
+                    ปรับแต่งข้อความและรูปตัวอย่างที่จะแสดงเมื่อค้นหาใน Google หรือแชร์ลิงก์ผ่าน Facebook, LINE
+                  </p>
+
+                  {siteSettings ? (
+                    <form onSubmit={handleSaveSiteSettings} className="space-y-4 text-xs">
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">ชื่อเว็บไซต์ที่แสดงบน Google และโซเชียล</label>
+                        <input
+                          type="text"
+                          value={siteSettings.seo_title || ''}
+                          placeholder="เช่น โรงเรียนตัวอย่าง – เว็บไซต์สถานศึกษา"
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, seo_title: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">คำอธิบายเว็บไซต์แบบย่อ</label>
+                        <textarea
+                          rows={2}
+                          value={siteSettings.seo_description || ''}
+                          placeholder="คำอธิบายสั้นๆ แนะนำโรงเรียน จะแสดงใต้ชื่อเว็บในหน้าค้นหา Google"
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, seo_description: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">คำค้นหาหลัก (คั่นด้วยเครื่องหมายจุลภาค)</label>
+                        <input
+                          type="text"
+                          value={siteSettings.seo_keywords || ''}
+                          placeholder="เช่น โรงเรียน, ข่าวสารการศึกษา, รับสมัครนักเรียน"
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, seo_keywords: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        />
+                      </div>
+
+                      <AdminImagePickerField
+                        label="ภาพตัวอย่างเริ่มต้นเมื่อแชร์ลิงก์"
+                        value={siteSettings.og_default_image || ''}
+                        onChange={(url) => setSiteSettingsState({ ...siteSettings, og_default_image: url })}
+                        placeholder="/images/placeholder-news.svg"
+                        previewShape="banner"
+                        token={token}
+                        mediaList={mediaList}
+                        onMediaUploaded={handleMediaUploadedFromField}
+                        showNotification={showNotification}
+                      />
+
+                      <div>
+                        <label className="block font-semibold text-neutral-700 mb-1">รหัสยืนยันเว็บไซต์สำหรับ Google (ถ้ามี)</label>
+                        <input
+                          type="text"
+                          value={siteSettings.google_site_verification || ''}
+                          placeholder="วางรหัสยืนยันจาก Google Search Console"
+                          onChange={(e) => setSiteSettingsState({ ...siteSettings, google_site_verification: e.target.value })}
+                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        />
+                      </div>
+
+                      <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600">
+                        <span className="font-medium text-neutral-700">ลิงก์สำหรับระบบค้นหา (Google):</span>
+                        <div className="flex items-center gap-3">
+                          <a
+                            href="/sitemap.xml"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-emerald-700 hover:text-emerald-800 underline inline-flex items-center gap-1 font-semibold"
+                          >
+                            <FileText className="w-3 h-3" />
+                            <span>แผนผังเว็บ (sitemap.xml)</span>
+                          </a>
+                          <a
+                            href="/robots.txt"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-emerald-700 hover:text-emerald-800 underline inline-flex items-center gap-1 font-semibold"
+                          >
+                            <FileText className="w-3 h-3" />
+                            <span>สิทธิ์การเข้าเก็บข้อมูล (robots.txt)</span>
+                          </a>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end pt-2 border-t border-neutral-100">
+                        <button
+                          type="submit"
+                          disabled={savingSettings}
+                          className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>{savingSettings ? 'กำลังบันทึก...' : 'บันทึกการค้นหาและแชร์'}</span>
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="text-center py-8 text-xs text-neutral-400">กำลังโหลด...</div>
+                  )}
+                </div>
+              )}
+
+              {/* Section: Backup & Restore (Admin Only) */}
+              {effectiveSection === 'backup' && isAdmin && (
                 <AdminBackupCard
                   token={token}
                   showNotification={showNotification}
@@ -3794,10 +3898,84 @@ export default function AdminDashboard({
                   }}
                 />
               )}
+
+              {/* Section: System Update (Admin Only) */}
+              {effectiveSection === 'update' && isAdmin && (
+                <AdminUpdateCard
+                  token={token}
+                  showNotification={showNotification}
+                  updateInfo={updateInfo}
+                  onUpdateInfoChange={setUpdateInfo}
+                />
+              )}
+
+              {/* Section: My Account / Change Password */}
+              {effectiveSection === 'account' && (
+                <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs max-w-xl">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Key className="w-4 h-4 text-emerald-600" />
+                    <h3 className="text-sm sm:text-base font-bold text-neutral-900">
+                      เปลี่ยนรหัสผ่านของฉัน
+                    </h3>
+                  </div>
+                  <p className="text-xs text-neutral-500 mb-5">
+                    บัญชี: <span className="font-semibold text-neutral-700">{currentUser?.name || currentUser?.username || 'ผู้ดูแลระบบ'}</span> — เพื่อความปลอดภัย แนะนำให้เปลี่ยนรหัสผ่านเป็นประจำ
+                  </p>
+
+                  <form onSubmit={handleChangePassword} className="space-y-3.5 text-xs">
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1">รหัสผ่านปัจจุบัน</label>
+                      <input
+                        type="password"
+                        value={oldPassword}
+                        onChange={(e) => setOldPassword(e.target.value)}
+                        placeholder="กรอกรหัสผ่านปัจจุบัน..."
+                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
+                      <input
+                        type="password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="กรอกรหัสผ่านใหม่..."
+                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-neutral-700 mb-1">ยืนยันรหัสผ่านใหม่</label>
+                      <input
+                        type="password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="กรอกรหัสผ่านใหม่อีกครั้ง..."
+                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                      />
+                    </div>
+
+                    <div className="flex justify-end pt-2 border-t border-neutral-100">
+                      <button
+                        type="submit"
+                        disabled={passwordLoading}
+                        className="w-full sm:w-auto px-5 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
+                      >
+                        <Key className="w-3.5 h-3.5" />
+                        <span>{passwordLoading ? 'กำลังเปลี่ยนรหัสผ่าน...' : 'บันทึกรหัสผ่านใหม่'}</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
             </div>
+          );
+        })()}
+            </main>
           </div>
-        )}
-      </main>
+        );
+      })()}
 
       {/* ================= CATEGORY MANAGEMENT MODAL ================= */}
       {categoryModalOpen && (

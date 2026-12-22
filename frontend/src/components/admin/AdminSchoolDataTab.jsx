@@ -37,6 +37,7 @@ export default function AdminSchoolDataTab({
   mediaList = [],
   onMediaUploaded,
   showNotification,
+  onOpenIdentitySettings,
 }) {
   const [section, setSection] = useState(initialSection || 'eservices'); // eservices | personnel | profile | map
   const [lastInitial, setLastInitial] = useState(initialSection);
@@ -61,7 +62,7 @@ export default function AdminSchoolDataTab({
               จัดการข้อมูลโรงเรียน (E-Service, บุคลากร และประวัติ)
             </h2>
             <p className="text-xs text-neutral-500">
-              แก้ไขข้อมูลทั้งหมดของสถานศึกษาผ่านแบบฟอร์มโดยไม่ต้องเขียนโค้ดหรือ JSON
+              แก้ไขข้อมูลทั้งหมดของสถานศึกษาผ่านแบบฟอร์มที่เข้าใจง่าย
             </p>
           </div>
         </div>
@@ -157,6 +158,7 @@ export default function AdminSchoolDataTab({
           mediaList={mediaList}
           onMediaUploaded={onMediaUploaded}
           showNotification={showNotification}
+          onOpenIdentitySettings={onOpenIdentitySettings}
         />
       )}
 

@@ -20,13 +20,13 @@ func TestInjectMetaTags(t *testing.T) {
 </html>`)
 
 	meta := PageMeta{
-		Title:                  "ข่าวประชาสัมพันธ์ใหม่ | โรงเรียนโพนงามพิทยานุกูล",
+		Title:                  "ข่าวประชาสัมพันธ์ใหม่ | โรงเรียนตัวอย่าง",
 		Description:            "รายละเอียดข่าวประชาสัมพันธ์กิจกรรมโรงเรียน",
-		Keywords:               "ข่าวสาร, กิจกรรม, โพนงาม",
-		CanonicalURL:           "https://ppks.ac.th/posts/42",
+		Keywords:               "ข่าวสาร, กิจกรรม, โรงเรียนตัวอย่าง",
+		CanonicalURL:           "https://example.ac.th/posts/42",
 		OgType:                 "article",
-		OgImage:                "https://ppks.ac.th/uploads/banner.jpg",
-		SiteName:               "โรงเรียนโพนงามพิทยานุกูล",
+		OgImage:                "https://example.ac.th/uploads/banner.jpg",
+		SiteName:               "โรงเรียนตัวอย่าง",
 		GoogleSiteVerification: "google-test-token-12345",
 		JSONLD:                 `{"@context":"https://schema.org","@type":"NewsArticle","headline":"ข่าวประชาสัมพันธ์ใหม่"}`,
 	}
@@ -34,7 +34,7 @@ func TestInjectMetaTags(t *testing.T) {
 	result := string(InjectMetaTags(rawHTML, meta))
 
 	// Verify title was replaced
-	if !strings.Contains(result, "<title>ข่าวประชาสัมพันธ์ใหม่ | โรงเรียนโพนงามพิทยานุกูล</title>") {
+	if !strings.Contains(result, "<title>ข่าวประชาสัมพันธ์ใหม่ | โรงเรียนตัวอย่าง</title>") {
 		t.Errorf("Expected title replacement, got: %s", result)
 	}
 	if strings.Contains(result, "Old Title") {
@@ -45,12 +45,12 @@ func TestInjectMetaTags(t *testing.T) {
 	if !strings.Contains(result, `<meta name="description" content="รายละเอียดข่าวประชาสัมพันธ์กิจกรรมโรงเรียน" />`) {
 		t.Errorf("Meta description missing")
 	}
-	if !strings.Contains(result, `<meta name="keywords" content="ข่าวสาร, กิจกรรม, โพนงาม" />`) {
+	if !strings.Contains(result, `<meta name="keywords" content="ข่าวสาร, กิจกรรม, โรงเรียนตัวอย่าง" />`) {
 		t.Errorf("Meta keywords missing")
 	}
 
 	// Verify Canonical Link
-	if !strings.Contains(result, `<link rel="canonical" href="https://ppks.ac.th/posts/42" />`) {
+	if !strings.Contains(result, `<link rel="canonical" href="https://example.ac.th/posts/42" />`) {
 		t.Errorf("Canonical link missing")
 	}
 
@@ -58,13 +58,13 @@ func TestInjectMetaTags(t *testing.T) {
 	if !strings.Contains(result, `<meta property="og:type" content="article" />`) {
 		t.Errorf("og:type missing")
 	}
-	if !strings.Contains(result, `<meta property="og:title" content="ข่าวประชาสัมพันธ์ใหม่ | โรงเรียนโพนงามพิทยานุกูล" />`) {
+	if !strings.Contains(result, `<meta property="og:title" content="ข่าวประชาสัมพันธ์ใหม่ | โรงเรียนตัวอย่าง" />`) {
 		t.Errorf("og:title missing")
 	}
-	if !strings.Contains(result, `<meta property="og:image" content="https://ppks.ac.th/uploads/banner.jpg" />`) {
+	if !strings.Contains(result, `<meta property="og:image" content="https://example.ac.th/uploads/banner.jpg" />`) {
 		t.Errorf("og:image missing")
 	}
-	if !strings.Contains(result, `<meta property="og:url" content="https://ppks.ac.th/posts/42" />`) {
+	if !strings.Contains(result, `<meta property="og:url" content="https://example.ac.th/posts/42" />`) {
 		t.Errorf("og:url missing")
 	}
 
@@ -85,7 +85,7 @@ func TestInjectMetaTags(t *testing.T) {
 }
 
 func TestGetRobotsTxt(t *testing.T) {
-	req := httptest.NewRequest("GET", "https://ppks.ac.th/robots.txt", nil)
+	req := httptest.NewRequest("GET", "https://example.ac.th/robots.txt", nil)
 	w := httptest.NewRecorder()
 
 	GetRobotsTxt(w, req)
@@ -106,7 +106,7 @@ func TestGetRobotsTxt(t *testing.T) {
 	if !strings.Contains(body, "Disallow: /admin") {
 		t.Errorf("Admin disallow directive missing in robots.txt")
 	}
-	if !strings.Contains(body, "Sitemap: https://ppks.ac.th/sitemap.xml") {
+	if !strings.Contains(body, "Sitemap: https://example.ac.th/sitemap.xml") {
 		t.Errorf("Sitemap directive missing or wrong URL: %s", body)
 	}
 }
@@ -151,13 +151,13 @@ func TestInjectMetaTags_NotFoundAndNoTitle(t *testing.T) {
 </html>`)
 
 	meta := PageMeta{
-		Title:       "ไม่พบเนื้อหา | โรงเรียนโพนงามพิทยานุกูล",
+		Title:       "ไม่พบเนื้อหา | โรงเรียนตัวอย่าง",
 		Description: "ขออภัย ไม่พบหน้าที่คุณต้องการ",
 		NotFound:    true,
 	}
 
 	result := string(InjectMetaTags(rawHTML, meta))
-	if !strings.Contains(result, "<title>ไม่พบเนื้อหา | โรงเรียนโพนงามพิทยานุกูล</title>") {
+	if !strings.Contains(result, "<title>ไม่พบเนื้อหา | โรงเรียนตัวอย่าง</title>") {
 		t.Errorf("Title should be inserted even if html lacked <title> tag")
 	}
 	if !strings.Contains(result, `<meta name="robots" content="noindex, nofollow" />`) {

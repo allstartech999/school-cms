@@ -39,7 +39,7 @@ export default function ImageGalleryBlock({ title, subtitle, columns = 3, images
                   className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                   onError={(e) => {
                     e.target.onerror = null;
-                    e.target.src = '/images/hero-banner.jpg';
+                    e.target.src = '/images/placeholder-gallery.svg';
                   }}
                 />
               </div>

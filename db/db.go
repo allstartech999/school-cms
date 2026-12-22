@@ -101,8 +101,7 @@ func InitDB() (*gorm.DB, error) {
 	SeedDefaultCategories(database)
 
 	if IsSetupCompleted(database) {
-		// Existing instance: preserve zero-breakage PPK migration and legacy credential cleanup
-		MigrateLegacyPPKData(database)
+		// Existing instance: clean up legacy credential settings if present
 		cleanupLegacySecuritySettings(database)
 	} else if strings.EqualFold(strings.TrimSpace(os.Getenv("AUTO_SEED_ADMIN")), "true") {
 		// Headless automated deployment mode

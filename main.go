@@ -55,6 +55,10 @@ func main() {
 		defer sqlDB.Close()
 	}
 
+	if err := db.EnsureBootstrapAgentKey(database); err != nil {
+		log.Printf("Warning: failed to ensure bootstrap agent key: %v", err)
+	}
+
 	// Seed default school plugins once (safe to disable/uninstall later)
 	handlers.EnsureDefaultPluginsSeeded()
 
@@ -75,6 +79,9 @@ func main() {
 	handlers.EnsureUploadDir()
 	mux.HandleFunc("GET /uploads/", handlers.ServeOptimizedUpload)
 	mux.HandleFunc("GET /api/v1/images", handlers.OptimizeImageEndpoint)
+
+	// --- Health & Readiness API ---
+	mux.HandleFunc("GET /api/v1/health", handlers.GetHealth)
 
 	// --- First-Run Setup Wizard APIs (complete/upload-logo lock automatically after setup) ---
 	mux.HandleFunc("GET /api/v1/setup/status", handlers.GetSetupStatus)

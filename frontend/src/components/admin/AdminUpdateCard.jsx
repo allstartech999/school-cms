@@ -167,6 +167,25 @@ export default function AdminUpdateCard({
   const isDocker = info?.deploy_mode === 'docker';
   const hasUpdate = Boolean(info?.has_update);
 
+  if (info?.managed) {
+    return (
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs space-y-3 text-xs">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-neutral-900">อัปเดตระบบ (System Update)</h3>
+            <p className="text-[11px] text-neutral-500">เวอร์ชันปัจจุบัน: {info.current_version}</p>
+          </div>
+        </div>
+        <p className="text-neutral-600">
+          ระบบนี้ได้รับการดูแลและอัปเดตโดยผู้ให้บริการโดยอัตโนมัติ ไม่ต้องดำเนินการใดๆ
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs space-y-4 text-xs">
       {/* Header */}

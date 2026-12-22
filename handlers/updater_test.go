@@ -312,3 +312,34 @@ func TestDockerWatchtowerUpdateFlow(t *testing.T) {
 		t.Fatalf("watchtower trigger mismatch: got %q, want %q", got, want)
 	}
 }
+
+func TestManagedModeDisablesSelfUpdate(t *testing.T) {
+	adminToken, _ := createTempBackupUsers(t)
+	oldVer := buildVersion
+	defer func() { buildVersion = oldVer }()
+
+	buildVersion = "v1.0.0"
+	t.Setenv("DISABLE_SELF_UPDATE", "true")
+	t.Setenv("DEPLOY_MODE", "docker")
+
+	// nil release path
+	resNil := buildUpdateCheckResponse(nil, false, "allstartech999/school-cms")
+	if !resNil.Managed || resNil.CanSelfUpdate || resNil.UpdateStrategy != "managed" {
+		t.Fatalf("expected managed mode with nil release, got %+v", resNil)
+	}
+
+	// non-nil release path
+	resRel := buildUpdateCheckResponse(&githubRelease{TagName: "v2.0.0"}, false, "allstartech999/school-cms")
+	if !resRel.Managed || resRel.CanSelfUpdate || resRel.UpdateStrategy != "managed" {
+		t.Fatalf("expected managed mode with release, got %+v", resRel)
+	}
+
+	// ApplySystemUpdate returns 403 in managed mode
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/update/apply", nil)
+	req.Header.Set("X-Admin-Token", adminToken)
+	w := httptest.NewRecorder()
+	ApplySystemUpdate(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when DISABLE_SELF_UPDATE=true, got %d: %s", w.Code, w.Body.String())
+	}
+}

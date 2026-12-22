@@ -155,4 +155,7 @@ docker compose -f docker-compose.postgres.yml up -d --build
 | `DATABASE_URL` | *(ว่าง)* | Connection URI แบบเต็ม (ถ้ามีจะใช้แทน `DB_*`) |
 | `JWT_SECRET` | *(auto-persist)* | คีย์เซ็น JWT (ถ้าไม่ตั้ง ระบบจะสุ่ม 32 bytes และบันทึกในตาราง `settings` อัตโนมัติ) |
 | `SITE_URL` | *(auto-detect)* | โดเมนหลักสำหรับสร้าง Canonical URL และ Sitemap |
+| `SETUP_TOKEN` | *(ว่าง)* | รหัสผ่านสำหรับเปิดใช้หน้า `/setup` ครั้งแรก (หากตั้งค่าไว้ ต้องส่งผ่าน `?token=...` หรือ header `X-Setup-Token`) |
+| `BOOTSTRAP_AGENT_KEY` | *(ว่าง)* | สร้าง Agent Key อัตโนมัติเมื่อเริ่มระบบครั้งแรกสำหรับเชื่อมกับระบบจัดการกลาง (ต้องยาวอย่างน้อย 24 ตัวอักษร) |
+| `DISABLE_SELF_UPDATE` | `false` | ตั้งเป็น `true` เพื่อซ่อนปุ่มและปิดการอัปเดตระบบจากหน้า `/admin` เมื่อมีผู้ดูแลแพลตฟอร์มอัปเดตให้ |
 | `AUTO_SEED_ADMIN` | `false` | ตั้งเป็น `true` หากต้องการข้าม `/setup` และสร้างบัญชีเริ่มต้นอัตโนมัติ (ไม่แนะนำสำหรับ Production) |

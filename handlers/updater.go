@@ -82,7 +82,8 @@ type UpdateCheckResponse struct {
 	ReleaseURL       string `json:"release_url"`
 	PublishedAt      string `json:"published_at"`
 	DeployMode       string `json:"deploy_mode"`
-	UpdateStrategy   string `json:"update_strategy"` // binary | watchtower | manual_docker | dev
+	UpdateStrategy   string `json:"update_strategy"` // binary | watchtower | manual_docker | dev | managed
+	Managed          bool   `json:"managed"`
 	DockerAutoUpdate bool   `json:"docker_auto_update"`
 	OS               string `json:"os"`
 	Arch             string `json:"arch"`
@@ -363,6 +364,15 @@ var triggerWatchtowerUpdateFunc = func(updateURL, token string) {
 	log.Printf("✅ watchtower update triggered (HTTP %d)", resp.StatusCode)
 }
 
+func selfUpdateDisabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("DISABLE_SELF_UPDATE"))) {
+	case "1", "true", "yes":
+		return true
+	default:
+		return false
+	}
+}
+
 func buildUpdateCheckResponse(rel *githubRelease, cached bool, repo string) UpdateCheckResponse {
 	mode := DetectDeployMode()
 	isDev := isDevVersion(buildVersion)
@@ -401,62 +411,67 @@ func buildUpdateCheckResponse(rel *githubRelease, cached bool, repo string) Upda
 		Cached:           cached,
 	}
 
-	if rel == nil {
-		return res
-	}
-
-	res.LatestVersion = rel.TagName
-	res.ReleaseName = rel.Name
-	if res.ReleaseName == "" {
-		res.ReleaseName = rel.TagName
-	}
-	res.ReleaseNotes = rel.Body
-	res.ReleaseURL = rel.HTMLURL
-	res.PublishedAt = rel.PublishedAt
-
-	if !isDev {
-		if cmp, ok := compareVersions(buildVersion, rel.TagName); ok && cmp < 0 {
-			res.HasUpdate = true
+	if rel != nil {
+		res.LatestVersion = rel.TagName
+		res.ReleaseName = rel.Name
+		if res.ReleaseName == "" {
+			res.ReleaseName = rel.TagName
 		}
-	}
+		res.ReleaseNotes = rel.Body
+		res.ReleaseURL = rel.HTMLURL
+		res.PublishedAt = rel.PublishedAt
 
-	binAsset, checksumAsset := findReleaseAssets(rel, runtime.GOOS, runtime.GOARCH)
-	if binAsset != nil {
-		res.AssetName = binAsset.Name
-		res.AssetURL = binAsset.BrowserDownloadURL
-		res.AssetSize = binAsset.Size
-	}
-	if checksumAsset != nil {
-		res.ChecksumURL = checksumAsset.BrowserDownloadURL
-	}
-
-	if mode == "docker" {
-		if watchtowerEnabled && !isDev {
-			if res.HasUpdate {
-				res.CanSelfUpdate = true
+		if !isDev {
+			if cmp, ok := compareVersions(buildVersion, rel.TagName); ok && cmp < 0 {
+				res.HasUpdate = true
 			}
-			res.CannotUpdateNote = ""
+		}
+
+		binAsset, checksumAsset := findReleaseAssets(rel, runtime.GOOS, runtime.GOARCH)
+		if binAsset != nil {
+			res.AssetName = binAsset.Name
+			res.AssetURL = binAsset.BrowserDownloadURL
+			res.AssetSize = binAsset.Size
+		}
+		if checksumAsset != nil {
+			res.ChecksumURL = checksumAsset.BrowserDownloadURL
+		}
+
+		if mode == "docker" {
+			if watchtowerEnabled && !isDev {
+				if res.HasUpdate {
+					res.CanSelfUpdate = true
+				}
+				res.CannotUpdateNote = ""
+			} else if isDev {
+				res.CanSelfUpdate = false
+				res.CannotUpdateNote = "กำลังรันโหมดพัฒนา (dev) ระบบจะไม่อัปเดตอัตโนมัติ"
+			} else {
+				res.CanSelfUpdate = false
+				res.CannotUpdateNote = "ระบบทำงานอยู่ในโหมด Docker กรุณาอัปเดตด้วยคำสั่ง Docker Compose ด้านล่าง หรือเปิด Watchtower Sidecar (--profile autoupdate) เพื่อกดอัปเดตจากหน้าเว็บได้"
+			}
 		} else if isDev {
 			res.CanSelfUpdate = false
-			res.CannotUpdateNote = "กำลังรันโหมดพัฒนา (dev) ระบบจะไม่อัปเดตอัตโนมัติ"
-		} else {
+			res.CannotUpdateNote = "กำลังรันโหมดพัฒนา (dev) ระบบจะไม่อัปเดตทับไฟล์ binary อัตโนมัติ"
+		} else if binAsset == nil {
 			res.CanSelfUpdate = false
-			res.CannotUpdateNote = "ระบบทำงานอยู่ในโหมด Docker กรุณาอัปเดตด้วยคำสั่ง Docker Compose ด้านล่าง หรือเปิด Watchtower Sidecar (--profile autoupdate) เพื่อกดอัปเดตจากหน้าเว็บได้"
+			res.CannotUpdateNote = fmt.Sprintf("Release %s ยังไม่มีไฟล์ binary สำหรับ %s/%s (%s)", rel.TagName, runtime.GOOS, runtime.GOARCH, expectedBinaryAssetName(runtime.GOOS, runtime.GOARCH))
+		} else if checksumAsset == nil {
+			res.CanSelfUpdate = false
+			res.CannotUpdateNote = "Release นี้ไม่มีไฟล์ checksums.txt สำหรับตรวจสอบความถูกต้องของไฟล์"
+		} else if _, writable := isExecutableDirWritable(); !writable {
+			res.CanSelfUpdate = false
+			res.CannotUpdateNote = "ไม่มีสิทธิ์เขียนไฟล์ในโฟลเดอร์ที่ติดตั้งโปรแกรม กรุณาตรวจสอบสิทธิ์ไฟล์"
+		} else if res.HasUpdate {
+			res.CanSelfUpdate = true
 		}
-	} else if isDev {
+	}
+
+	if selfUpdateDisabled() {
+		res.Managed = true
 		res.CanSelfUpdate = false
-		res.CannotUpdateNote = "กำลังรันโหมดพัฒนา (dev) ระบบจะไม่อัปเดตทับไฟล์ binary อัตโนมัติ"
-	} else if binAsset == nil {
-		res.CanSelfUpdate = false
-		res.CannotUpdateNote = fmt.Sprintf("Release %s ยังไม่มีไฟล์ binary สำหรับ %s/%s (%s)", rel.TagName, runtime.GOOS, runtime.GOARCH, expectedBinaryAssetName(runtime.GOOS, runtime.GOARCH))
-	} else if checksumAsset == nil {
-		res.CanSelfUpdate = false
-		res.CannotUpdateNote = "Release นี้ไม่มีไฟล์ checksums.txt สำหรับตรวจสอบความถูกต้องของไฟล์"
-	} else if _, writable := isExecutableDirWritable(); !writable {
-		res.CanSelfUpdate = false
-		res.CannotUpdateNote = "ไม่มีสิทธิ์เขียนไฟล์ในโฟลเดอร์ที่ติดตั้งโปรแกรม กรุณาตรวจสอบสิทธิ์ไฟล์"
-	} else if res.HasUpdate {
-		res.CanSelfUpdate = true
+		res.UpdateStrategy = "managed"
+		res.CannotUpdateNote = ""
 	}
 
 	return res
@@ -467,6 +482,11 @@ func CheckSystemUpdate(w http.ResponseWriter, r *http.Request) {
 	requester := GetAuthenticatedUser(r)
 	if requester == nil || requester.Role != "admin" {
 		WriteError(w, http.StatusForbidden, "สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น")
+		return
+	}
+
+	if selfUpdateDisabled() {
+		WriteError(w, http.StatusForbidden, "ระบบนี้ได้รับการอัปเดตโดยผู้ดูแลแพลตฟอร์มโดยอัตโนมัติ")
 		return
 	}
 
@@ -489,6 +509,11 @@ func GetSystemUpdateStatus(w http.ResponseWriter, r *http.Request) {
 	requester := GetAuthenticatedUser(r)
 	if requester == nil || requester.Role != "admin" {
 		WriteError(w, http.StatusForbidden, "สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น")
+		return
+	}
+
+	if selfUpdateDisabled() {
+		WriteError(w, http.StatusForbidden, "ระบบนี้ได้รับการอัปเดตโดยผู้ดูแลแพลตฟอร์มโดยอัตโนมัติ")
 		return
 	}
 	WriteJSON(w, http.StatusOK, getUpdateStatus())
@@ -712,6 +737,11 @@ func ApplySystemUpdate(w http.ResponseWriter, r *http.Request) {
 	requester := GetAuthenticatedUser(r)
 	if requester == nil || requester.Role != "admin" {
 		WriteError(w, http.StatusForbidden, "สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น")
+		return
+	}
+
+	if selfUpdateDisabled() {
+		WriteError(w, http.StatusForbidden, "ระบบนี้ได้รับการอัปเดตโดยผู้ดูแลแพลตฟอร์มโดยอัตโนมัติ")
 		return
 	}
 

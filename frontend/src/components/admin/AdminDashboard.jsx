@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import PostContent from '../PostContent';
 import {
   LayoutDashboard,
@@ -201,6 +201,104 @@ export default function AdminDashboard({
     menu_icon: ''
   });
 
+  const postInitialSnapshotRef = useRef('');
+  const pageInitialSnapshotRef = useRef('');
+
+  const editorLinkTargets = useMemo(() => {
+    const pageItems = (Array.isArray(pages) ? pages : [])
+      .filter((pg) => pg && pg.slug)
+      .map((pg) => ({
+        label: pg.title || pg.slug,
+        url: `/pages/${pg.slug}`,
+        group: 'หน้าเพจ',
+      }));
+    const postItems = (Array.isArray(posts) ? posts : [])
+      .filter((pt) => pt && pt.id)
+      .slice(0, 40)
+      .map((pt) => ({
+        label: pt.title || `ข่าว #${pt.id}`,
+        url: `/posts/${pt.id}`,
+        group: 'ข่าวสาร',
+      }));
+    return [...pageItems, ...postItems];
+  }, [pages, posts]);
+
+  const isPostDirty =
+    postModalOpen &&
+    postInitialSnapshotRef.current !== '' &&
+    JSON.stringify(postFormData) !== postInitialSnapshotRef.current;
+
+  const isPageDirty =
+    pageModalOpen &&
+    pageInitialSnapshotRef.current !== '' &&
+    JSON.stringify(pageFormData) !== pageInitialSnapshotRef.current;
+
+  // Auto-save dirty drafts to localStorage
+  useEffect(() => {
+    if (!isPostDirty) return;
+    const key = editingPost ? `school_cms_draft_post_${editingPost.id}` : 'school_cms_draft_post_new';
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(key, JSON.stringify(postFormData));
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [isPostDirty, postFormData, editingPost]);
+
+  useEffect(() => {
+    if (!isPageDirty) return;
+    const key = editingPage ? `school_cms_draft_page_${editingPage.id}` : 'school_cms_draft_page_new';
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(key, JSON.stringify(pageFormData));
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [isPageDirty, pageFormData, editingPage]);
+
+  // Warn before closing tab/refreshing when unsaved changes exist
+  useEffect(() => {
+    if (!isPostDirty && !isPageDirty) return;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isPostDirty, isPageDirty]);
+
+  const closePostModalSafely = () => {
+    if (isPostDirty) {
+      const ok = window.confirm('มีข้อมูลที่ยังไม่ได้บันทึก ต้องการปิดหน้าต่างและละทิ้งการแก้ไขหรือไม่?');
+      if (!ok) return;
+      try {
+        localStorage.removeItem(editingPost ? `school_cms_draft_post_${editingPost.id}` : 'school_cms_draft_post_new');
+      } catch {
+        // ignore
+      }
+    }
+    postInitialSnapshotRef.current = '';
+    setPostModalOpen(false);
+  };
+
+  const closePageModalSafely = () => {
+    if (isPageDirty) {
+      const ok = window.confirm('มีข้อมูลที่ยังไม่ได้บันทึก ต้องการปิดหน้าต่างและละทิ้งการแก้ไขหรือไม่?');
+      if (!ok) return;
+      try {
+        localStorage.removeItem(editingPage ? `school_cms_draft_page_${editingPage.id}` : 'school_cms_draft_page_new');
+      } catch {
+        // ignore
+      }
+    }
+    pageInitialSnapshotRef.current = '';
+    setPageModalOpen(false);
+  };
+
   // Users Management State
   const [users, setUsers] = useState([]);
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -396,7 +494,7 @@ export default function AdminDashboard({
   const handleOpenCreatePost = () => {
     setEditingPost(null);
     setPostContentTab('write');
-    setPostFormData({
+    const initial = {
       title: '',
       slug: '',
       category: categories[0]?.name || 'วิชาการ',
@@ -407,7 +505,24 @@ export default function AdminDashboard({
       image_url: '',
       status: 'published',
       author: stats?.school_name || 'งานประชาสัมพันธ์'
-    });
+    };
+    const draftKey = 'school_cms_draft_post_new';
+    let nextData = initial;
+    try {
+      const savedDraft = localStorage.getItem(draftKey);
+      if (savedDraft) {
+        const parsed = JSON.parse(savedDraft);
+        if (parsed && typeof parsed === 'object' && window.confirm('พบร่างข่าวสารที่ยังไม่ได้บันทึก ต้องการกู้คืนหรือไม่?')) {
+          nextData = { ...initial, ...parsed };
+        } else {
+          localStorage.removeItem(draftKey);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    postInitialSnapshotRef.current = JSON.stringify(initial);
+    setPostFormData(nextData);
     setPostModalOpen(true);
   };
 
@@ -422,7 +537,7 @@ export default function AdminDashboard({
     const layoutData = hasBlocks
       ? post.layout_data
       : JSON.stringify(convertMarkdownToUnifiedBlocks(post.content || ''));
-    setPostFormData({
+    const initial = {
       title: post.title || '',
       slug: post.slug || '',
       category: post.category || categories[0]?.name || 'วิชาการ',
@@ -433,7 +548,24 @@ export default function AdminDashboard({
       image_url: post.image_url || '',
       status: post.status || 'published',
       author: post.author || stats?.school_name || 'งานประชาสัมพันธ์'
-    });
+    };
+    const draftKey = `school_cms_draft_post_${post.id}`;
+    let nextData = initial;
+    try {
+      const savedDraft = localStorage.getItem(draftKey);
+      if (savedDraft) {
+        const parsed = JSON.parse(savedDraft);
+        if (parsed && typeof parsed === 'object' && window.confirm('พบร่างการแก้ไขข่าวสารที่ยังไม่ได้บันทึก ต้องการกู้คืนหรือไม่?')) {
+          nextData = { ...initial, ...parsed };
+        } else {
+          localStorage.removeItem(draftKey);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    postInitialSnapshotRef.current = JSON.stringify(initial);
+    setPostFormData(nextData);
     setPostModalOpen(true);
   };
 
@@ -466,6 +598,12 @@ export default function AdminDashboard({
         showNotification('สร้างข่าวสารใหม่เรียบร้อยแล้ว');
       }
 
+      try {
+        localStorage.removeItem(editingPost ? `school_cms_draft_post_${editingPost.id}` : 'school_cms_draft_post_new');
+      } catch {
+        // ignore storage errors
+      }
+      postInitialSnapshotRef.current = '';
       setPostModalOpen(false);
       const updatedPosts = await fetchPosts({ limit: 100 });
       setPosts(updatedPosts);
@@ -648,7 +786,7 @@ export default function AdminDashboard({
   // Handle Page Modal Open
   const handleOpenCreatePage = () => {
     setEditingPage(null);
-    setPageFormData({
+    const initial = {
       title: '',
       slug: '',
       layout_type: 'blocks',
@@ -661,7 +799,24 @@ export default function AdminDashboard({
       menu_order: 0,
       menu_parent: '',
       menu_icon: ''
-    });
+    };
+    const draftKey = 'school_cms_draft_page_new';
+    let nextData = initial;
+    try {
+      const savedDraft = localStorage.getItem(draftKey);
+      if (savedDraft) {
+        const parsed = JSON.parse(savedDraft);
+        if (parsed && typeof parsed === 'object' && window.confirm('พบร่างหน้าเพจที่ยังไม่ได้บันทึก ต้องการกู้คืนหรือไม่?')) {
+          nextData = { ...initial, ...parsed };
+        } else {
+          localStorage.removeItem(draftKey);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    pageInitialSnapshotRef.current = JSON.stringify(initial);
+    setPageFormData(nextData);
     setPageModalOpen(true);
   };
 
@@ -675,7 +830,7 @@ export default function AdminDashboard({
     const layoutData = hasBlocks
       ? page.layout_data
       : JSON.stringify(convertMarkdownToUnifiedBlocks(page.content || ''));
-    setPageFormData({
+    const initial = {
       title: page.title || '',
       slug: page.slug || '',
       layout_type: 'blocks',
@@ -688,7 +843,24 @@ export default function AdminDashboard({
       menu_order: Number(page.menu_order) || 0,
       menu_parent: page.menu_parent || '',
       menu_icon: page.menu_icon || ''
-    });
+    };
+    const draftKey = `school_cms_draft_page_${page.id}`;
+    let nextData = initial;
+    try {
+      const savedDraft = localStorage.getItem(draftKey);
+      if (savedDraft) {
+        const parsed = JSON.parse(savedDraft);
+        if (parsed && typeof parsed === 'object' && window.confirm('พบร่างการแก้ไขหน้าเพจที่ยังไม่ได้บันทึก ต้องการกู้คืนหรือไม่?')) {
+          nextData = { ...initial, ...parsed };
+        } else {
+          localStorage.removeItem(draftKey);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    pageInitialSnapshotRef.current = JSON.stringify(initial);
+    setPageFormData(nextData);
     setPageModalOpen(true);
   };
 
@@ -721,6 +893,12 @@ export default function AdminDashboard({
         showNotification('สร้างหน้าเพจใหม่เรียบร้อยแล้ว');
       }
 
+      try {
+        localStorage.removeItem(editingPage ? `school_cms_draft_page_${editingPage.id}` : 'school_cms_draft_page_new');
+      } catch {
+        // ignore storage errors
+      }
+      pageInitialSnapshotRef.current = '';
       setPageModalOpen(false);
       const [updatedPages, updatedMenu] = await Promise.all([
         fetchPages(),
@@ -3831,7 +4009,8 @@ export default function AdminDashboard({
                 <p className="text-[11px] sm:text-xs text-neutral-500 mt-0.5">กรอกข้อมูลและรายละเอียดของข่าวสารเพื่อเผยแพร่บนเว็บไซต์</p>
               </div>
               <button
-                onClick={() => setPostModalOpen(false)}
+                type="button"
+                onClick={closePostModalSafely}
                 className="w-8 h-8 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-600 flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
@@ -3953,6 +4132,7 @@ export default function AdminDashboard({
                   mediaList={mediaList}
                   onMediaUploaded={handleMediaUploadedFromField}
                   showNotification={showNotification}
+                  linkTargets={editorLinkTargets}
                   onNavigateSchoolData={(targetSection) => {
                     setPostModalOpen(false);
                     setSchoolDataSection(targetSection || 'profile');
@@ -3964,7 +4144,7 @@ export default function AdminDashboard({
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-4 border-t border-neutral-100">
                 <button
                   type="button"
-                  onClick={() => setPostModalOpen(false)}
+                  onClick={closePostModalSafely}
                   className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-xl font-medium transition cursor-pointer text-center"
                 >
                   ยกเลิก
@@ -3999,7 +4179,8 @@ export default function AdminDashboard({
                 <p className="text-[11px] sm:text-xs text-neutral-500 mt-0.5">สร้างหน้าเนื้อหาสำหรับเว็บไซต์โรงเรียน</p>
               </div>
               <button
-                onClick={() => setPageModalOpen(false)}
+                type="button"
+                onClick={closePageModalSafely}
                 className="w-8 h-8 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-600 flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
@@ -4217,6 +4398,7 @@ export default function AdminDashboard({
                   mediaList={mediaList}
                   onMediaUploaded={handleMediaUploadedFromField}
                   showNotification={showNotification}
+                  linkTargets={editorLinkTargets}
                   onNavigateSchoolData={(targetSection) => {
                     setPageModalOpen(false);
                     setSchoolDataSection(targetSection || 'profile');
@@ -4228,7 +4410,7 @@ export default function AdminDashboard({
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-4 border-t border-neutral-100">
                 <button
                   type="button"
-                  onClick={() => setPageModalOpen(false)}
+                  onClick={closePageModalSafely}
                   className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-xl font-medium transition cursor-pointer text-center"
                 >
                   ยกเลิก

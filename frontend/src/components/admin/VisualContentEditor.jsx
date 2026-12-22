@@ -28,6 +28,7 @@ import {
   Search,
   Undo2,
   Redo2,
+  GripVertical,
 } from 'lucide-react';
 import { uploadMedia } from '../../api';
 import PostContent from '../PostContent';
@@ -237,6 +238,7 @@ export default function VisualContentEditor({
   mediaList = [],
   onMediaUploaded,
   showNotification,
+  linkTargets = [],
   placeholder = 'กดปุ่ม "+ เพิ่มบล็อก" หรือเริ่มพิมพ์เนื้อหาได้ที่นี่...',
 }) {
   const [mode, setMode] = useState('visual'); // 'visual' | 'preview' | 'code'
@@ -247,6 +249,9 @@ export default function VisualContentEditor({
   const [pickerBlockId, setPickerBlockId] = useState(null);
   const [pickerMode, setPickerMode] = useState('image'); // 'image' | 'pdf'
   const [pickerSearch, setPickerSearch] = useState('');
+  const [linkSearch, setLinkSearch] = useState('');
+  const [dragBlockIdx, setDragBlockIdx] = useState(null);
+  const [dragOverBlockIdx, setDragOverBlockIdx] = useState(null);
   const quickImgRef = useRef(null);
   const quickPdfRef = useRef(null);
   const [uploadingQuick, setUploadingQuick] = useState(null); // 'image' | 'pdf' | null
@@ -332,6 +337,39 @@ export default function VisualContentEditor({
     const next = [...blocks];
     const [item] = next.splice(index, 1);
     next.splice(targetIndex, 0, item);
+    commitBlocks(next);
+  };
+
+  const reorderSubBlock = (fromIdx, toIdx) => {
+    if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+    if (fromIdx < 0 || fromIdx >= blocks.length || toIdx < 0 || toIdx >= blocks.length) return;
+    const next = [...blocks];
+    const [item] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, item);
+    commitBlocks(next);
+  };
+
+  const TEXT_CONVERTIBLE_TYPES = ['paragraph', 'h2', 'h3', 'blockquote', 'bullet_list', 'numbered_list'];
+
+  const convertBlockType = (blockId, nextType) => {
+    const next = blocks.map((b) => {
+      if (b.id !== blockId || b.type === nextType) return b;
+      const isFromList = b.type === 'bullet_list' || b.type === 'numbered_list';
+      const isToList = nextType === 'bullet_list' || nextType === 'numbered_list';
+      if (isFromList && isToList) {
+        return { ...b, type: nextType };
+      }
+      if (isToList) {
+        const lines = (b.text || '').split('\n').map((s) => s.trim());
+        const items = lines.filter(Boolean);
+        return { id: b.id, type: nextType, items: items.length > 0 ? items : [''] };
+      }
+      if (isFromList) {
+        const text = (b.items || []).filter(Boolean).join('\n');
+        return { id: b.id, type: nextType, text };
+      }
+      return { id: b.id, type: nextType, text: b.text || '' };
+    });
     commitBlocks(next);
   };
 
@@ -757,16 +795,72 @@ export default function VisualContentEditor({
               {blocks.map((block, index) => {
                 const meta = BLOCK_META[block.type] || { label: block.type, icon: Type };
                 const Icon = meta.icon;
+                const isConvertible = TEXT_CONVERTIBLE_TYPES.includes(block.type);
                 return (
                   <div
                     key={block.id}
-                    className="group bg-white rounded-xl border border-neutral-200 hover:border-emerald-300 transition shadow-2xs overflow-hidden"
+                    onDragOver={(e) => {
+                      if (dragBlockIdx !== null && dragBlockIdx !== index) {
+                        e.preventDefault();
+                        setDragOverBlockIdx(index);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverBlockIdx === index) setDragOverBlockIdx(null);
+                    }}
+                    onDrop={(e) => {
+                      if (dragBlockIdx !== null) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        reorderSubBlock(dragBlockIdx, index);
+                      }
+                      setDragBlockIdx(null);
+                      setDragOverBlockIdx(null);
+                    }}
+                    className={`group bg-white rounded-xl border transition shadow-2xs overflow-hidden ${
+                      dragOverBlockIdx === index
+                        ? 'border-emerald-500 ring-2 ring-emerald-300'
+                        : 'border-neutral-200 hover:border-emerald-300'
+                    } ${dragBlockIdx === index ? 'opacity-60' : ''}`}
                   >
                     {/* Block Header Bar */}
                     <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-neutral-50/80 border-b border-neutral-100">
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-600">
-                        <Icon className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>{meta.label}</span>
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-600 min-w-0">
+                        <span
+                          draggable
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            setDragBlockIdx(index);
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', String(index));
+                          }}
+                          onDragEnd={() => {
+                            setDragBlockIdx(null);
+                            setDragOverBlockIdx(null);
+                          }}
+                          title="ลากเพื่อจัดลำดับ"
+                          className="p-0.5 text-neutral-300 hover:text-neutral-600 cursor-grab active:cursor-grabbing shrink-0"
+                        >
+                          <GripVertical className="w-3.5 h-3.5" />
+                        </span>
+                        <Icon className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        {isConvertible ? (
+                          <select
+                            value={block.type}
+                            onChange={(e) => convertBlockType(block.id, e.target.value)}
+                            title="เปลี่ยนประเภทบล็อก"
+                            className="bg-transparent hover:bg-neutral-200/60 rounded px-1 py-0.5 text-[11px] font-semibold text-neutral-700 outline-none cursor-pointer"
+                          >
+                            <option value="paragraph">ย่อหน้า</option>
+                            <option value="h2">หัวข้อใหญ่ (H2)</option>
+                            <option value="h3">หัวข้อย่อย (H3)</option>
+                            <option value="blockquote">ข้อความอ้างอิง</option>
+                            <option value="bullet_list">รายการ (Bullet)</option>
+                            <option value="numbered_list">รายการ (ตัวเลข)</option>
+                          </select>
+                        ) : (
+                          <span>{meta.label}</span>
+                        )}
                       </div>
                       <div className="flex items-center gap-0.5">
                         <button
@@ -1267,7 +1361,7 @@ export default function VisualContentEditor({
                   ลิงก์ (URL)
                 </label>
                 <input
-                  type="url"
+                  type="text"
                   autoFocus
                   value={linkModal.url}
                   onChange={(e) => setLinkModal((prev) => ({ ...prev, url: e.target.value }))}
@@ -1277,10 +1371,55 @@ export default function VisualContentEditor({
                       applyLinkModal();
                     }
                   }}
-                  placeholder="https://example.com"
+                  placeholder="https://example.com หรือ /pages/about"
                   className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs font-mono focus:bg-white focus:border-emerald-500 outline-none"
                 />
               </div>
+              {Array.isArray(linkTargets) && linkTargets.length > 0 && (
+                <div className="space-y-1.5 pt-1 border-t border-neutral-100">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-neutral-600">
+                      หรือเลือกหน้า/ข่าวในโรงเรียน
+                    </span>
+                    <input
+                      type="text"
+                      value={linkSearch}
+                      onChange={(e) => setLinkSearch(e.target.value)}
+                      placeholder="ค้นหา..."
+                      className="w-32 py-1 px-2 bg-neutral-50 rounded-lg border border-neutral-200 text-[11px] outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div className="max-h-32 overflow-y-auto space-y-1 pr-0.5">
+                    {linkTargets
+                      .filter((t) => {
+                        const q = linkSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          (t.label || '').toLowerCase().includes(q) ||
+                          (t.url || '').toLowerCase().includes(q)
+                        );
+                      })
+                      .slice(0, 20)
+                      .map((t, i) => (
+                        <button
+                          key={`${t.url}-${i}`}
+                          type="button"
+                          onClick={() =>
+                            setLinkModal((prev) => ({
+                              ...prev,
+                              url: t.url,
+                              label: prev.label || t.label,
+                            }))
+                          }
+                          className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-neutral-50 hover:bg-emerald-50 border border-neutral-200/70 hover:border-emerald-300 text-left text-[11px] transition cursor-pointer"
+                        >
+                          <span className="truncate font-medium text-neutral-800">{t.label}</span>
+                          <span className="text-[10px] text-emerald-700 shrink-0">{t.group}</span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"

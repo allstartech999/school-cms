@@ -40,6 +40,12 @@ import {
   Minus,
   Paintbrush,
   LayoutPanelLeft,
+  Undo2,
+  Redo2,
+  GripVertical,
+  Monitor,
+  Tablet,
+  Smartphone,
 } from 'lucide-react';
 import { uploadMedia } from '../../api';
 import BlockRenderer from '../BlockRenderer';
@@ -548,12 +554,19 @@ export default function VisualBlockEditor({
   onMediaUploaded,
   showNotification,
   onNavigateSchoolData,
+  linkTargets = [],
 }) {
   const [mode, setMode] = useState('split'); // 'split' | 'visual' | 'preview' | 'json'
   const [blocks, setBlocks] = useState(() => safeParseBlocks(value));
   const [lastSynced, setLastSynced] = useState(value);
   const [expandedIndex, setExpandedIndex] = useState(0);
   const [inserterOpen, setInserterOpen] = useState(false);
+  const [insertAtIndex, setInsertAtIndex] = useState(null);
+  const [past, setPast] = useState([]);
+  const [future, setFuture] = useState([]);
+  const [dragIdx, setDragIdx] = useState(null);
+  const [dragOverIdx, setDragOverIdx] = useState(null);
+  const [previewDevice, setPreviewDevice] = useState('desktop'); // 'desktop' | 'tablet' | 'mobile'
   const [jsonText, setJsonText] = useState(() => {
     const parsed = safeParseBlocks(value);
     return JSON.stringify(parsed, null, 2);
@@ -568,26 +581,77 @@ export default function VisualBlockEditor({
     setBlocks(parsed);
     setJsonText(JSON.stringify(parsed, null, 2));
     setJsonError('');
+    setPast([]);
+    setFuture([]);
   }
 
   const commit = (nextBlocks) => {
-    setBlocks(nextBlocks);
+    const prevSerialized = lastSynced || '[]';
     const serialized = JSON.stringify(nextBlocks);
+    if (serialized !== prevSerialized) {
+      setPast((prev) => [...prev.slice(-39), prevSerialized]);
+      setFuture([]);
+    }
+    setBlocks(nextBlocks);
     setLastSynced(serialized);
     setJsonText(JSON.stringify(nextBlocks, null, 2));
     setJsonError('');
     onChange?.(serialized);
   };
 
+  const handleUndo = () => {
+    if (past.length === 0) return;
+    const prevSerialized = past[past.length - 1];
+    setPast((prev) => prev.slice(0, -1));
+    setFuture((prev) => [lastSynced || '[]', ...prev.slice(0, 39)]);
+    const parsed = safeParseBlocks(prevSerialized);
+    setBlocks(parsed);
+    setLastSynced(prevSerialized);
+    setJsonText(JSON.stringify(parsed, null, 2));
+    setJsonError('');
+    onChange?.(prevSerialized);
+  };
+
+  const handleRedo = () => {
+    if (future.length === 0) return;
+    const nextSerialized = future[0];
+    setFuture((prev) => prev.slice(1));
+    setPast((prev) => [...prev.slice(-39), lastSynced || '[]']);
+    const parsed = safeParseBlocks(nextSerialized);
+    setBlocks(parsed);
+    setLastSynced(nextSerialized);
+    setJsonText(JSON.stringify(parsed, null, 2));
+    setJsonError('');
+    onChange?.(nextSerialized);
+  };
+
   const addBlock = (type) => {
     const def = BLOCK_MAP[type];
-    const next = [
-      ...blocks,
-      { type, props: JSON.parse(JSON.stringify(def?.defaultProps || {})) },
-    ];
+    const newBlock = { type, props: JSON.parse(JSON.stringify(def?.defaultProps || {})) };
+    let next;
+    let nextExpanded;
+    if (insertAtIndex !== null && insertAtIndex >= 0 && insertAtIndex <= blocks.length) {
+      next = [...blocks];
+      next.splice(insertAtIndex, 0, newBlock);
+      nextExpanded = insertAtIndex;
+    } else {
+      next = [...blocks, newBlock];
+      nextExpanded = next.length - 1;
+    }
     commit(next);
-    setExpandedIndex(next.length - 1);
+    setExpandedIndex(nextExpanded);
+    setInsertAtIndex(null);
     setInserterOpen(false);
+  };
+
+  const reorderBlock = (fromIdx, toIdx) => {
+    if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+    if (fromIdx < 0 || fromIdx >= blocks.length || toIdx < 0 || toIdx >= blocks.length) return;
+    const next = [...blocks];
+    const [item] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, item);
+    commit(next);
+    setExpandedIndex(toIdx);
   };
 
   const updateBlockProps = (idx, patch) => {
@@ -780,6 +844,7 @@ export default function VisualBlockEditor({
                 mediaList={mediaList}
                 onMediaUploaded={onMediaUploaded}
                 showNotification={showNotification}
+                linkTargets={linkTargets}
                 placeholder='กดปุ่ม "+ เพิ่มบล็อก" เพื่อเพิ่มย่อหน้า หัวข้อ รายการ รูปภาพ หรือเอกสาร PDF'
               />
             </div>
@@ -829,6 +894,7 @@ export default function VisualBlockEditor({
                 mediaList={mediaList}
                 onMediaUploaded={onMediaUploaded}
                 showNotification={showNotification}
+                linkTargets={linkTargets}
                 placeholder='กดปุ่ม "+ เพิ่มบล็อก" เพื่อเพิ่มย่อหน้า หัวข้อ รายการ รูปภาพ หรือเอกสาร PDF'
               />
             </div>
@@ -2797,6 +2863,7 @@ export default function VisualBlockEditor({
                                     mediaList={mediaList}
                                     onMediaUploaded={onMediaUploaded}
                                     showNotification={showNotification}
+                                    linkTargets={linkTargets}
                                     placeholder='กดปุ่ม "+ เพิ่มบล็อก" เพื่อใส่เนื้อหาในคอลัมน์นี้'
                                   />
                                 </div>
@@ -2872,21 +2939,57 @@ export default function VisualBlockEditor({
           const isExpanded = expandedIndex === idx;
           const summary = getBlockSummary(block);
           return (
+            <React.Fragment key={idx}>
             <div
-              key={idx}
+              onDragOver={(e) => {
+                if (dragIdx !== null && dragIdx !== idx) {
+                  e.preventDefault();
+                  setDragOverIdx(idx);
+                }
+              }}
+              onDragLeave={() => {
+                if (dragOverIdx === idx) setDragOverIdx(null);
+              }}
+              onDrop={(e) => {
+                if (dragIdx !== null) {
+                  e.preventDefault();
+                  reorderBlock(dragIdx, idx);
+                }
+                setDragIdx(null);
+                setDragOverIdx(null);
+              }}
               className={`bg-white rounded-xl border transition overflow-hidden ${
-                isExpanded
+                dragOverIdx === idx
+                  ? 'border-emerald-500 ring-2 ring-emerald-300'
+                  : isExpanded
                   ? 'border-emerald-400 shadow-sm ring-1 ring-emerald-200/70'
                   : 'border-neutral-200 hover:border-emerald-300'
-              }`}
+              } ${dragIdx === idx ? 'opacity-60' : ''}`}
             >
               {/* Header */}
               <div className="flex items-center justify-between gap-2 px-3 py-2 bg-neutral-50/90 border-b border-neutral-100">
-                <button
-                  type="button"
-                  onClick={() => setExpandedIndex(isExpanded ? -1 : idx)}
-                  className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
-                >
+                <div className="flex items-center gap-1 min-w-0 flex-1">
+                  <span
+                    draggable
+                    onDragStart={(e) => {
+                      setDragIdx(idx);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', String(idx));
+                    }}
+                    onDragEnd={() => {
+                      setDragIdx(null);
+                      setDragOverIdx(null);
+                    }}
+                    title="ลากเพื่อจัดลำดับบล็อก"
+                    className="p-0.5 text-neutral-300 hover:text-neutral-600 cursor-grab active:cursor-grabbing shrink-0"
+                  >
+                    <GripVertical className="w-3.5 h-3.5" />
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedIndex(isExpanded ? -1 : idx)}
+                    className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                  >
                   {isExpanded ? (
                     <ChevronDown className="w-4 h-4 text-neutral-400 shrink-0" />
                   ) : (
@@ -2903,7 +3006,8 @@ export default function VisualBlockEditor({
                       — {summary}
                     </span>
                   )}
-                </button>
+                  </button>
+                </div>
                 <div className="flex items-center gap-0.5 shrink-0">
                   <button
                     type="button"
@@ -3075,76 +3179,152 @@ export default function VisualBlockEditor({
                 </div>
               )}
             </div>
+            {/* Insert Between Divider */}
+            <div className="group/insert flex items-center justify-center py-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setInsertAtIndex(idx + 1);
+                  setInserterOpen(true);
+                }}
+                title="แทรกบล็อกตรงนี้"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold text-neutral-400 hover:text-emerald-700 hover:bg-emerald-50 border border-transparent hover:border-emerald-200 opacity-60 hover:opacity-100 transition cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>แทรกบล็อกตรงนี้</span>
+              </button>
+            </div>
+            </React.Fragment>
           );
         })
       )}
     </div>
   );
 
-  const renderLivePreview = (compact = false) => (
-    <div
-      className={`bg-white overflow-y-auto ${
-        compact ? 'max-h-[62vh] p-3 sm:p-4' : 'min-h-[360px] max-h-[68vh] p-4 sm:p-6'
-      }`}
-    >
-      {blocks.length === 0 ? (
-        <div className="text-center py-16 text-xs text-neutral-400">
-          ยังไม่มีบล็อกสำหรับแสดงตัวอย่าง
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {blocks.map((block, idx) => {
-            const def = BLOCK_MAP[block.type];
-            const isSelected = expandedIndex === idx && mode === 'split';
-            return (
-              <div
-                key={idx}
-                onClick={() => {
-                  if (mode === 'split') setExpandedIndex(idx);
-                }}
-                className={`relative rounded-2xl transition ${
-                  mode === 'split'
-                    ? isSelected
-                      ? 'ring-2 ring-emerald-500 ring-offset-2 cursor-pointer'
-                      : 'hover:ring-2 hover:ring-emerald-200 hover:ring-offset-1 cursor-pointer'
-                    : ''
-                }`}
-              >
-                {mode === 'split' && (
+  const renderLivePreview = (compact = false) => {
+    const deviceWidthCls =
+      previewDevice === 'mobile'
+        ? 'max-w-[390px] mx-auto border border-neutral-200 rounded-2xl shadow-md overflow-hidden bg-white'
+        : previewDevice === 'tablet'
+        ? 'max-w-[768px] mx-auto border border-neutral-200 rounded-2xl shadow-md overflow-hidden bg-white'
+        : 'w-full';
+
+    return (
+      <div
+        className={`bg-neutral-50/40 overflow-y-auto ${
+          compact ? 'max-h-[62vh] p-3 sm:p-4' : 'min-h-[360px] max-h-[68vh] p-4 sm:p-6'
+        }`}
+      >
+        <div className={deviceWidthCls}>
+          {blocks.length === 0 ? (
+            <div className="text-center py-16 text-xs text-neutral-400 bg-white">
+              ยังไม่มีบล็อกสำหรับแสดงตัวอย่าง
+            </div>
+          ) : (
+            <div className="space-y-4 bg-white">
+              {blocks.map((block, idx) => {
+                const def = BLOCK_MAP[block.type];
+                const isSelected = expandedIndex === idx && mode === 'split';
+                return (
                   <div
-                    className={`absolute top-2 left-2 z-20 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-xs pointer-events-none ${
-                      isSelected
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-neutral-900/70 text-white/95'
+                    key={idx}
+                    onClick={() => {
+                      if (mode === 'split') setExpandedIndex(idx);
+                    }}
+                    className={`relative rounded-2xl transition ${
+                      mode === 'split'
+                        ? isSelected
+                          ? 'ring-2 ring-emerald-500 ring-offset-2 cursor-pointer'
+                          : 'hover:ring-2 hover:ring-emerald-200 hover:ring-offset-1 cursor-pointer'
+                        : ''
                     }`}
                   >
-                    #{idx + 1} {def?.label || block.type}
+                    {mode === 'split' && (
+                      <div
+                        className={`absolute top-2 left-2 z-20 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-xs pointer-events-none ${
+                          isSelected
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-neutral-900/70 text-white/95'
+                        }`}
+                      >
+                        #{idx + 1} {def?.label || block.type}
+                      </div>
+                    )}
+                    <BlockRenderer blocks={[block]} siteSettings={siteSettings} />
                   </div>
-                )}
-                <BlockRenderer blocks={[block]} siteSettings={siteSettings} />
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
-    </div>
-  );
+      </div>
+    );
+  };
 
   return (
     <div className="border border-neutral-200 rounded-2xl bg-neutral-50/60 overflow-hidden">
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border-b border-neutral-200">
-        <button
-          type="button"
-          onClick={() => {
-            if (mode !== 'split' && mode !== 'visual') setMode('split');
-            setInserterOpen((prev) => !prev);
-          }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-2xs"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>เพิ่มบล็อก</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (mode !== 'split' && mode !== 'visual') setMode('split');
+              setInsertAtIndex(null);
+              setInserterOpen((prev) => !prev);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-2xs"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>เพิ่มบล็อก</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={past.length === 0}
+            onClick={handleUndo}
+            title="ย้อนกลับบล็อก (Undo)"
+            className="inline-flex items-center justify-center p-1.5 rounded-lg text-neutral-600 hover:bg-neutral-100 border border-neutral-200/80 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={future.length === 0}
+            onClick={handleRedo}
+            title="ทำซ้ำบล็อก (Redo)"
+            className="inline-flex items-center justify-center p-1.5 rounded-lg text-neutral-600 hover:bg-neutral-100 border border-neutral-200/80 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+
+          {(mode === 'split' || mode === 'preview') && (
+            <div className="flex items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 ml-1">
+              {[
+                { key: 'desktop', icon: Monitor, title: 'คอมพิวเตอร์ (Desktop)' },
+                { key: 'tablet', icon: Tablet, title: 'แท็บเล็ต (Tablet)' },
+                { key: 'mobile', icon: Smartphone, title: 'มือถือ (Mobile)' },
+              ].map((d) => {
+                const DevIcon = d.icon;
+                return (
+                  <button
+                    key={d.key}
+                    type="button"
+                    onClick={() => setPreviewDevice(d.key)}
+                    title={d.title}
+                    className={`p-1 rounded-md transition cursor-pointer ${
+                      previewDevice === d.key
+                        ? 'bg-white text-emerald-700 shadow-2xs'
+                        : 'text-neutral-500 hover:text-neutral-900'
+                    }`}
+                  >
+                    <DevIcon className="w-3.5 h-3.5" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         {/* Mode Switcher */}
         <div className="flex flex-wrap items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-[11px]">
@@ -3204,11 +3384,16 @@ export default function VisualBlockEditor({
         <div className="p-3 bg-white border-b border-neutral-200 space-y-3 animate-in fade-in duration-100">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-neutral-800">
-              เลือกบล็อกที่ต้องการวางบนหน้าเพจ
+              {insertAtIndex !== null
+                ? `เลือกบล็อกที่จะแทรกหลังลำดับที่ ${insertAtIndex}`
+                : 'เลือกบล็อกที่ต้องการวางบนหน้าเพจ'}
             </span>
             <button
               type="button"
-              onClick={() => setInserterOpen(false)}
+              onClick={() => {
+                setInsertAtIndex(null);
+                setInserterOpen(false);
+              }}
               className="text-neutral-400 hover:text-neutral-700 cursor-pointer"
             >
               <X className="w-4 h-4" />

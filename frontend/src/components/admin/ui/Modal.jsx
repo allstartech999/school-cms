@@ -1,0 +1,176 @@
+import React, { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
+
+export default function Modal({
+  open,
+  onClose,
+  title,
+  subtitle,
+  icon,
+  maxWidthClass = 'max-w-lg',
+  fullScreen = false,
+  closeOnBackdrop = true,
+  headerActions = null,
+  children,
+  footer = null,
+  ariaLabel,
+}) {
+  const containerRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    previousFocusRef.current = document.activeElement;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && onClose) {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    // Move focus inside dialog
+    const timer = requestAnimationFrame(() => {
+      if (containerRef.current) {
+        const focusable = containerRef.current.querySelector(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable && typeof focusable.focus === 'function') {
+          focusable.focus();
+        } else {
+          containerRef.current.focus();
+        }
+      }
+    });
+
+    return () => {
+      cancelAnimationFrame(timer);
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
+        previousFocusRef.current.focus();
+      }
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  if (fullScreen) {
+    return (
+      <div
+        className="fixed inset-0 z-50 bg-neutral-100 flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-label={ariaLabel || title || 'หน้าต่างแก้ไข'}
+      >
+        <div
+          ref={containerRef}
+          tabIndex={-1}
+          className="flex flex-col w-full h-full outline-none overflow-hidden"
+        >
+          {(title || onClose || headerActions) && (
+            <div className="sticky top-0 z-20 bg-white border-b border-neutral-200 px-4 sm:px-6 h-16 flex items-center justify-between gap-3 shrink-0 shadow-xs">
+              <div className="flex items-center gap-3 min-w-0">
+                {icon && <div className="shrink-0">{icon}</div>}
+                <div className="min-w-0">
+                  {title && (
+                    <h2 className="text-base sm:text-lg font-bold text-neutral-900 truncate">
+                      {title}
+                    </h2>
+                  )}
+                  {subtitle && (
+                    <p className="text-xs text-neutral-500 truncate hidden sm:block">
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {headerActions}
+                {onClose && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="ปิดหน้าต่าง"
+                    className="w-9 h-9 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-600 flex items-center justify-center transition cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="flex-1 overflow-y-auto">
+            {children}
+          </div>
+
+          {footer && (
+            <div className="sticky bottom-0 z-20 bg-white border-t border-neutral-200 px-4 sm:px-6 py-3 shrink-0">
+              {footer}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      onClick={() => {
+        if (closeOnBackdrop && onClose) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={ariaLabel || title || 'หน้าต่างโต้ตอบ'}
+    >
+      <div
+        ref={containerRef}
+        tabIndex={-1}
+        className={`bg-white rounded-2xl sm:rounded-3xl ${maxWidthClass} w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-neutral-200 relative my-auto p-5 sm:p-6 outline-none`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {(title || onClose) && (
+          <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-neutral-100 mb-4">
+            <div className="flex items-start gap-2.5 min-w-0">
+              {icon && <div className="shrink-0 mt-0.5">{icon}</div>}
+              <div className="min-w-0">
+                {title && (
+                  <h3 className="text-base font-bold text-neutral-900">
+                    {title}
+                  </h3>
+                )}
+                {subtitle && (
+                  <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
+            </div>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="ปิดหน้าต่าง"
+                className="w-8 h-8 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-600 flex items-center justify-center transition cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
+        {children}
+        {footer && (
+          <div className="pt-4 mt-4 border-t border-neutral-100">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

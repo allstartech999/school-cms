@@ -662,7 +662,7 @@ export default function AdminExtensions({ token, showNotification }) {
                         <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                         <span className="truncate">Drive: {ext.config.connected_email}</span>
                       </div>
-                      <span className="text-[10px] text-blue-600 bg-white px-1.5 py-0.5 rounded border border-blue-200 shrink-0">OAuth 2.0</span>
+                      <span className="text-xs text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200 shrink-0">เชื่อมต่อแล้ว</span>
                     </div>
                   )}
 

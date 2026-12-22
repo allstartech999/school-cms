@@ -259,6 +259,7 @@ export default function App() {
   const [showAdminLoginModal, setShowAdminLoginModal] = useState(false);
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [adminTab, setAdminTab] = useState('overview');
+  const [adminSection, setAdminSection] = useState(null);
 
   const ADMIN_TAB_TO_SLUG = {
     overview: 'overview',
@@ -289,18 +290,24 @@ export default function App() {
     settings: 'settings',
   };
 
-  const parseAdminTab = (pathname, hash) => {
-    let sub = '';
+  const parseAdminRoute = (pathname, hash) => {
+    let rest = '';
     if (pathname.startsWith('/admin/')) {
-      sub = pathname.slice('/admin/'.length).split('/')[0].split('?')[0];
+      rest = pathname.slice('/admin/'.length).split('?')[0];
     } else if (hash.startsWith('admin/')) {
-      sub = hash.slice('admin/'.length).split('/')[0].split('?')[0];
+      rest = hash.slice('admin/'.length).split('?')[0];
     }
-    return SLUG_TO_ADMIN_TAB[sub] || 'overview';
+    const parts = rest.split('/').filter(Boolean);
+    const tab = SLUG_TO_ADMIN_TAB[parts[0] || ''] || 'overview';
+    const section = parts[1] || null;
+    return { tab, section };
   };
 
-  const getAdminRoutePath = (tab) => {
+  const getAdminRoutePath = (tab, section = null) => {
     const slug = ADMIN_TAB_TO_SLUG[tab] || 'overview';
+    if (section && (tab === 'settings' || tab === 'school_data')) {
+      return `/admin/${slug}/${section}`;
+    }
     return `/admin/${slug}`;
   };
 
@@ -315,16 +322,18 @@ export default function App() {
     setShowAdminLoginModal(false);
     setCurrentPage('admin');
     if (window.history && window.history.pushState) {
-      window.history.pushState(null, '', getAdminRoutePath(adminTab));
+      window.history.pushState(null, '', getAdminRoutePath(adminTab, adminSection));
     }
   };
 
-  const handleAdminTabChange = (tab) => {
+  const handleAdminTabChange = (tab, section = null) => {
     const normalized = SLUG_TO_ADMIN_TAB[tab] || 'overview';
+    const nextSection = (normalized === 'settings' || normalized === 'school_data') ? section : null;
     setAdminTab(normalized);
+    setAdminSection(nextSection);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (window.history && window.history.pushState) {
-      const nextPath = getAdminRoutePath(normalized);
+      const nextPath = getAdminRoutePath(normalized, nextSection);
       if (window.location.pathname !== nextPath) {
         window.history.pushState(null, '', nextPath);
       }
@@ -430,8 +439,9 @@ export default function App() {
       }
 
       if (pathname === '/admin' || pathname.startsWith('/admin/') || hash === 'admin' || hash.startsWith('admin/') || hash === 'login') {
-        const parsedTab = parseAdminTab(pathname, hash);
+        const { tab: parsedTab, section: parsedSection } = parseAdminRoute(pathname, hash);
         setAdminTab(parsedTab);
+        setAdminSection(parsedSection);
         const token = localStorage.getItem('school_admin_token');
         if (token) {
           setIsAdminLoggedIn(true);
@@ -878,6 +888,7 @@ export default function App() {
           token={adminToken}
           initialMustChangePassword={mustChangePassword}
           activeTab={adminTab}
+          activeSection={adminSection}
           onTabChange={handleAdminTabChange}
         />
         <AdaptiveBottomNav

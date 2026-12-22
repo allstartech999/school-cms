@@ -110,9 +110,9 @@ export default function AdminBackupCard({ token, showNotification, onBackupImpor
             <Database className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-neutral-900">สำรองและนำเข้าข้อมูลโรงเรียน (JSON Backup)</h3>
-            <p className="text-[11px] text-neutral-500">
-              ย้ายเครื่องหรือสำรองการตั้งค่า ธีมสี บุคลากร E-Service หน้าเพจ และข่าวสาร (ไม่รวมรหัสผ่าน/API Keys)
+            <h3 className="text-sm sm:text-base font-bold text-neutral-900">สำรองและนำเข้าข้อมูลโรงเรียน</h3>
+            <p className="text-xs sm:text-sm text-neutral-500">
+              ย้ายเครื่องหรือสำรองการตั้งค่า ธีมสี บุคลากร E-Service หน้าเพจ และข่าวสาร (ไม่รวมรหัสผ่านและรหัสเชื่อมต่อระบบ)
             </p>
           </div>
         </div>
@@ -120,8 +120,8 @@ export default function AdminBackupCard({ token, showNotification, onBackupImpor
 
       {/* Export Button */}
       <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="text-[11px] text-neutral-600">
-          ส่งออกข้อมูลทั้งหมดเป็นไฟล์ <code className="font-mono bg-white px-1 py-0.5 rounded border border-neutral-200">.json</code> อย่างปลอดภัย
+        <div className="text-xs sm:text-sm text-neutral-600">
+          ส่งออกข้อมูลทั้งหมดเป็นไฟล์สำรองอย่างปลอดภัย
         </div>
         <button
           type="button"

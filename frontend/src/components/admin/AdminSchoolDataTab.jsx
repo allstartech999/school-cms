@@ -31,6 +31,7 @@ export default function AdminSchoolDataTab({
   siteSettings,
   dataVersion = 0,
   initialSection = 'eservices',
+  onSectionChange,
   onSavePatch,
   saving = false,
   token,
@@ -45,6 +46,11 @@ export default function AdminSchoolDataTab({
     setLastInitial(initialSection);
     if (initialSection) setSection(initialSection);
   }
+
+  const changeSection = (next) => {
+    setSection(next);
+    onSectionChange?.(next);
+  };
 
   const eServiceCount = countJsonArray(siteSettings?.e_services_json);
   const personnelCount = countPersonnel(siteSettings?.personnel_json);
@@ -70,7 +76,7 @@ export default function AdminSchoolDataTab({
         <div className="flex flex-wrap gap-2 pt-2 border-t border-neutral-100">
           <button
             type="button"
-            onClick={() => setSection('eservices')}
+            onClick={() => changeSection('eservices')}
             className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
               section === 'eservices'
                 ? 'bg-neutral-900 text-white shadow-sm'
@@ -83,7 +89,7 @@ export default function AdminSchoolDataTab({
 
           <button
             type="button"
-            onClick={() => setSection('personnel')}
+            onClick={() => changeSection('personnel')}
             className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
               section === 'personnel'
                 ? 'bg-neutral-900 text-white shadow-sm'
@@ -96,7 +102,7 @@ export default function AdminSchoolDataTab({
 
           <button
             type="button"
-            onClick={() => setSection('profile')}
+            onClick={() => changeSection('profile')}
             className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
               section === 'profile'
                 ? 'bg-neutral-900 text-white shadow-sm'
@@ -109,7 +115,7 @@ export default function AdminSchoolDataTab({
 
           <button
             type="button"
-            onClick={() => setSection('map')}
+            onClick={() => changeSection('map')}
             className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
               section === 'map'
                 ? 'bg-neutral-900 text-white shadow-sm'

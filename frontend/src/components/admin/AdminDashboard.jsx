@@ -101,6 +101,17 @@ import VisualBlockEditor, {
   extractTextFromBlocks,
   convertMarkdownToUnifiedBlocks,
 } from './VisualBlockEditor';
+import Modal from './ui/Modal';
+import { useConfirmDialog } from './ui/ConfirmDialog';
+import OverviewTab from './tabs/OverviewTab';
+import PostsTab from './tabs/PostsTab';
+import PagesTab from './tabs/PagesTab';
+import MediaTab from './tabs/MediaTab';
+import UsersTab from './tabs/UsersTab';
+import AgentKeysTab from './tabs/AgentKeysTab';
+import CategoryModal from './modals/CategoryModal';
+import PostEditorModal from './modals/PostEditorModal';
+import PageEditorModal from './modals/PageEditorModal';
 
 export default function AdminDashboard({
   onLogout,
@@ -109,13 +120,15 @@ export default function AdminDashboard({
   token,
   initialMustChangePassword = false,
   activeTab: controlledActiveTab,
+  activeSection: controlledActiveSection,
   onTabChange
 }) {
+  const { confirm, confirmDialog } = useConfirmDialog();
   const [internalActiveTab, setInternalActiveTab] = useState('overview'); // overview, posts, pages, media, customizer, settings
   const activeTab = controlledActiveTab || internalActiveTab;
-  const setActiveTab = (tab) => {
+  const setActiveTab = (tab, section = null) => {
     if (onTabChange) {
-      onTabChange(tab);
+      onTabChange(tab, section);
     } else {
       setInternalActiveTab(tab);
     }
@@ -152,16 +165,29 @@ export default function AdminDashboard({
   const [mediaList, setMediaList] = useState([]);
   const [homepageConfig, setHomepageConfigState] = useState(null);
   const [siteSettings, setSiteSettingsState] = useState(null);
-  const [schoolDataSection, setSchoolDataSection] = useState('eservices');
-  const [settingsSection, setSettingsSection] = useState('identity'); // identity | theme | seo | backup | update | account
+  const [schoolDataSection, setSchoolDataSection] = useState(
+    controlledActiveTab === 'school_data' && controlledActiveSection ? controlledActiveSection : 'eservices'
+  );
+  const [settingsSection, setSettingsSection] = useState(
+    controlledActiveTab === 'settings' && controlledActiveSection ? controlledActiveSection : 'identity'
+  ); // identity | theme | seo | backup | update | account
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const profileMenuRef = useRef(null);
 
+  useEffect(() => {
+    if (activeTab === 'settings' && controlledActiveSection) {
+      setSettingsSection(controlledActiveSection);
+    }
+    if (activeTab === 'school_data' && controlledActiveSection) {
+      setSchoolDataSection(controlledActiveSection);
+    }
+  }, [activeTab, controlledActiveSection]);
+
   const isAdmin = !currentUser || !currentUser.role || currentUser.role === 'admin' || currentUser.role === 'administrator';
 
   const navigateTo = (tab, section = null) => {
-    setActiveTab(tab);
+    setActiveTab(tab, section);
     if (tab === 'settings' && section) {
       setSettingsSection(section);
     }
@@ -185,6 +211,12 @@ export default function AdminDashboard({
   // Posts Filters & Pagination
   const [postSearch, setPostSearch] = useState('');
   const [postCategoryFilter, setPostCategoryFilter] = useState('ทั้งหมด');
+  const [postStatusFilter, setPostStatusFilter] = useState('all'); // all | published | draft
+  const [postSortBy, setPostSortBy] = useState('newest'); // newest | oldest | views
+  const [selectedPostIds, setSelectedPostIds] = useState([]);
+  const [bulkPostLoading, setBulkPostLoading] = useState(false);
+  const [showPostAdvanced, setShowPostAdvanced] = useState(false);
+  const [showPageAdvanced, setShowPageAdvanced] = useState(false);
   const [adminPostPage, setAdminPostPage] = useState(1);
   const adminPostsPerPage = 10;
 
@@ -303,9 +335,15 @@ export default function AdminDashboard({
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isPostDirty, isPageDirty]);
 
-  const closePostModalSafely = () => {
+  const closePostModalSafely = async () => {
     if (isPostDirty) {
-      const ok = window.confirm('มีข้อมูลที่ยังไม่ได้บันทึก ต้องการปิดหน้าต่างและละทิ้งการแก้ไขหรือไม่?');
+      const ok = await confirm({
+        title: 'ละทิ้งการแก้ไขที่ยังไม่บันทึก?',
+        message: 'มีข้อมูลที่ยังไม่ได้บันทึก หากปิดหน้านี้ข้อมูลที่แก้ไขไว้จะหายไป',
+        confirmLabel: 'ละทิ้งและปิด',
+        cancelLabel: 'กลับไปแก้ไข',
+        tone: 'danger',
+      });
       if (!ok) return;
       try {
         localStorage.removeItem(editingPost ? `school_cms_draft_post_${editingPost.id}` : 'school_cms_draft_post_new');
@@ -317,9 +355,15 @@ export default function AdminDashboard({
     setPostModalOpen(false);
   };
 
-  const closePageModalSafely = () => {
+  const closePageModalSafely = async () => {
     if (isPageDirty) {
-      const ok = window.confirm('มีข้อมูลที่ยังไม่ได้บันทึก ต้องการปิดหน้าต่างและละทิ้งการแก้ไขหรือไม่?');
+      const ok = await confirm({
+        title: 'ละทิ้งการแก้ไขที่ยังไม่บันทึก?',
+        message: 'มีข้อมูลที่ยังไม่ได้บันทึก หากปิดหน้านี้ข้อมูลที่แก้ไขไว้จะหายไป',
+        confirmLabel: 'ละทิ้งและปิด',
+        cancelLabel: 'กลับไปแก้ไข',
+        tone: 'danger',
+      });
       if (!ok) return;
       try {
         localStorage.removeItem(editingPage ? `school_cms_draft_page_${editingPage.id}` : 'school_cms_draft_page_new');
@@ -523,9 +567,10 @@ export default function AdminDashboard({
   }, [token]);
 
   // Handle Post Modal Open
-  const handleOpenCreatePost = () => {
+  const handleOpenCreatePost = async () => {
     setEditingPost(null);
     setPostContentTab('write');
+    setShowPostAdvanced(false);
     const initial = {
       title: '',
       slug: '',
@@ -544,10 +589,18 @@ export default function AdminDashboard({
       const savedDraft = localStorage.getItem(draftKey);
       if (savedDraft) {
         const parsed = JSON.parse(savedDraft);
-        if (parsed && typeof parsed === 'object' && window.confirm('พบร่างข่าวสารที่ยังไม่ได้บันทึก ต้องการกู้คืนหรือไม่?')) {
-          nextData = { ...initial, ...parsed };
-        } else {
-          localStorage.removeItem(draftKey);
+        if (parsed && typeof parsed === 'object') {
+          const restore = await confirm({
+            title: 'พบฉบับร่างข่าวสารที่ยังไม่บันทึก',
+            message: 'ต้องการกู้คืนฉบับร่างข่าวสารที่คุณเขียนค้างไว้ก่อนหน้านี้หรือไม่?',
+            confirmLabel: 'กู้คืนฉบับร่าง',
+            cancelLabel: 'เริ่มเขียนใหม่',
+          });
+          if (restore) {
+            nextData = { ...initial, ...parsed };
+          } else {
+            localStorage.removeItem(draftKey);
+          }
         }
       }
     } catch {
@@ -558,9 +611,10 @@ export default function AdminDashboard({
     setPostModalOpen(true);
   };
 
-  const handleOpenEditPost = (post) => {
+  const handleOpenEditPost = async (post) => {
     setEditingPost(post);
     setPostContentTab('write');
+    setShowPostAdvanced(false);
     const hasBlocks =
       post.layout_type === 'blocks' &&
       typeof post.layout_data === 'string' &&
@@ -587,10 +641,18 @@ export default function AdminDashboard({
       const savedDraft = localStorage.getItem(draftKey);
       if (savedDraft) {
         const parsed = JSON.parse(savedDraft);
-        if (parsed && typeof parsed === 'object' && window.confirm('พบร่างการแก้ไขข่าวสารที่ยังไม่ได้บันทึก ต้องการกู้คืนหรือไม่?')) {
-          nextData = { ...initial, ...parsed };
-        } else {
-          localStorage.removeItem(draftKey);
+        if (parsed && typeof parsed === 'object') {
+          const restore = await confirm({
+            title: 'พบฉบับร่างการแก้ไขข่าวสาร',
+            message: 'ต้องการกู้คืนข้อมูลการแก้ไขที่คุณทำค้างไว้ก่อนหน้านี้หรือไม่?',
+            confirmLabel: 'กู้คืนฉบับร่าง',
+            cancelLabel: 'ใช้ข้อมูลล่าสุด',
+          });
+          if (restore) {
+            nextData = { ...initial, ...parsed };
+          } else {
+            localStorage.removeItem(draftKey);
+          }
         }
       }
     } catch {
@@ -706,9 +768,14 @@ export default function AdminDashboard({
   };
 
   const handleDeletePost = async (id, title) => {
-    if (!window.confirm(`คุณแน่ใจหรือไม่ว่าต้องการลบข่าว "${title}"? การลบนี้ไม่สามารถย้อนกลับได้`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'ยืนยันการลบข่าวสาร',
+      message: `คุณต้องการลบข่าว "${title}" หรือไม่?\nการลบนี้ไม่สามารถย้อนกลับได้`,
+      confirmLabel: 'ลบข่าวสาร',
+      cancelLabel: 'ยกเลิก',
+      tone: 'danger',
+    });
+    if (!ok) return;
 
     try {
       await deletePost(id, token);
@@ -773,9 +840,14 @@ export default function AdminDashboard({
       showNotification('ไม่สามารถลบหมวดหมู่เริ่มต้น "ทั่วไป" ได้', 'error');
       return;
     }
-    if (!window.confirm(`ยืนยันการลบหมวดหมู่ "${cat.name}" หรือไม่?\n\nหมายเหตุ: ข่าวสารที่อยู่ในหมวดหมู่นี้ทั้งหมด (${cat.posts_count || 0} ข่าว) จะถูกย้ายไปอยู่หมวดหมู่ "ทั่วไป" โดยอัตโนมัติ`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'ยืนยันการลบหมวดหมู่',
+      message: `ยืนยันการลบหมวดหมู่ "${cat.name}" หรือไม่?\n\nหมายเหตุ: ข่าวสารที่อยู่ในหมวดหมู่นี้ทั้งหมด (${cat.posts_count || 0} ข่าว) จะถูกย้ายไปอยู่หมวดหมู่ "ทั่วไป" โดยอัตโนมัติ`,
+      confirmLabel: 'ลบหมวดหมู่',
+      cancelLabel: 'ยกเลิก',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setCategoryLoading(true);
     try {
       await deleteCategory(cat.id, token);
@@ -816,8 +888,9 @@ export default function AdminDashboard({
   };
 
   // Handle Page Modal Open
-  const handleOpenCreatePage = () => {
+  const handleOpenCreatePage = async () => {
     setEditingPage(null);
+    setShowPageAdvanced(false);
     const initial = {
       title: '',
       slug: '',
@@ -838,10 +911,18 @@ export default function AdminDashboard({
       const savedDraft = localStorage.getItem(draftKey);
       if (savedDraft) {
         const parsed = JSON.parse(savedDraft);
-        if (parsed && typeof parsed === 'object' && window.confirm('พบร่างหน้าเพจที่ยังไม่ได้บันทึก ต้องการกู้คืนหรือไม่?')) {
-          nextData = { ...initial, ...parsed };
-        } else {
-          localStorage.removeItem(draftKey);
+        if (parsed && typeof parsed === 'object') {
+          const restore = await confirm({
+            title: 'พบฉบับร่างหน้าเพจที่ยังไม่บันทึก',
+            message: 'ต้องการกู้คืนฉบับร่างหน้าเพจที่คุณสร้างค้างไว้ก่อนหน้านี้หรือไม่?',
+            confirmLabel: 'กู้คืนฉบับร่าง',
+            cancelLabel: 'เริ่มสร้างใหม่',
+          });
+          if (restore) {
+            nextData = { ...initial, ...parsed };
+          } else {
+            localStorage.removeItem(draftKey);
+          }
         }
       }
     } catch {
@@ -852,8 +933,9 @@ export default function AdminDashboard({
     setPageModalOpen(true);
   };
 
-  const handleOpenEditPage = (page) => {
+  const handleOpenEditPage = async (page) => {
     setEditingPage(page);
+    setShowPageAdvanced(false);
     const hasBlocks =
       page.layout_type === 'blocks' &&
       typeof page.layout_data === 'string' &&
@@ -882,10 +964,18 @@ export default function AdminDashboard({
       const savedDraft = localStorage.getItem(draftKey);
       if (savedDraft) {
         const parsed = JSON.parse(savedDraft);
-        if (parsed && typeof parsed === 'object' && window.confirm('พบร่างการแก้ไขหน้าเพจที่ยังไม่ได้บันทึก ต้องการกู้คืนหรือไม่?')) {
-          nextData = { ...initial, ...parsed };
-        } else {
-          localStorage.removeItem(draftKey);
+        if (parsed && typeof parsed === 'object') {
+          const restore = await confirm({
+            title: 'พบฉบับร่างการแก้ไขหน้าเพจ',
+            message: 'ต้องการกู้คืนข้อมูลการแก้ไขหน้าเพจที่คุณทำค้างไว้ก่อนหน้านี้หรือไม่?',
+            confirmLabel: 'กู้คืนฉบับร่าง',
+            cancelLabel: 'ใช้ข้อมูลล่าสุด',
+          });
+          if (restore) {
+            nextData = { ...initial, ...parsed };
+          } else {
+            localStorage.removeItem(draftKey);
+          }
         }
       }
     } catch {
@@ -955,9 +1045,14 @@ export default function AdminDashboard({
   };
 
   const handleDeletePage = async (id, title) => {
-    if (!window.confirm(`คุณแน่ใจหรือไม่ว่าต้องการลบหน้า "${title}"?`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'ยืนยันการลบหน้าเพจ',
+      message: `คุณต้องการลบหน้า "${title}" หรือไม่?\nการลบนี้ไม่สามารถย้อนกลับได้`,
+      confirmLabel: 'ลบหน้าเพจ',
+      cancelLabel: 'ยกเลิก',
+      tone: 'danger',
+    });
+    if (!ok) return;
 
     try {
       await deletePage(id, token);
@@ -1001,7 +1096,14 @@ export default function AdminDashboard({
   };
 
   const handleDeleteMedia = async (id) => {
-    if (!window.confirm('คุณต้องการลบรูปภาพนี้ออกจากระบบหรือไม่?')) return;
+    const ok = await confirm({
+      title: 'ยืนยันการลบรูปภาพ',
+      message: 'คุณต้องการลบรูปภาพนี้ออกจากระบบหรือไม่? หากมีข่าวหรือหน้าที่ใช้รูปนี้อยู่ รูปอาจไม่แสดงผล',
+      confirmLabel: 'ลบรูปภาพ',
+      cancelLabel: 'ยกเลิก',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await deleteMedia(id, token);
       showNotification('ลบรูปภาพสำเร็จ');
@@ -1221,9 +1323,14 @@ export default function AdminDashboard({
   };
 
   const handleDeleteUser = async (user) => {
-    if (!window.confirm(`คุณแน่ใจหรือไม่ว่าต้องการลบผู้ใช้ "${user.name}" (${user.username})?`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'ยืนยันการลบผู้ใช้งาน',
+      message: `คุณต้องการลบผู้ใช้ "${user.name}" (${user.username}) หรือไม่?`,
+      confirmLabel: 'ลบผู้ใช้งาน',
+      cancelLabel: 'ยกเลิก',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await deleteUser(user.id, token);
       setUsers(users.filter(u => u.id !== user.id));
@@ -1286,9 +1393,14 @@ export default function AdminDashboard({
   };
 
   const handleDeleteAgentKey = async (key) => {
-    if (!window.confirm(`คุณแน่ใจหรือไม่ว่าต้องการเพิกถอน/ลบ API Key "${key.name}"? AI Agent ที่ใช้ Key นี้จะไม่สามารถเข้าถึงระบบได้อีก`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'ยืนยันการเพิกถอนรหัสเชื่อมต่อ AI',
+      message: `คุณต้องการเพิกถอน/ลบรหัส "${key.name}" หรือไม่?\nโปรแกรม AI ที่ใช้รหัสนี้จะไม่สามารถเข้าถึงระบบได้อีก`,
+      confirmLabel: 'เพิกถอนและลบ',
+      cancelLabel: 'ยกเลิก',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await deleteAgentKey(key.id, token);
       setAgentKeys(agentKeys.filter(k => k.id !== key.id));
@@ -1312,20 +1424,34 @@ export default function AdminDashboard({
     }
   };
 
-  // Filtered Posts
-  const filteredPosts = posts.filter((p) => {
-    const matchCategory = postCategoryFilter === 'ทั้งหมด' || p.category === postCategoryFilter;
-    const matchSearch =
-      postSearch === '' ||
-      p.title?.toLowerCase().includes(postSearch.toLowerCase()) ||
-      p.summary?.toLowerCase().includes(postSearch.toLowerCase());
-    return matchCategory && matchSearch;
-  });
+  // Filtered & Sorted Posts
+  const filteredPosts = posts
+    .filter((p) => {
+      const matchCategory = postCategoryFilter === 'ทั้งหมด' || p.category === postCategoryFilter;
+      const matchStatus =
+        postStatusFilter === 'all' ||
+        (postStatusFilter === 'published' && p.status === 'published') ||
+        (postStatusFilter === 'draft' && p.status !== 'published');
+      const matchSearch =
+        postSearch === '' ||
+        p.title?.toLowerCase().includes(postSearch.toLowerCase()) ||
+        p.summary?.toLowerCase().includes(postSearch.toLowerCase());
+      return matchCategory && matchStatus && matchSearch;
+    })
+    .sort((a, b) => {
+      if (postSortBy === 'views') {
+        return (Number(b.views) || 0) - (Number(a.views) || 0);
+      }
+      const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
+      return postSortBy === 'oldest' ? dateA - dateB : dateB - dateA;
+    });
 
   // Reset admin post page when filter changes
   useEffect(() => {
     setAdminPostPage(1);
-  }, [postCategoryFilter, postSearch]);
+    setSelectedPostIds([]);
+  }, [postCategoryFilter, postStatusFilter, postSortBy, postSearch]);
 
   const totalAdminPostPages = Math.ceil(filteredPosts.length / adminPostsPerPage) || 1;
   const paginatedAdminPosts = filteredPosts.slice(
@@ -1333,12 +1459,123 @@ export default function AdminDashboard({
     adminPostPage * adminPostsPerPage
   );
 
+  // Derived real stats for Overview cards
+  const publishedPostsCount = posts.filter((p) => p.status === 'published').length;
+  const draftPostsCount = posts.length - publishedPostsCount;
+  const publishedPagesCount = pages.filter((p) => p.status === 'published').length;
+  const draftPagesCount = pages.length - publishedPagesCount;
+  const latestPostDateText = (() => {
+    const timestamps = posts
+      .map((p) => (p.created_at ? new Date(p.created_at).getTime() : 0))
+      .filter((t) => t > 0);
+    if (timestamps.length === 0) return 'ยังไม่มีข่าวสาร';
+    const latest = new Date(Math.max(...timestamps));
+    const diffDays = Math.floor((Date.now() - latest.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays <= 0) return 'อัปเดตล่าสุดวันนี้';
+    if (diffDays === 1) return 'อัปเดตล่าสุดเมื่อวาน';
+    return `ล่าสุด ${latest.toLocaleDateString('th-TH')}`;
+  })();
+
+  const toggleSelectPost = (id) => {
+    setSelectedPostIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAllVisiblePosts = () => {
+    const visibleIds = paginatedAdminPosts.map((p) => p.id);
+    const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedPostIds.includes(id));
+    if (allSelected) {
+      setSelectedPostIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedPostIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
+  const handleBulkPostStatus = async (nextStatus) => {
+    if (selectedPostIds.length === 0) return;
+    const label = nextStatus === 'published' ? 'เผยแพร่' : 'เปลี่ยนเป็นฉบับร่าง';
+    const ok = await confirm({
+      title: `ยืนยันการ${label} ${selectedPostIds.length} ข่าว`,
+      message: `ต้องการ${label}ข่าวสารที่เลือกทั้งหมด ${selectedPostIds.length} รายการหรือไม่?`,
+      confirmLabel: label,
+      cancelLabel: 'ยกเลิก',
+    });
+    if (!ok) return;
+
+    setBulkPostLoading(true);
+    try {
+      const targetPosts = posts.filter((p) => selectedPostIds.includes(p.id));
+      await Promise.all(
+        targetPosts.map((post) =>
+          updatePost(
+            post.id,
+            {
+              title: post.title,
+              slug: post.slug,
+              category: post.category,
+              summary: post.summary || '',
+              content: post.content || '',
+              layout_type: post.layout_type || 'blocks',
+              layout_data: post.layout_data || '[]',
+              image_url: post.image_url || '',
+              author: post.author || '',
+              status: nextStatus,
+            },
+            token
+          )
+        )
+      );
+      setPosts((prev) =>
+        prev.map((p) => (selectedPostIds.includes(p.id) ? { ...p, status: nextStatus } : p))
+      );
+      setSelectedPostIds([]);
+      showNotification(`${label}สำเร็จ ${targetPosts.length} รายการ`);
+    } catch (err) {
+      console.error('Bulk status update failed:', err);
+      showNotification(err.message || 'ไม่สามารถเปลี่ยนสถานะหลายรายการได้', 'error');
+    } finally {
+      setBulkPostLoading(false);
+    }
+  };
+
+  const handleBulkDeletePosts = async () => {
+    if (selectedPostIds.length === 0) return;
+    const ok = await confirm({
+      title: `ยืนยันการลบ ${selectedPostIds.length} ข่าว`,
+      message: `คุณต้องการลบข่าวสารที่เลือกทั้งหมด ${selectedPostIds.length} รายการหรือไม่?\nการลบนี้ไม่สามารถย้อนกลับได้`,
+      confirmLabel: 'ลบทั้งหมดที่เลือก',
+      cancelLabel: 'ยกเลิก',
+      tone: 'danger',
+    });
+    if (!ok) return;
+
+    setBulkPostLoading(true);
+    try {
+      await Promise.all(selectedPostIds.map((id) => deletePost(id, token)));
+      setPosts((prev) => prev.filter((p) => !selectedPostIds.includes(p.id)));
+      setSelectedPostIds([]);
+      showNotification(`ลบข่าวสารสำเร็จ ${selectedPostIds.length} รายการ`);
+      const updatedStats = await fetchAdminStats(token);
+      setStats(updatedStats);
+    } catch (err) {
+      console.error('Bulk delete failed:', err);
+      showNotification(err.message || 'ไม่สามารถลบข่าวสารที่เลือกได้', 'error');
+    } finally {
+      setBulkPostLoading(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-neutral-100/70 text-neutral-800 flex flex-col font-sans">
+    <div className="min-h-screen bg-neutral-100/70 text-neutral-800 flex flex-col font-sans text-sm">
+      {confirmDialog}
+
       {/* Top Notification Toast */}
       {notification && (
         <div
-          className={`fixed top-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-3 transition-all animate-in slide-in-from-top-4 duration-200 text-xs sm:text-sm font-medium ${
+          role={notification.type === 'error' ? 'alert' : 'status'}
+          aria-live={notification.type === 'error' ? 'assertive' : 'polite'}
+          className={`fixed top-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-[60] px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-3 transition-all text-sm font-medium ${
             notification.type === 'error'
               ? 'bg-red-600 text-white border-red-700'
               : 'bg-emerald-700 text-white border-emerald-800'
@@ -1346,6 +1583,14 @@ export default function AdminDashboard({
         >
           {notification.type === 'error' ? <AlertCircle className="w-5 h-5 shrink-0" /> : <Check className="w-5 h-5 shrink-0" />}
           <span className="flex-1">{notification.message}</span>
+          <button
+            type="button"
+            onClick={() => setNotification(null)}
+            aria-label="ปิดการแจ้งเตือน"
+            className="p-1 rounded-lg hover:bg-white/20 transition cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
@@ -1370,7 +1615,7 @@ export default function AdminDashboard({
                   {stats?.school_name || 'ระบบจัดการเว็บไซต์โรงเรียน'}
                 </span>
               </div>
-              <p className="text-[10px] sm:text-[11px] text-neutral-400 truncate hidden sm:block">ระบบบริหารจัดการเว็บไซต์โรงเรียน</p>
+              <p className="text-xs sm:text-[11px] text-neutral-400 truncate hidden sm:block">ระบบบริหารจัดการเว็บไซต์โรงเรียน</p>
             </div>
           </div>
 
@@ -1386,10 +1631,11 @@ export default function AdminDashboard({
 
             <button
               onClick={loadAllData}
-              title="รีเฟรชข้อมูล"
-              className="p-1.5 sm:p-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition cursor-pointer border border-neutral-700"
+              title="โหลดข้อมูลล่าสุด"
+              aria-label="โหลดข้อมูลล่าสุด"
+              className="hidden sm:flex p-2 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-emerald-400' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-400' : ''}`} />
             </button>
 
             {/* User Profile Dropdown */}
@@ -1474,7 +1720,7 @@ export default function AdminDashboard({
           {
             label: 'ตกแต่งหน้าเว็บ',
             items: [
-              { id: 'customizer', label: 'หน้าแรก', icon: Sliders, active: activeTab === 'customizer', onClick: () => navigateTo('customizer') },
+              { id: 'customizer', label: 'จัดวางหน้าแรก', icon: Sliders, active: activeTab === 'customizer', onClick: () => navigateTo('customizer') },
               { id: 'theme', label: 'สีและธีม', icon: Palette, active: activeTab === 'settings' && settingsSection === 'theme', onClick: () => navigateTo('settings', 'theme') },
               ...(isAdmin
                 ? [{ id: 'extensions', label: 'ส่วนเสริมหน้าเว็บ', icon: Puzzle, active: activeTab === 'extensions', onClick: () => navigateTo('extensions') }]
@@ -1501,7 +1747,7 @@ export default function AdminDashboard({
           <nav className="p-3 space-y-5">
             {navGroups.map((group) => (
               <div key={group.label}>
-                <div className="px-2.5 mb-1.5 text-[10px] font-bold tracking-wider text-neutral-400 uppercase">
+                <div className="px-2.5 mb-1.5 text-xs font-bold tracking-wide text-neutral-400">
                   {group.label}
                 </div>
                 <div className="space-y-0.5">
@@ -1512,7 +1758,7 @@ export default function AdminDashboard({
                         key={item.id}
                         type="button"
                         onClick={item.onClick}
-                        className={`w-full px-2.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition cursor-pointer ${
+                        className={`w-full px-3 py-2.5 rounded-xl text-sm font-medium flex items-center justify-between gap-2 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none ${
                           item.active
                             ? 'bg-emerald-600 text-white shadow-xs'
                             : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900'
@@ -1523,14 +1769,14 @@ export default function AdminDashboard({
                           <span className="truncate">{item.label}</span>
                         </span>
                         {item.dot && (
-                          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="มีเวอร์ชันใหม่" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" title="มีเวอร์ชันใหม่" />
                         )}
                         {!item.dot && typeof item.badge === 'number' && (
                           <span
-                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${
+                            className={`text-xs font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${
                               item.active
                                 ? 'bg-white/20 text-white'
-                                : 'bg-neutral-100 text-neutral-500'
+                                : 'bg-neutral-100 text-neutral-600'
                             }`}
                           >
                             {item.badge}
@@ -1621,1036 +1867,91 @@ export default function AdminDashboard({
 
         {/* ================= TAB 1: OVERVIEW ================= */}
         {activeTab === 'overview' && (
-          <div className="space-y-4 sm:space-y-6">
-            {updateInfo?.has_update && !dismissUpdateBanner && isAdmin && (
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 shadow-xs">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <div className="text-xs">
-                    <p className="font-bold">
-                      มีเวอร์ชันใหม่ {updateInfo.latest_version} พร้อมให้อัปเดต (ปัจจุบัน {updateInfo.current_version})
-                    </p>
-                    <p className="text-[11px] text-amber-800/90">
-                      {updateInfo.can_self_update
-                        ? 'สามารถกดอัปเดตได้จากเมนูอัปเดตระบบ ระบบจะสำรองข้อมูลให้อัตโนมัติก่อนอัปเดต'
-                        : 'เปิดเมนูอัปเดตระบบเพื่อดูรายละเอียดการเปลี่ยนแปลงและวิธีอัปเดต'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('settings', 'update')}
-                    className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer"
-                  >
-                    ไปหน้าอัปเดต
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDismissUpdateBanner(true)}
-                    className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-100 cursor-pointer"
-                    aria-label="ปิดการแจ้งเตือน"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            )}
-            {/* 4 Stat Cards */}
-            {loading ? (
-              <AdminStatCardSkeleton count={4} />
-            ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md transition">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] sm:text-xs font-medium text-neutral-500 truncate">ข่าวสารทั้งหมด</span>
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                      <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    </div>
-                  </div>
-                  <div className="mt-2 sm:mt-3 flex items-baseline gap-1.5 sm:gap-2">
-                    <span className="text-2xl sm:text-3xl font-extrabold text-neutral-900">{stats?.total_posts ?? posts.length}</span>
-                    <span className="text-[11px] sm:text-xs text-neutral-400">บทความ</span>
-                  </div>
-                  <div className="mt-2 sm:mt-3 text-[10px] sm:text-[11px] text-emerald-600 font-medium truncate flex items-center gap-1">
-                    <span>สถานะระบบปกติ เผยแพร่ทันที</span>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md transition">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] sm:text-xs font-medium text-neutral-500 truncate">หน้าเพจทั้งหมด</span>
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                      <Files className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    </div>
-                  </div>
-                  <div className="mt-2 sm:mt-3 flex items-baseline gap-1.5 sm:gap-2">
-                    <span className="text-2xl sm:text-3xl font-extrabold text-neutral-900">{stats?.total_pages ?? pages.length}</span>
-                    <span className="text-[11px] sm:text-xs text-neutral-400">หน้า</span>
-                  </div>
-                  <div className="mt-2 sm:mt-3 text-[10px] sm:text-[11px] text-blue-600 font-medium truncate">
-                    <span>รองรับ Block-based</span>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md transition">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] sm:text-xs font-medium text-neutral-500 truncate">สร้างโดย AI Agent</span>
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-                      <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    </div>
-                  </div>
-                  <div className="mt-2 sm:mt-3 flex items-baseline gap-1.5 sm:gap-2">
-                    <span className="text-2xl sm:text-3xl font-extrabold text-neutral-900">{stats?.agent_posts ?? 0}</span>
-                    <span className="text-[11px] sm:text-xs text-neutral-400">บทความ</span>
-                  </div>
-                  <div className="mt-2 sm:mt-3 text-[10px] sm:text-[11px] text-purple-600 font-medium truncate">
-                    <span>ผ่าน MCP & Agent API</span>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md transition">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] sm:text-xs font-medium text-neutral-500 truncate">ยอดเปิดอ่านรวม</span>
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                      <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    </div>
-                  </div>
-                  <div className="mt-2 sm:mt-3 flex items-baseline gap-1.5 sm:gap-2">
-                    <span className="text-2xl sm:text-3xl font-extrabold text-neutral-900">{stats?.total_views ?? 0}</span>
-                    <span className="text-[11px] sm:text-xs text-neutral-400">ครั้ง</span>
-                  </div>
-                  <div className="mt-2 sm:mt-3 text-[10px] sm:text-[11px] text-amber-600 font-medium truncate">
-                    <span>สถิติการเข้าชมจริง</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Quick Actions & Optional AI Status Card (Admin Only) */}
-            <div className={`grid grid-cols-1 gap-4 sm:gap-6 ${isAdmin ? 'lg:grid-cols-3' : ''}`}>
-              {/* Left: Quick Actions */}
-              <div className={`${isAdmin ? 'lg:col-span-2' : ''} bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs`}>
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="text-sm font-bold text-neutral-900">ทางลัดใช้งานบ่อย</h3>
-                    <p className="text-xs text-neutral-500 mt-0.5">เลือกงานที่ต้องการจัดการได้ทันที</p>
-                  </div>
-                </div>
-
-                <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${isAdmin ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}`}>
-                  <button
-                    onClick={handleOpenCreatePost}
-                    className="p-3.5 sm:p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/60 text-emerald-800 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
-                      <Plus className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-semibold text-xs">เขียนข่าวใหม่</div>
-                      <div className="text-[11px] text-emerald-600/80 mt-0.5">เพิ่มข่าวสาร กิจกรรม วิชาการ</div>
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={handleOpenCreatePage}
-                    className="p-3.5 sm:p-4 rounded-xl border border-blue-200 bg-blue-50/50 hover:bg-blue-100/60 text-blue-800 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
-                      <Layers className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-semibold text-xs">สร้างหน้าเพจใหม่</div>
-                      <div className="text-[11px] text-blue-600/80 mt-0.5">เพิ่มหน้าเนื้อหาเฉพาะโรงเรียน</div>
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => navigateTo('media')}
-                    className="p-3.5 sm:p-4 rounded-xl border border-purple-200 bg-purple-50/50 hover:bg-purple-100/60 text-purple-800 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
-                      <Upload className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-semibold text-xs">อัปโหลดรูปภาพ</div>
-                      <div className="text-[11px] text-purple-600/80 mt-0.5">คลังสื่อและรูปภาพโรงเรียน</div>
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => navigateTo('settings', 'identity')}
-                    className="p-3.5 sm:p-4 rounded-xl border border-sky-200 bg-sky-50/50 hover:bg-sky-100/60 text-sky-900 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
-                      <Phone className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-semibold text-xs">ข้อมูลพื้นฐาน & ติดต่อ</div>
-                      <div className="text-[11px] text-sky-700/80 mt-0.5">ชื่อ โลโก้ ที่อยู่ และเบอร์โทร</div>
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => navigateTo('school_data')}
-                    className="p-3.5 sm:p-4 rounded-xl border border-teal-200 bg-teal-50/50 hover:bg-teal-100/60 text-teal-900 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
-                      <Building2 className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-semibold text-xs">ประวัติ บุคลากร & บริการ</div>
-                      <div className="text-[11px] text-teal-700/80 mt-0.5">E-Service, ทำเนียบครู และแผนที่ 3D</div>
-                    </div>
-                  </button>
-
-                  {isAdmin && (
-                    <button
-                      onClick={() => navigateTo('extensions')}
-                      className="p-3.5 sm:p-4 rounded-xl border border-amber-200 bg-amber-50/50 hover:bg-amber-100/60 text-amber-900 transition text-left cursor-pointer group flex sm:block items-center gap-3 sm:gap-0"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-amber-600 text-white flex items-center justify-center sm:mb-2.5 shadow-sm group-hover:scale-105 transition shrink-0">
-                        <Puzzle className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="font-semibold text-xs">ส่วนเสริมหน้าเว็บ</div>
-                        <div className="text-[11px] text-amber-700/80 mt-0.5">ป๊อปอัป แชท ที่เก็บไฟล์ และส่วนเสริม</div>
-                      </div>
-                    </button>
-                  )}
-                </div>
-
-                {/* Recent Posts List */}
-                <div className="mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-neutral-100">
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="text-xs font-bold text-neutral-800">ข่าวสารล่าสุดในระบบ</h4>
-                    <button
-                      onClick={() => setActiveTab('posts')}
-                      className="text-xs text-emerald-600 hover:text-emerald-700 font-medium cursor-pointer"
-                    >
-                      ดูทั้งหมด →
-                    </button>
-                  </div>
-
-                  <div className="space-y-2">
-                    {loading ? (
-                      <AdminTableSkeleton rows={4} compact={true} />
-                    ) : (
-                      <>
-                        {posts.slice(0, 4).map((post) => (
-                          <div
-                            key={post.id}
-                            className="p-2.5 sm:p-3 rounded-xl bg-neutral-50 hover:bg-neutral-100/80 transition flex items-center justify-between gap-2.5 text-xs"
-                          >
-                            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                              <span className="px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 text-[10px] font-semibold shrink-0">
-                                {post.category}
-                              </span>
-                              <span className="font-medium text-neutral-900 truncate">{post.title}</span>
-                              {post.created_by_agent && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-purple-100 text-purple-700 font-medium shrink-0 flex items-center gap-1">
-                                  <Sparkles className="w-2.5 h-2.5" /> AI
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-[10px] sm:text-[11px] text-neutral-400 hidden xs:inline">
-                                {post.created_at ? new Date(post.created_at).toLocaleDateString('th-TH') : ''}
-                              </span>
-                              <button
-                                onClick={() => handleOpenEditPost(post)}
-                                className="p-1 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                                title="แก้ไข"
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                        {posts.length === 0 && (
-                          <div className="text-center py-6 text-xs text-neutral-400">ยังไม่มีข่าวสารในระบบ</div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {/* Recent Pages List */}
-                <div className="mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-neutral-100">
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="text-xs font-bold text-neutral-800">หน้าเพจล่าสุดในระบบ</h4>
-                    <button
-                      onClick={() => setActiveTab('pages')}
-                      className="text-xs text-blue-600 hover:text-blue-700 font-medium cursor-pointer"
-                    >
-                      ดูทั้งหมด →
-                    </button>
-                  </div>
-
-                  <div className="space-y-2">
-                    {loading ? (
-                      <AdminTableSkeleton rows={3} compact={true} hasThumbnail={false} />
-                    ) : (
-                      <>
-                        {pages.slice(0, 3).map((page) => (
-                          <div
-                            key={page.id}
-                            className="p-2.5 sm:p-3 rounded-xl bg-neutral-50 hover:bg-neutral-100/80 transition flex items-center justify-between gap-2.5 text-xs"
-                          >
-                            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                              <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-semibold shrink-0">
-                                {page.layout_type === 'blocks' ? 'Blocks' : 'Page'}
-                              </span>
-                              <span className="font-medium text-neutral-900 truncate">{page.title}</span>
-                              <span className="font-mono text-[10px] text-neutral-400 truncate hidden xs:inline">
-                                /{page.slug}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-[10px] sm:text-[11px] text-neutral-400 hidden xs:inline">
-                                {page.updated_at ? new Date(page.updated_at).toLocaleDateString('th-TH') : ''}
-                              </span>
-                              <button
-                                onClick={() => handleOpenEditPage(page)}
-                                className="p-1 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                                title="แก้ไข"
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                        {pages.length === 0 && (
-                          <div className="text-center py-4 text-xs text-neutral-400">ยังไม่มีหน้าเพจในระบบ</div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Right: AI Agent & MCP Connection Box (Admin Only) */}
-              {isAdmin && (
-                <div className="bg-gradient-to-br from-neutral-900 via-neutral-950 to-emerald-950 text-white rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-md flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center gap-2.5 mb-3">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30 shrink-0">
-                      <Bot className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-xs">AI Agent & MCP Ready</h4>
-                      <p className="text-[11px] text-emerald-400">เชื่อมต่อ Claude, Gemini, หรือ Bot</p>
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-neutral-300 leading-relaxed mt-2">
-                    ระบบ School CMS รองรับ Model Context Protocol (MCP) ให้ AI Agent เข้ามาดึงข้อมูลและร่างข่าวสารได้แบบอัตโนมัติ
-                  </p>
-
-                  <div className="mt-4 p-3 rounded-xl bg-black/40 border border-neutral-800 space-y-2">
-                    <div className="text-[10px] text-neutral-400 flex items-center justify-between">
-                      <span>X-Agent-Key (API Key):</span>
-                      {stats?.agent_key ? (
-                        <button
-                          onClick={() => copyToClipboard(stats.agent_key)}
-                          className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer font-mono"
-                        >
-                          {copiedKey ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                          <span>{copiedKey ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
-                        </button>
-                      ) : null}
-                    </div>
-
-                    {loading ? (
-                      <div className="py-2 space-y-1.5">
-                        <Skeleton variant="dark" className="h-4 w-3/4 rounded" />
-                        <Skeleton variant="dark" className="h-3 w-1/2 rounded" />
-                      </div>
-                    ) : stats?.agent_key || stats?.agent_key_preview ? (
-                      <div className="font-mono text-xs text-emerald-300 break-all select-all">
-                        {stats.agent_key || stats.agent_key_preview}
-                      </div>
-                    ) : (
-                      <div className="py-2 px-1 text-xs text-amber-300 flex flex-col xs:flex-row items-start xs:items-center justify-between gap-2">
-                        <span>ยังไม่ได้สร้าง API Key สำหรับ AI Agent</span>
-                        <button
-                          onClick={() => {
-                            setActiveTab('agent_keys');
-                            handleOpenCreateKey();
-                          }}
-                          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-semibold cursor-pointer shrink-0"
-                        >
-                          + สร้าง Key ทันที
-                        </button>
-                      </div>
-                    )}
-
-                    <div className="pt-2 border-t border-neutral-800/60 flex items-center justify-between text-[10px]">
-                      <span className="text-neutral-400">
-                        คีย์ที่เปิดใช้งาน: <strong className="text-emerald-300">{stats?.agent_keys_count ?? agentKeys.filter(k => k.is_active).length} คีย์</strong>
-                      </span>
-                      <button
-                        onClick={() => setActiveTab('agent_keys')}
-                        className="text-emerald-400 hover:text-emerald-300 hover:underline cursor-pointer flex items-center gap-1"
-                      >
-                        <span>จัดการรหัสเชื่อมต่อ AI</span>
-                        <span>&rarr;</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 text-[10px] sm:text-[11px] text-neutral-400 space-y-1">
-                    <div>• MCP SSE Endpoint: <code className="text-emerald-300 font-mono">/mcp/sse</code></div>
-                    <div>• Stdio CLI: <code className="text-emerald-300 font-mono">--mcp-stdio</code></div>
-                  </div>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-neutral-800/80 flex items-center justify-between text-[11px] text-neutral-400">
-                  <span>สถานะการเชื่อมต่อ:</span>
-                  <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    พร้อมใช้งาน
-                  </span>
-                </div>
-              </div>
-              )}
-            </div>
-          </div>
+          <OverviewTab
+            loading={loading}
+            isAdmin={isAdmin}
+            stats={stats}
+            posts={posts}
+            pages={pages}
+            mediaList={mediaList}
+            updateInfo={updateInfo}
+            dismissUpdateBanner={dismissUpdateBanner}
+            setDismissUpdateBanner={setDismissUpdateBanner}
+            publishedPostsCount={publishedPostsCount}
+            draftPostsCount={draftPostsCount}
+            publishedPagesCount={publishedPagesCount}
+            draftPagesCount={draftPagesCount}
+            latestPostDateText={latestPostDateText}
+            navigateTo={navigateTo}
+            setActiveTab={setActiveTab}
+            onCreatePost={handleOpenCreatePost}
+            onEditPost={handleOpenEditPost}
+            onCreatePage={handleOpenCreatePage}
+            onEditPage={handleOpenEditPage}
+          />
         )}
 
         {/* ================= TAB 2: POSTS MANAGEMENT ================= */}
         {activeTab === 'posts' && (
-          <div className="space-y-4">
-            {/* Header Toolbar */}
-            <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-neutral-200/80 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <div className="flex flex-col xs:flex-row items-stretch xs:items-center gap-2 flex-1">
-                <div className="relative flex-1">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-neutral-400" />
-                  <input
-                    type="text"
-                    value={postSearch}
-                    onChange={(e) => setPostSearch(e.target.value)}
-                    placeholder="ค้นหาชื่อข่าวสาร หรือเนื้อหา..."
-                    className="w-full pl-9 pr-3 py-2 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                  />
-                </div>
-
-                <select
-                  value={postCategoryFilter}
-                  onChange={(e) => setPostCategoryFilter(e.target.value)}
-                  className="px-3 py-2 bg-neutral-50 rounded-xl border border-neutral-200 text-xs text-neutral-700 outline-none cursor-pointer shrink-0"
-                >
-                  <option value="ทั้งหมด">ทุกหมวดหมู่</option>
-
-
-                  {categories.map((cat) => (
-                    <option key={cat.id || cat.name} value={cat.name}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCategoryModalOpen(true)}
-                  className="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
-                  title="จัดการหมวดหมู่ข่าวสาร"
-                >
-                  <Tag className="w-3.5 h-3.5 text-neutral-500" />
-                  <span>จัดการหมวดหมู่</span>
-                </button>
-
-                <button
-                  onClick={handleOpenCreatePost}
-                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer shrink-0"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>เขียนข่าวใหม่</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Posts Table / Card List */}
-            {loading ? (
-              <AdminTableSkeleton rows={6} columns={7} />
-            ) : (
-              <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-hidden">
-              {/* Desktop / Tablet Table View */}
-              <div className="overflow-x-auto hidden md:block">
-                <table className="w-full text-left text-xs min-w-[700px]">
-                  <thead className="bg-neutral-50 border-b border-neutral-200/80 text-neutral-500 font-medium">
-                    <tr>
-                      <th className="py-3 px-4">รูปภาพ</th>
-                      <th className="py-3 px-4">หัวข้อข่าว</th>
-                      <th className="py-3 px-4">หมวดหมู่</th>
-                      <th className="py-3 px-4">วันที่ / ผู้เขียน</th>
-                      <th className="py-3 px-4">สถานะ</th>
-                      <th className="py-3 px-4">ยอดวิว</th>
-                      <th className="py-3 px-4 text-right">การจัดการ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-100">
-                    {paginatedAdminPosts.map((post) => (
-                      <tr key={post.id} className="hover:bg-neutral-50/80 transition">
-                        <td className="py-3 px-4 w-16">
-                          <div className="w-12 h-10 rounded-lg bg-neutral-100 overflow-hidden border border-neutral-200 flex items-center justify-center">
-                            {post.image_url ? (
-                              <img src={post.image_url} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              <ImageIcon className="w-4 h-4 text-neutral-400" />
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 max-w-xs sm:max-w-md">
-                          <div className="font-semibold text-neutral-900 line-clamp-1">{post.title}</div>
-                          <div className="text-[11px] text-neutral-400 line-clamp-1 mt-0.5">{post.summary || post.slug}</div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-700 text-[10px] font-semibold">
-                            {post.category}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-neutral-500 text-[11px]">
-                          <div>{post.created_at ? new Date(post.created_at).toLocaleDateString('th-TH') : '-'}</div>
-                          <div className="text-neutral-400 flex items-center gap-1 mt-0.5">
-                            {post.created_by_agent ? (
-                              <span className="text-purple-600 font-medium flex items-center gap-0.5">
-                                <Sparkles className="w-2.5 h-2.5" /> {post.agent_name || 'AI Agent'}
-                              </span>
-                            ) : (
-                              post.author || 'แอดมิน'
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              post.status === 'published'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
-                            }`}
-                          >
-                            {post.status === 'published' ? 'เผยแพร่แล้ว' : 'ฉบับร่าง'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-neutral-600 font-mono text-[11px]">
-                          {post.views || 0}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => handleOpenEditPost(post)}
-                              className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition cursor-pointer"
-                              title="แก้ไขข่าว"
-                            >
-                              <Edit className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleDeletePost(post.id, post.title)}
-                              className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer"
-                              title="ลบข่าว"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                    {filteredPosts.length === 0 && (
-                      <tr>
-                        <td colSpan="7" className="py-12 text-center text-xs text-neutral-400">
-                          ไม่พบข่าวสารที่ค้นหา
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile Card List View */}
-              <div className="divide-y divide-neutral-100 md:hidden">
-                {paginatedAdminPosts.map((post) => (
-                  <div key={post.id} className="p-3.5 hover:bg-neutral-50/80 transition space-y-2.5">
-                    <div className="flex gap-3">
-                      <div className="w-14 h-14 rounded-xl bg-neutral-100 overflow-hidden border border-neutral-200 flex items-center justify-center shrink-0">
-                        {post.image_url ? (
-                          <img src={post.image_url} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <ImageIcon className="w-5 h-5 text-neutral-400" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                          <span className="px-2 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-700 text-[10px] font-semibold">
-                            {post.category}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              post.status === 'published'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
-                            }`}
-                          >
-                            {post.status === 'published' ? 'เผยแพร่แล้ว' : 'ฉบับร่าง'}
-                          </span>
-                          {post.created_by_agent && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-purple-100 text-purple-700 font-medium flex items-center gap-0.5">
-                              <Sparkles className="w-2.5 h-2.5" /> AI
-                            </span>
-                          )}
-                        </div>
-                        <h4 className="font-semibold text-neutral-900 text-xs line-clamp-2 leading-snug">
-                          {post.title}
-                        </h4>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1 border-t border-neutral-100 text-[11px] text-neutral-500">
-                      <div className="flex items-center gap-2">
-                        <span>{post.created_at ? new Date(post.created_at).toLocaleDateString('th-TH') : '-'}</span>
-                        <span>•</span>
-                        <span className="flex items-center gap-1">
-                          <Eye className="w-3 h-3 text-neutral-400" />
-                          <span className="font-mono">{post.views || 0}</span>
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => handleOpenEditPost(post)}
-                          className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-medium text-xs flex items-center gap-1 transition cursor-pointer"
-                        >
-                          <Edit className="w-3 h-3" />
-                          <span>แก้ไข</span>
-                        </button>
-                        <button
-                          onClick={() => handleDeletePost(post.id, post.title)}
-                          className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-medium text-xs flex items-center gap-1 transition cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>ลบ</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                {filteredPosts.length === 0 && (
-                  <div className="py-10 text-center text-xs text-neutral-400">
-                    ไม่พบข่าวสารที่ค้นหา
-                  </div>
-                )}
-              </div>
-
-              {/* Admin Posts Pagination Bar */}
-              {totalAdminPostPages > 1 && (
-                <div className="p-4 border-t border-neutral-200/80 bg-neutral-50/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-                  <div className="text-neutral-500">
-                    แสดง <span className="font-semibold text-neutral-800">{(adminPostPage - 1) * adminPostsPerPage + 1}</span> ถึง{' '}
-                    <span className="font-semibold text-neutral-800">{Math.min(adminPostPage * adminPostsPerPage, filteredPosts.length)}</span> จาก{' '}
-                    <span className="font-semibold text-neutral-800">{filteredPosts.length}</span> ข่าว
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      onClick={() => setAdminPostPage(p => Math.max(1, p - 1))}
-                      disabled={adminPostPage === 1}
-                      className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1 text-neutral-700 cursor-pointer"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                      <span>ก่อนหน้า</span>
-                    </button>
-                    <div className="flex items-center gap-1">
-                      {Array.from({ length: totalAdminPostPages }, (_, i) => i + 1).map((pg) => {
-                        if (
-                          totalAdminPostPages > 7 &&
-                          pg !== 1 &&
-                          pg !== totalAdminPostPages &&
-                          Math.abs(pg - adminPostPage) > 1
-                        ) {
-                          if (pg === 2 || pg === totalAdminPostPages - 1) {
-                            return <span key={pg} className="px-1 text-neutral-400">...</span>;
-                          }
-                          return null;
-                        }
-                        return (
-                          <button
-                            key={pg}
-                            onClick={() => setAdminPostPage(pg)}
-                            className={`w-7 h-7 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center justify-center ${
-                              adminPostPage === pg
-                                ? 'bg-emerald-600 text-white shadow-xs'
-                                : 'bg-white hover:bg-neutral-100 text-neutral-600 border border-neutral-200'
-                            }`}
-                          >
-                            {pg}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <button
-                      onClick={() => setAdminPostPage(p => Math.min(totalAdminPostPages, p + 1))}
-                      disabled={adminPostPage === totalAdminPostPages}
-                      className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1 text-neutral-700 cursor-pointer"
-                    >
-                      <span>ถัดไป</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+          <PostsTab
+            loading={loading}
+            categories={categories}
+            postSearch={postSearch}
+            setPostSearch={setPostSearch}
+            postCategoryFilter={postCategoryFilter}
+            setPostCategoryFilter={setPostCategoryFilter}
+            postStatusFilter={postStatusFilter}
+            setPostStatusFilter={setPostStatusFilter}
+            postSortBy={postSortBy}
+            setPostSortBy={setPostSortBy}
+            selectedPostIds={selectedPostIds}
+            setSelectedPostIds={setSelectedPostIds}
+            bulkPostLoading={bulkPostLoading}
+            filteredPosts={filteredPosts}
+            paginatedAdminPosts={paginatedAdminPosts}
+            adminPostPage={adminPostPage}
+            setAdminPostPage={setAdminPostPage}
+            adminPostsPerPage={adminPostsPerPage}
+            totalAdminPostPages={totalAdminPostPages}
+            toggleSelectPost={toggleSelectPost}
+            toggleSelectAllVisiblePosts={toggleSelectAllVisiblePosts}
+            handleBulkPostStatus={handleBulkPostStatus}
+            handleBulkDeletePosts={handleBulkDeletePosts}
+            handleOpenCreatePost={handleOpenCreatePost}
+            handleOpenEditPost={handleOpenEditPost}
+            handleDeletePost={handleDeletePost}
+            setCategoryModalOpen={setCategoryModalOpen}
+          />
+        )}
 
         {/* ================= TAB 3: PAGES MANAGEMENT ================= */}
         {activeTab === 'pages' && (
-          <div className="space-y-4">
-            <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-neutral-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-neutral-900">จัดการหน้าเพจอิสระ (Custom Pages)</h3>
-                <p className="text-xs text-neutral-500 mt-0.5">หน้าเพจข้อมูลเฉพาะ เช่น ประวัติ, บุคลากร, ข้อมูลพื้นฐาน</p>
-              </div>
-              <button
-                onClick={handleOpenCreatePage}
-                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span>สร้างหน้าเพจใหม่</span>
-              </button>
-            </div>
-
-            {loading ? (
-              <AdminTableSkeleton rows={5} columns={6} hasThumbnail={false} />
-            ) : (
-              <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-hidden">
-              {/* Desktop / Tablet Table View */}
-              <div className="overflow-x-auto hidden md:block">
-                <table className="w-full text-left text-xs min-w-[600px]">
-                  <thead className="bg-neutral-50 border-b border-neutral-200/80 text-neutral-500 font-medium">
-                    <tr>
-                      <th className="py-3 px-4">ชื่อหน้าเพจ</th>
-                      <th className="py-3 px-4">Slug (URL)</th>
-                      <th className="py-3 px-4">แสดงในเมนู</th>
-                      <th className="py-3 px-4">สถานะ</th>
-                      <th className="py-3 px-4">อัปเดตล่าสุด</th>
-                      <th className="py-3 px-4 text-right">การจัดการ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-100">
-                    {pages.map((page) => (
-                      <tr key={page.id} className="hover:bg-neutral-50/80 transition">
-                        <td className="py-3 px-4 font-semibold text-neutral-900">{page.title}</td>
-                        <td className="py-3 px-4 font-mono text-[11px] text-emerald-700">
-                          /page/{page.slug}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                page.show_in_menu
-                                  ? page.menu_parent
-                                    ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                                    : 'bg-blue-50 text-blue-700 border border-blue-200'
-                                  : 'bg-neutral-100 text-neutral-500 border border-neutral-200'
-                              }`}
-                            >
-                              {page.show_in_menu
-                                ? page.menu_parent
-                                  ? `เมนูย่อย: ${getMenuParentLabel(page.menu_parent)}`
-                                  : 'บนบาร์'
-                                : 'ซ่อน'}
-                            </span>
-                            {page.show_in_bottom_nav && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                ลัดล่าง
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              page.status === 'published'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-neutral-100 text-neutral-500 border border-neutral-200'
-                            }`}
-                          >
-                            {page.status === 'published' ? 'เผยแพร่แล้ว' : 'ฉบับร่าง'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-neutral-400 text-[11px]">
-                          {page.updated_at ? new Date(page.updated_at).toLocaleDateString('th-TH') : '-'}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <a
-                              href={`#page/${page.slug}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-600 transition cursor-pointer"
-                              title="เปิดดูหน้าเพจ"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
-                            <button
-                              onClick={() => handleOpenEditPage(page)}
-                              className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition cursor-pointer"
-                              title="แก้ไขหน้าเพจ"
-                            >
-                              <Edit className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleDeletePage(page.id, page.title)}
-                              className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer"
-                              title="ลบหน้าเพจ"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                    {pages.length === 0 && (
-                      <tr>
-                        <td colSpan="6" className="py-12 text-center text-xs text-neutral-400">
-                          ยังไม่มีหน้าเพจในระบบ
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile Card List View for Pages */}
-              <div className="divide-y divide-neutral-100 md:hidden">
-                {pages.map((page) => (
-                  <div key={page.id} className="p-3.5 hover:bg-neutral-50/80 transition space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h4 className="font-bold text-neutral-900 text-xs">{page.title}</h4>
-                        <div className="font-mono text-[11px] text-emerald-700 mt-0.5 truncate">
-                          /page/{page.slug}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            page.status === 'published'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-neutral-100 text-neutral-500 border border-neutral-200'
-                          }`}
-                        >
-                          {page.status === 'published' ? 'เผยแพร่' : 'ร่าง'}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            page.show_in_menu
-                              ? page.menu_parent
-                                ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                                : 'bg-blue-50 text-blue-700 border border-blue-200'
-                              : 'bg-neutral-100 text-neutral-500 border border-neutral-200'
-                          }`}
-                        >
-                          {page.show_in_menu
-                            ? page.menu_parent
-                              ? `เมนูย่อย: ${getMenuParentLabel(page.menu_parent)}`
-                              : 'บนบาร์'
-                            : 'ซ่อน'}
-                        </span>
-                        {page.show_in_bottom_nav && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            ลัดล่าง
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1 border-t border-neutral-100 text-[11px] text-neutral-400">
-                      <span>อัปเดต: {page.updated_at ? new Date(page.updated_at).toLocaleDateString('th-TH') : '-'}</span>
-                      <div className="flex items-center gap-1.5">
-                        <a
-                          href={`#page/${page.slug}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-600 transition cursor-pointer"
-                          title="เปิดดูหน้าเพจ"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                        <button
-                          onClick={() => handleOpenEditPage(page)}
-                          className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition cursor-pointer"
-                          title="แก้ไขหน้าเพจ"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleDeletePage(page.id, page.title)}
-                          className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer"
-                          title="ลบหน้าเพจ"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                {pages.length === 0 && (
-                  <div className="py-10 text-center text-xs text-neutral-400">
-                    ยังไม่มีหน้าเพจในระบบ
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+          <PagesTab
+            loading={loading}
+            pages={pages}
+            getMenuParentLabel={getMenuParentLabel}
+            onCreatePage={handleOpenCreatePage}
+            onEditPage={handleOpenEditPage}
+            onDeletePage={handleDeletePage}
+          />
+        )}
 
         {/* ================= TAB 4: MEDIA LIBRARY ================= */}
         {activeTab === 'media' && (
-          <div className="space-y-4 sm:space-y-6">
-            {/* Storage Provider Status Banner */}
-            <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                  <Puzzle className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-white">ระบบจัดเก็บไฟล์และปลั๊กอิน (Storage & Plugins)</h4>
-                  <p className="text-[11px] text-neutral-400 mt-0.5">
-                    สามารถเชื่อมต่อ Cloudflare R2, AWS S3, MinIO หรือจัดการส่วนเสริมของระบบได้ที่นี่
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('extensions')}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0"
-              >
-                <span>เปิดหน้าตั้งค่าปลั๊กอิน (Plugins)</span>
-                <span>→</span>
-              </button>
-            </div>
-
-            {/* Upload Box */}
-            <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
-              <h3 className="text-sm font-bold text-neutral-900 mb-1">อัปโหลดรูปภาพใหม่ (Media Upload)</h3>
-              <p className="text-xs text-neutral-500 mb-4">
-                ไฟล์รูปภาพที่อัปโหลดจะถูกจัดเก็บไว้ในโฟลเดอร์ <code>/uploads</code> พร้อมใช้งานได้ตลอดเวลา
-              </p>
-
-              <form onSubmit={handleUploadMedia} className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-neutral-700 mb-1">เลือกไฟล์รูปภาพ</label>
-                    <input
-                      type="file"
-                      accept="image/*,.pdf"
-                      onChange={(e) => setUploadFile(e.target.files[0])}
-                      className="w-full text-xs text-neutral-600 file:mr-3 file:py-2 file:px-3 sm:file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-neutral-700 mb-1">คำอธิบายภาพ (Alt Text)</label>
-                    <input
-                      type="text"
-                      value={uploadAlt}
-                      onChange={(e) => setUploadAlt(e.target.value)}
-                      placeholder="เช่น บรรยากาศกิจกรรมวันไหว้ครู 2569"
-                      className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <button
-                    type="submit"
-                    disabled={uploading || !uploadFile}
-                    className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{uploading ? 'กำลังอัปโหลด...' : 'อัปโหลดภาพ'}</span>
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            {/* Media Grid */}
-            <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-4">
-                <h3 className="text-sm font-bold text-neutral-900">คลังสื่อในระบบ ({mediaList.length} รายการ)</h3>
-                <span className="text-xs text-neutral-400">คลิกที่ปุ่มคัดลอกเพื่อนำ URL ไปใช้ในเนื้อหา</span>
-              </div>
-
-              {loading ? (
-                <MediaGridSkeleton count={12} />
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-4">
-                  {mediaList.map((media) => (
-                    <div
-                      key={media.id}
-                      className="group rounded-xl border border-neutral-200 bg-neutral-50 overflow-hidden relative flex flex-col justify-between hover:shadow-md transition"
-                    >
-                      <div className="aspect-square bg-neutral-200/60 overflow-hidden relative flex items-center justify-center">
-                        {media.mime_type?.includes('pdf') || media.url?.toLowerCase().includes('.pdf') ? (
-                          <div className="w-full h-full flex flex-col items-center justify-center bg-red-50 text-red-600 p-2 text-center group-hover:bg-red-100/70 transition">
-                            <FileText className="w-9 h-9 mb-1" />
-                            <span className="text-[10px] font-bold tracking-wider uppercase text-red-700">PDF DOC</span>
-                          </div>
-                        ) : (
-                          <img
-                            src={media.url}
-                            alt={media.alt_text || ''}
-                            className="w-full h-full object-cover group-hover:scale-105 transition duration-200"
-                            loading="lazy"
-                            onError={(e) => {
-                              e.target.onerror = null;
-                              e.target.src = '/images/placeholder-logo.svg';
-                            }}
-                          />
-                        )}
-                      </div>
-
-                      <div className="p-2 text-[10px] space-y-1.5 bg-white">
-                        <div className="truncate font-medium text-neutral-800" title={media.original_name}>
-                          {media.original_name}
-                        </div>
-                        <div className="flex items-center gap-1 pt-0.5">
-                          <button
-                            onClick={() => copyToClipboard(media.url, media.id)}
-                            className={`flex-1 py-1 px-1 rounded text-[10px] font-semibold flex items-center justify-center gap-1 transition cursor-pointer truncate ${
-                              copiedMediaId === media.id
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700'
-                            }`}
-                          >
-                            {copiedMediaId === media.id ? <Check className="w-3 h-3 shrink-0" /> : <Copy className="w-3 h-3 shrink-0" />}
-                            <span className="truncate">{copiedMediaId === media.id ? 'คัดลอกแล้ว' : 'คัดลอก URL'}</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleDeleteMedia(media.id)}
-                            className="p-1 rounded text-red-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer shrink-0"
-                            title="ลบรูปภาพนี้"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-
-                  {mediaList.length === 0 && (
-                    <div className="col-span-full py-12 text-center text-xs text-neutral-400">
-                      ยังไม่มีรูปภาพในคลังสื่อ กรุณาอัปโหลดรูปภาพใหม่
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
+          <MediaTab
+            loading={loading}
+            mediaList={mediaList}
+            uploadFile={uploadFile}
+            setUploadFile={setUploadFile}
+            uploadAlt={uploadAlt}
+            setUploadAlt={setUploadAlt}
+            uploading={uploading}
+            copiedMediaId={copiedMediaId}
+            onUploadMedia={handleUploadMedia}
+            onCopyToClipboard={copyToClipboard}
+            onDeleteMedia={handleDeleteMedia}
+            onOpenExtensions={() => setActiveTab('extensions')}
+          />
         )}
 
         {/* ================= TAB 5: HOMEPAGE CUSTOMIZER ================= */}
@@ -2958,331 +2259,28 @@ export default function AdminDashboard({
 
         {/* ================= TAB 5: USERS MANAGEMENT ================= */}
         {activeTab === 'users' && (
-          <div className="space-y-4 sm:space-y-6">
-            {/* Header Toolbar */}
-            <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
-                  <Users className="w-5 h-5 text-emerald-600" />
-                  <span>จัดการผู้ใช้งานและสิทธิ์</span>
-                </h3>
-                <p className="text-xs text-neutral-500 mt-0.5">
-                  จัดการบัญชีผู้ดูแลระบบและเจ้าหน้าที่สำหรับเข้าใช้งานระบบหลังบ้านของโรงเรียน
-                </p>
-              </div>
-
-              <button
-                onClick={handleOpenCreateUser}
-                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition shadow-sm cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span>เพิ่มผู้ใช้งานใหม่</span>
-              </button>
-            </div>
-
-            {/* Users List */}
-            {loading ? (
-              <AdminTableSkeleton rows={4} columns={5} />
-            ) : (
-              <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-hidden">
-              <div className="p-4 border-b border-neutral-100 flex items-center justify-between">
-                <span className="text-xs font-semibold text-neutral-700">
-                  รายชื่อผู้ใช้ทั้งหมด ({users.length} บัญชี)
-                </span>
-                <span className="text-[11px] text-neutral-400">
-                  รหัสผ่านถูกเข้ารหัสอย่างปลอดภัย
-                </span>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-neutral-50/70 border-b border-neutral-200/80 text-neutral-500">
-                    <tr>
-                      <th className="py-3 px-4 font-semibold">ผู้ใช้งาน</th>
-                      <th className="py-3 px-4 font-semibold">ชื่อบัญชี (Username)</th>
-                      <th className="py-3 px-4 font-semibold">ระดับสิทธิ์ (Role)</th>
-                      <th className="py-3 px-4 font-semibold hidden md:table-cell">วันที่สร้าง</th>
-                      <th className="py-3 px-4 font-semibold text-right">จัดการ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-100">
-                    {users.map((u) => (
-                      <tr key={u.id} className="hover:bg-neutral-50/50 transition">
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-xs shrink-0">
-                              {u.name ? u.name.charAt(0).toUpperCase() : 'U'}
-                            </div>
-                            <div>
-                              <div className="font-semibold text-neutral-900">{u.name}</div>
-                              <div className="text-[11px] text-neutral-400 md:hidden font-mono">@{u.username}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 font-mono text-neutral-600 font-medium">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span>@{u.username}</span>
-                            {u.username === 'admin' && (
-                              <span className="px-1.5 py-0.5 text-[9px] bg-amber-50 text-amber-700 border border-amber-200/80 rounded font-sans font-semibold">
-                                Super Admin
-                              </span>
-                            )}
-                            {u.id === currentUser?.id && (
-                              <span className="px-1.5 py-0.5 text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded font-sans font-semibold">
-                                คุณ
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                              u.role === 'admin'
-                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                : u.role === 'editor'
-                                ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                                : 'bg-purple-100 text-purple-800 border border-purple-200'
-                            }`}
-                          >
-                            <Shield className="w-3 h-3" />
-                            <span>
-                              {u.role === 'admin'
-                                ? 'ผู้ดูแลระบบ (Admin)'
-                                : u.role === 'editor'
-                                ? 'ผู้แก้ไขข่าว (Editor)'
-                                : 'คุณครู/เจ้าหน้าที่'}
-                            </span>
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 text-neutral-400 text-[11px] hidden md:table-cell">
-                          {u.created_at || '-'}
-                        </td>
-                        <td className="py-3.5 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <button
-                              onClick={() => handleOpenEditUser(u)}
-                              className="p-1.5 text-neutral-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
-                              title="แก้ไขข้อมูลผู้ใช้"
-                            >
-                              <Edit className="w-3.5 h-3.5" />
-                            </button>
-                            {u.username !== 'admin' && u.id !== currentUser?.id ? (
-                              <button
-                                onClick={() => handleDeleteUser(u)}
-                                className="p-1.5 text-neutral-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                                title="ลบผู้ใช้"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            ) : (
-                              <span
-                                className="p-1.5 text-neutral-300 cursor-not-allowed"
-                                title={u.username === 'admin' ? "บัญชี Super Admin ได้รับการปกป้อง ห้ามลบ" : "ไม่สามารถลบบัญชีของตนเองได้"}
-                              >
-                                <Lock className="w-3.5 h-3.5" />
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                    {users.length === 0 && (
-                      <tr>
-                        <td colSpan="5" className="py-8 text-center text-neutral-400 text-xs">
-                          ยังไม่มีผู้ใช้งานในระบบ
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+          <UsersTab
+            loading={loading}
+            users={users}
+            currentUser={currentUser}
+            onCreateUser={handleOpenCreateUser}
+            onEditUser={handleOpenEditUser}
+            onDeleteUser={handleDeleteUser}
+          />
+        )}
 
         {/* ================= TAB 6: AI AGENT API KEYS ================= */}
         {activeTab === 'agent_keys' && (
-          <div className="space-y-4 sm:space-y-6">
-            {/* Header Toolbar */}
-            <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
-                  <Bot className="w-5 h-5 text-emerald-600" />
-                  <span>เชื่อมต่อ AI และระบบอัตโนมัติ (ขั้นสูง)</span>
-                </h3>
-                <p className="text-xs text-neutral-500 mt-0.5">
-                  สำหรับผู้ดูแลระบบเทคนิค ใช้สร้างและเพิกถอนรหัสเชื่อมต่อ (API Key) กับผู้ช่วย AI หรือโปรแกรมภายนอก
-                </p>
-              </div>
-
-              <button
-                onClick={handleOpenCreateKey}
-                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition shadow-sm cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span>สร้าง API Key ใหม่</span>
-              </button>
-            </div>
-
-            {/* Connection Instructions Card */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-950 via-neutral-900 to-neutral-900 text-white border border-neutral-800 shadow-sm space-y-2">
-              <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs sm:text-sm">
-                <Shield className="w-4 h-4 shrink-0" />
-                <span>การเชื่อมต่อ AI Agent (Authentication)</span>
-              </div>
-              <p className="text-xs text-neutral-300 leading-relaxed">
-                ส่งคำขอผ่าน HTTP Header <code className="text-emerald-300 font-mono bg-black/40 px-1.5 py-0.5 rounded">X-Agent-Key: &lt;API_KEY&gt;</code> หรือ Bearer Token โดยใช้ API Key ที่สร้างขึ้นจากระบบนี้ เพื่อยืนยันตัวตนสำหรับ AI Agent และบอทภายนอก
-              </p>
-              <div className="pt-2 flex flex-wrap gap-4 text-[11px] text-neutral-400 border-t border-neutral-800/80">
-                <span>• รองรับ MCP Endpoint: <code className="text-emerald-400 font-mono">/mcp/sse</code></span>
-                <span>• Header: <code className="text-emerald-400 font-mono">X-Agent-Key</code></span>
-                <span>• Format: <code className="text-emerald-400 font-mono">school_agent_xxxxxxxx...</code></span>
-              </div>
-            </div>
-
-            {/* API Keys List */}
-            {loading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2.5">
-                          <Skeleton className="h-4 w-32" />
-                          <Skeleton className="h-4 w-24 rounded-full" />
-                        </div>
-                        <Skeleton className="h-3 w-48" />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Skeleton className="h-8 w-24 rounded-xl" />
-                        <Skeleton className="h-8 w-20 rounded-xl" />
-                      </div>
-                    </div>
-                    <Skeleton className="h-10 w-full rounded-xl" />
-                    <div className="flex justify-between pt-2 border-t border-neutral-100">
-                      <Skeleton className="h-3 w-28" />
-                      <Skeleton className="h-3 w-32" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {agentKeys.map((k) => (
-                  <div
-                    key={k.id}
-                    className={`bg-white rounded-2xl p-4 sm:p-5 border transition shadow-xs ${
-                      k.is_active ? 'border-neutral-200/80' : 'border-neutral-200/50 bg-neutral-50/50 opacity-75'
-                    }`}
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2.5">
-                          <h4 className="font-bold text-sm text-neutral-900">{k.name}</h4>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              k.is_active
-                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
-                            }`}
-                          >
-                            {k.is_active ? 'พร้อมใช้งาน (Active)' : 'ปิดใช้งานชั่วคราว (Disabled)'}
-                          </span>
-                        </div>
-                        {k.description && (
-                          <p className="text-xs text-neutral-500">{k.description}</p>
-                        )}
-                        {k.author_name && (
-                          <p className="text-xs text-emerald-700 font-medium">
-                            ชื่อผู้เขียนเริ่มต้น (Author): <span className="font-semibold">{k.author_name}</span>
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap">
-                        <button
-                          onClick={() => handleOpenEditKey(k)}
-                          className="px-3 py-1.5 rounded-xl text-xs font-medium bg-neutral-50 text-neutral-700 border border-neutral-200 hover:bg-neutral-100 flex items-center gap-1.5 cursor-pointer transition"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                          <span>แก้ไข</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleToggleAgentKey(k)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-medium border flex items-center gap-1.5 cursor-pointer transition ${
-                            k.is_active
-                              ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                          }`}
-                        >
-                          <Power className="w-3.5 h-3.5" />
-                          <span>{k.is_active ? 'ระงับชั่วคราว' : 'เปิดใช้งาน'}</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleDeleteAgentKey(k)}
-                          className="px-3 py-1.5 rounded-xl text-xs font-medium bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 flex items-center gap-1.5 cursor-pointer transition"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>ลบ/เพิกถอน</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Key Box */}
-                    <div className="mt-3.5 p-3 rounded-xl bg-neutral-900 text-neutral-200 flex flex-col xs:flex-row xs:items-center justify-between gap-2 text-xs font-mono">
-                      <div className="break-all select-all text-emerald-300">
-                        {k.key}
-                      </div>
-                      <button
-                        onClick={() => copyToClipboard(k.key)}
-                        className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center gap-1.5 cursor-pointer transition self-end xs:self-auto shrink-0 text-[11px]"
-                      >
-                        {copiedKey ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                        <span>คัดลอก</span>
-                      </button>
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-400 pt-2 border-t border-neutral-100">
-                      <span>
-                        สร้างเมื่อ:{' '}
-                        <strong className="text-neutral-600">
-                          {k.created_at ? new Date(k.created_at).toLocaleString('th-TH') : '-'}
-                        </strong>
-                      </span>
-                      <span>
-                        ใช้งานล่าสุด:{' '}
-                        <strong className={k.last_used_at ? 'text-emerald-600 font-semibold' : 'text-neutral-500'}>
-                          {k.last_used_at ? new Date(k.last_used_at).toLocaleString('th-TH') : 'ยังไม่เคยใช้งาน'}
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-                ))}
-
-                {agentKeys.length === 0 && (
-                  <div className="bg-white rounded-2xl p-8 border border-neutral-200/80 text-center space-y-3">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-                      <Bot className="w-6 h-6" />
-                    </div>
-                    <h4 className="font-bold text-sm text-neutral-800">ยังไม่มี API Key สำหรับ AI Agent</h4>
-                    <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-                      คลิกปุ่มด้านล่างเพื่อสร้าง API Key สำหรับบอท หรือเครื่องมือ AI Agent ให้สามารถเข้ามาเขียนข่าวสารได้
-                    </p>
-                    <button
-                      onClick={handleOpenCreateKey}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>สร้าง API Key แรกของคุณ</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          <AgentKeysTab
+            loading={loading}
+            agentKeys={agentKeys}
+            copiedKey={copiedKey}
+            onCopyToClipboard={copyToClipboard}
+            onCreateKey={handleOpenCreateKey}
+            onEditKey={handleOpenEditKey}
+            onToggleKey={handleToggleAgentKey}
+            onDeleteKey={handleDeleteAgentKey}
+          />
         )}
 
         {/* ================= TAB: SCHOOL DATA (E-SERVICES, PERSONNEL, PROFILE) ================= */}
@@ -3290,6 +2288,7 @@ export default function AdminDashboard({
           <AdminSchoolDataTab
             siteSettings={siteSettings}
             initialSection={schoolDataSection}
+            onSectionChange={(sec) => navigateTo('school_data', sec)}
             dataVersion={dataVersion}
             onSavePatch={handleSaveSettingsPatch}
             saving={savingSettings}
@@ -3978,633 +2977,67 @@ export default function AdminDashboard({
       })()}
 
       {/* ================= CATEGORY MANAGEMENT MODAL ================= */}
-      {categoryModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
-          onClick={() => {
-            setCategoryModalOpen(false);
-            setEditingCategoryId(null);
-            setEditingCategoryName('');
-          }}
-        >
-          <div
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-neutral-200 relative my-auto animate-in fade-in zoom-in-95 duration-150 p-5 sm:p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-neutral-100 mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                  <Tag className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-neutral-900">จัดการหมวดหมู่ข่าวสาร</h3>
-                  <p className="text-[11px] text-neutral-500">เพิ่ม แก้ไข หรือลบหมวดหมู่สำหรับจัดกลุ่มข่าวสาร</p>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  setCategoryModalOpen(false);
-                  setEditingCategoryId(null);
-                  setEditingCategoryName('');
-                }}
-                className="w-8 h-8 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-600 flex items-center justify-center transition cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <CategoryModal
+        categoryModalOpen={categoryModalOpen}
+        setCategoryModalOpen={setCategoryModalOpen}
+        categories={categories}
+        loading={loading}
+        categoryLoading={categoryLoading}
+        newCategoryName={newCategoryName}
+        setNewCategoryName={setNewCategoryName}
+        editingCategoryId={editingCategoryId}
+        setEditingCategoryId={setEditingCategoryId}
+        editingCategoryName={editingCategoryName}
+        setEditingCategoryName={setEditingCategoryName}
+        handleCreateCategory={handleCreateCategory}
+        handleUpdateCategory={handleUpdateCategory}
+        handleDeleteCategory={handleDeleteCategory}
+      />
 
-            {/* Create Category Form */}
-            <form onSubmit={handleCreateCategory} className="mb-5">
-              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">เพิ่มหมวดหมู่ใหม่</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  placeholder="เช่น ผลงานและรางวัล, รับสมัครนักเรียน..."
-                  disabled={categoryLoading}
-                  className="flex-1 py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={categoryLoading || !newCategoryName.trim()}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1 transition shadow-xs cursor-pointer disabled:opacity-50 shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>เพิ่ม</span>
-                </button>
-              </div>
-            </form>
+      {/* ================= POST EDITOR (FULL-SCREEN) ================= */}
+      <PostEditorModal
+        postModalOpen={postModalOpen}
+        closePostModalSafely={closePostModalSafely}
+        editingPost={editingPost}
+        submittingPost={submittingPost}
+        handleSavePost={handleSavePost}
+        postFormData={postFormData}
+        setPostFormData={setPostFormData}
+        categories={categories}
+        showPostAdvanced={showPostAdvanced}
+        setShowPostAdvanced={setShowPostAdvanced}
+        siteSettings={siteSettings}
+        token={token}
+        mediaList={mediaList}
+        handleMediaUploadedFromField={handleMediaUploadedFromField}
+        showNotification={showNotification}
+        editorLinkTargets={editorLinkTargets}
+        setPostModalOpen={setPostModalOpen}
+        setSchoolDataSection={setSchoolDataSection}
+        setActiveTab={setActiveTab}
+      />
 
-            {/* Category List */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-neutral-700">หมวดหมู่ทั้งหมด ({categories.length})</span>
-                <span className="text-[11px] text-neutral-400">จำนวนข่าว</span>
-              </div>
-
-              <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
-                {categoryLoading ? (
-                  <div className="space-y-2 py-1">
-                    {[1, 2, 3].map((i) => (
-                      <div key={i} className="flex items-center justify-between p-2.5 rounded-xl bg-neutral-50 border border-neutral-200/50">
-                        <Skeleton className="h-4 w-28" />
-                        <div className="flex items-center gap-2">
-                          <Skeleton className="h-4 w-12 rounded" />
-                          <Skeleton className="h-6 w-6 rounded-lg" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : categories.length === 0 ? (
-                  <div className="text-center py-6 text-xs text-neutral-400">ยังไม่มีหมวดหมู่</div>
-                ) : (
-                  categories.map((cat) => (
-                    <div
-                      key={cat.id || cat.name}
-                      className="flex items-center justify-between p-2.5 rounded-xl bg-neutral-50 border border-neutral-200/70 hover:bg-neutral-100/60 transition"
-                    >
-                      {editingCategoryId === cat.id ? (
-                        <div className="flex items-center gap-2 flex-1 mr-2">
-                          <input
-                            type="text"
-                            value={editingCategoryName}
-                            onChange={(e) => setEditingCategoryName(e.target.value)}
-                            className="flex-1 py-1 px-2.5 bg-white rounded-lg border border-emerald-500 text-xs outline-none"
-                            autoFocus
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleUpdateCategory(cat.id, editingCategoryName);
-                              } else if (e.key === 'Escape') {
-                                setEditingCategoryId(null);
-                                setEditingCategoryName('');
-                              }
-                            }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateCategory(cat.id, editingCategoryName)}
-                            className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
-                            title="บันทึก"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingCategoryId(null);
-                              setEditingCategoryName('');
-                            }}
-                            className="p-1.5 rounded-lg bg-neutral-200 hover:bg-neutral-300 text-neutral-700 transition cursor-pointer"
-                            title="ยกเลิก"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-xs text-neutral-900">{cat.name}</span>
-                          {cat.name === 'ทั่วไป' && (
-                            <span className="text-[10px] text-neutral-400 bg-neutral-200/60 px-1.5 py-0.5 rounded font-normal">
-                              ค่าเริ่มต้น
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      {editingCategoryId !== cat.id && (
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono font-medium text-neutral-500 bg-white border border-neutral-200/60 px-2 py-0.5 rounded-md">
-                            {cat.posts_count || 0} ข่าว
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingCategoryId(cat.id);
-                              setEditingCategoryName(cat.name);
-                            }}
-                            className="p-1.5 rounded-lg hover:bg-neutral-200 text-neutral-600 hover:text-neutral-900 transition cursor-pointer"
-                            title="แก้ไขชื่อหมวดหมู่"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-
-                          {cat.name !== 'ทั่วไป' ? (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCategory(cat)}
-                              className="p-1.5 rounded-lg hover:bg-red-50 text-neutral-400 hover:text-red-600 transition cursor-pointer"
-                              title="ลบหมวดหมู่"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          ) : (
-                            <div className="w-7 h-7" />
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div className="mt-5 pt-3 border-t border-neutral-100 flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setCategoryModalOpen(false);
-                  setEditingCategoryId(null);
-                  setEditingCategoryName('');
-                }}
-                className="px-4 py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-xl text-xs font-semibold transition cursor-pointer"
-              >
-                ปิดหน้าต่าง
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================= POST MODAL (CREATE / EDIT) ================= */}
-      {postModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 md:p-6 overflow-y-auto"
-        >
-          <div
-            className={`bg-white rounded-2xl sm:rounded-3xl ${
-              postFormData.layout_type === 'blocks' ? 'max-w-[96vw] xl:max-w-7xl' : 'max-w-4xl'
-            } w-full max-h-[94vh] overflow-y-auto shadow-2xl border border-neutral-200 relative my-auto animate-in fade-in zoom-in-95 duration-150 p-4 sm:p-6 md:p-8`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-neutral-100 mb-4 sm:mb-5">
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-neutral-900">
-                  {editingPost ? 'แก้ไขข่าวสาร' : 'เขียนข่าวสารใหม่'}
-                </h3>
-                <p className="text-[11px] sm:text-xs text-neutral-500 mt-0.5">กรอกข้อมูลและรายละเอียดของข่าวสารเพื่อเผยแพร่บนเว็บไซต์</p>
-              </div>
-              <button
-                type="button"
-                onClick={closePostModalSafely}
-                className="w-8 h-8 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-600 flex items-center justify-center transition cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSavePost} className="space-y-3.5 sm:space-y-4 text-xs">
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">หัวข้อข่าว *</label>
-                <input
-                  type="text"
-                  required
-                  value={postFormData.title}
-                  onChange={(e) => setPostFormData({ ...postFormData, title: e.target.value })}
-                  placeholder="เช่น พิธีมอบเกียรติบัตรนักเรียนดีเด่น ประจำปีการศึกษา 2569"
-                  className="w-full py-2.5 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">หมวดหมู่</label>
-                  <select
-                    value={postFormData.category}
-                    onChange={(e) => setPostFormData({ ...postFormData, category: e.target.value })}
-                    className="w-full py-2.5 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none cursor-pointer"
-                  >
-  
-  
-                    {categories.map((cat) => (
-                    <option key={cat.id || cat.name} value={cat.name}>
-                      {cat.name}
-                    </option>
-                  ))}
-
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">สถานะ</label>
-                  <select
-                    value={postFormData.status}
-                    onChange={(e) => setPostFormData({ ...postFormData, status: e.target.value })}
-                    className="w-full py-2.5 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none cursor-pointer"
-                  >
-                    <option value="published">เผยแพร่ทันที (Published)</option>
-                    <option value="draft">บันทึกเป็นฉบับร่าง (Draft)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">URL Slug (เว้นว่างไว้เพื่อสร้างอัตโนมัติ)</label>
-                  <input
-                    type="text"
-                    value={postFormData.slug}
-                    onChange={(e) => setPostFormData({ ...postFormData, slug: e.target.value })}
-                    placeholder="เช่น student-award-2026"
-                    className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">ชื่อผู้เขียน</label>
-                  <input
-                    type="text"
-                    value={postFormData.author}
-                    onChange={(e) => setPostFormData({ ...postFormData, author: e.target.value })}
-                    placeholder="งานประชาสัมพันธ์"
-                    className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">URL รูปภาพหน้าปก</label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={postFormData.image_url}
-                    onChange={(e) => setPostFormData({ ...postFormData, image_url: e.target.value })}
-                    placeholder="เช่น /uploads/2026/10/event.jpg หรือ https://..."
-                    className="flex-1 py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                  />
-                  {postFormData.image_url && (
-                    <div className="w-10 h-9 rounded-lg border border-neutral-200 overflow-hidden bg-neutral-100 shrink-0">
-                      <img src={postFormData.image_url} alt="" className="w-full h-full object-cover" />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">สรุปย่อข่าว (สำหรับแสดงบนการ์ด)</label>
-                <textarea
-                  rows="2"
-                  value={postFormData.summary}
-                  onChange={(e) => setPostFormData({ ...postFormData, summary: e.target.value })}
-                  placeholder="คำโปรยสั้นๆ 1-2 ประโยคเพื่อดึงดูดผู้อ่าน..."
-                  className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                />
-              </div>
-
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <label className="block font-semibold text-neutral-700 text-xs">
-                    เนื้อหาข่าวสาร *
-                  </label>
-                  <span className="text-[11px] text-emerald-700 font-medium">
-                    เพิ่มข้อความ หัวข้อ รูปภาพ และเอกสารได้หลายรูปแบบ
-                  </span>
-                </div>
-                <VisualBlockEditor
-                  value={postFormData.layout_data || '[]'}
-                  onChange={(layout_data) => setPostFormData({ ...postFormData, layout_data })}
-                  siteSettings={siteSettings}
-                  token={token}
-                  mediaList={mediaList}
-                  onMediaUploaded={handleMediaUploadedFromField}
-                  showNotification={showNotification}
-                  linkTargets={editorLinkTargets}
-                  onNavigateSchoolData={(targetSection) => {
-                    setPostModalOpen(false);
-                    setSchoolDataSection(targetSection || 'profile');
-                    setActiveTab('school_data');
-                  }}
-                />
-              </div>
-
-              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-4 border-t border-neutral-100">
-                <button
-                  type="button"
-                  onClick={closePostModalSafely}
-                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-xl font-medium transition cursor-pointer text-center"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingPost}
-                  className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold transition shadow-sm cursor-pointer disabled:opacity-50 text-center"
-                >
-                  {submittingPost ? 'กำลังบันทึก...' : editingPost ? 'บันทึกการแก้ไข' : 'สร้างข่าวสาร'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ================= PAGE MODAL (CREATE / EDIT) ================= */}
-      {pageModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 md:p-6 overflow-y-auto"
-        >
-          <div
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-[96vw] xl:max-w-7xl w-full max-h-[94vh] overflow-y-auto shadow-2xl border border-neutral-200 relative my-auto animate-in fade-in zoom-in-95 duration-150 p-4 sm:p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-neutral-100 mb-4 sm:mb-5">
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-neutral-900">
-                  {editingPage ? 'แก้ไขหน้าเพจ' : 'สร้างหน้าเพจใหม่'}
-                </h3>
-                <p className="text-[11px] sm:text-xs text-neutral-500 mt-0.5">สร้างหน้าเนื้อหาสำหรับเว็บไซต์โรงเรียน</p>
-              </div>
-              <button
-                type="button"
-                onClick={closePageModalSafely}
-                className="w-8 h-8 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-600 flex items-center justify-center transition cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSavePage} className="space-y-3.5 sm:space-y-4 text-xs">
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">ชื่อหน้าเพจ (Page Title) *</label>
-                <input
-                  type="text"
-                  required
-                  value={pageFormData.title}
-                  onChange={(e) => setPageFormData({ ...pageFormData, title: e.target.value })}
-                  placeholder="เช่น ประวัติโรงเรียน, แผนผังอาคารเรียน"
-                  className="w-full py-2.5 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Slug (URL Path) *</label>
-                  <input
-                    type="text"
-                    required
-                    value={pageFormData.slug}
-                    onChange={(e) => setPageFormData({ ...pageFormData, slug: e.target.value })}
-                    placeholder="เช่น school-history"
-                    className="w-full py-2.5 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">สถานะ</label>
-                  <select
-                    value={pageFormData.status}
-                    onChange={(e) => setPageFormData({ ...pageFormData, status: e.target.value })}
-                    className="w-full py-2.5 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none cursor-pointer"
-                  >
-                    <option value="published">เผยแพร่ทันที (Published)</option>
-                    <option value="draft">บันทึกเป็นฉบับร่าง (Draft)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Menu Display Options */}
-              <div className="space-y-3 p-3 bg-neutral-50 rounded-2xl border border-neutral-200">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={pageFormData.show_in_menu}
-                        onChange={(e) => setPageFormData({ ...pageFormData, show_in_menu: e.target.checked })}
-                        className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
-                      />
-                      <span className="font-semibold text-neutral-700 text-xs sm:text-sm">แสดงในเมนูนำทางหลักด้านบน</span>
-                    </label>
-                    <p className="text-[11px] text-neutral-400 ml-6">แสดงใน Navbar หลักของเว็บไซต์</p>
-                  </div>
-
-                  <div>
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={pageFormData.show_in_bottom_nav}
-                        onChange={(e) => setPageFormData({ ...pageFormData, show_in_bottom_nav: e.target.checked })}
-                        className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
-                      />
-                      <span className="font-semibold text-neutral-700 text-xs sm:text-sm">แสดงในเมนูลัดด้านล่างบนมือถือ (Mobile Bottom Nav)</span>
-                    </label>
-                    <p className="text-[11px] text-neutral-400 ml-6">แสดงเป็นปุ่มลัดด้านล่างเมื่อเปิดบนสมาร์ทโฟน</p>
-                  </div>
-                </div>
-
-                {pageFormData.show_in_menu && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-neutral-200/80">
-                    <div>
-                      <label className="block font-semibold text-neutral-700 mb-1 text-xs">
-                        แสดงภายใต้เมนูหลัก
-                      </label>
-                      <select
-                        value={pageFormData.menu_parent || ''}
-                        onChange={(e) => setPageFormData({ ...pageFormData, menu_parent: e.target.value })}
-                        className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-xs focus:border-emerald-500 outline-none cursor-pointer"
-                      >
-                        <option value="">แสดงเป็นเมนูหลักด้านบน</option>
-                        {navMenuParents
-                          .filter((item) => item.id !== `page-${editingPage?.slug || ''}`)
-                          .map((item) => (
-                            <option key={item.id} value={item.id}>
-                              เมนูย่อยของ: {item.title}
-                            </option>
-                          ))}
-                        {pageFormData.menu_parent &&
-                          !navMenuParents.some((item) => item.id === pageFormData.menu_parent) && (
-                            <option value={pageFormData.menu_parent}>
-                              เมนูย่อยของ: {pageFormData.menu_parent}
-                            </option>
-                          )}
-                      </select>
-                      <p className="text-[10px] text-neutral-400 mt-1">
-                        หากเลือกเมนูหลัก หน้านี้จะซ่อนอยู่ใต้เมนูดรอปดาวน์
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-neutral-700 mb-1 text-xs">
-                        ชื่อที่แสดงในเมนู (ไม่บังคับ)
-                      </label>
-                      <input
-                        type="text"
-                        value={pageFormData.menu_title || ''}
-                        onChange={(e) => setPageFormData({ ...pageFormData, menu_title: e.target.value })}
-                        placeholder="เว้นว่างเพื่อใช้ชื่อหน้าเพจ"
-                        className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-xs focus:border-emerald-500 outline-none"
-                      />
-                      <p className="text-[10px] text-neutral-400 mt-1">
-                        ใช้เมื่อต้องการให้ชื่อบนเมนูสั้นกว่าชื่อหน้าเพจ
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-neutral-700 mb-1 text-xs">
-                        ลำดับการแสดงผล
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={pageFormData.menu_order ?? 0}
-                        onChange={(e) => setPageFormData({ ...pageFormData, menu_order: e.target.value })}
-                        className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-xs focus:border-emerald-500 outline-none"
-                      />
-                      <p className="text-[10px] text-neutral-400 mt-1">
-                        ตัวเลขน้อยจะแสดงก่อน (เช่น 1, 2, 3)
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Menu Icon Selector */}
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1 text-xs sm:text-sm">
-                  ไอคอนเมนู (Menu Icon)
-                </label>
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-10 h-10 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center shrink-0 shadow-xs">
-                    {renderMenuIconPreview(pageFormData.menu_icon)}
-                  </div>
-                  <select
-                    value={pageFormData.menu_icon || ''}
-                    onChange={(e) => setPageFormData({ ...pageFormData, menu_icon: e.target.value })}
-                    className="flex-1 py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none cursor-pointer"
-                  >
-                    <option value="">ตรวจจับอัตโนมัติ (Auto-detect ตามชื่อหน้า)</option>
-                    <option value="Home">Home (หน้าแรก / อาคาร)</option>
-                    <option value="Building2">Building2 (เกี่ยวกับเรา / องค์กร)</option>
-                    <option value="Newspaper">Newspaper (ข่าวสาร / ประชาสัมพันธ์)</option>
-                    <option value="Sparkles">Sparkles (E-Service / บริการ)</option>
-                    <option value="Phone">Phone (ติดต่อเรา / เบอร์โทร)</option>
-                    <option value="GraduationCap">GraduationCap (วิชาการ / การศึกษา)</option>
-                    <option value="Users">Users (บุคลากร / ครู / นักเรียน)</option>
-                    <option value="FileText">FileText (เอกสาร / ทั่วไป)</option>
-                  </select>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {[
-                    { id: '', label: 'Auto', icon: Sparkles },
-                    { id: 'Home', label: 'Home', icon: Home },
-                    { id: 'Building2', label: 'Building', icon: Building2 },
-                    { id: 'Newspaper', label: 'News', icon: Newspaper },
-                    { id: 'Sparkles', label: 'Service', icon: Sparkles },
-                    { id: 'Phone', label: 'Phone', icon: Phone },
-                    { id: 'GraduationCap', label: 'Academic', icon: GraduationCap },
-                    { id: 'Users', label: 'Users', icon: Users },
-                    { id: 'FileText', label: 'Doc', icon: FileText },
-                  ].map((preset) => {
-                    const PresetIcon = preset.icon;
-                    const isSelected = (pageFormData.menu_icon || '') === preset.id;
-                    return (
-                      <button
-                        key={preset.id || 'auto'}
-                        type="button"
-                        onClick={() => setPageFormData({ ...pageFormData, menu_icon: preset.id })}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
-                          isSelected
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300 shadow-xs'
-                            : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-50'
-                        }`}
-                      >
-                        <PresetIcon className="w-3 h-3" />
-                        <span>{preset.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <label className="block font-semibold text-neutral-700">
-                    ออกแบบเนื้อหาหน้าเพจ
-                  </label>
-                  <span className="text-[11px] text-emerald-700 font-medium">
-                    เพิ่มข้อความ หัวข้อ รูปภาพ และเอกสารได้หลายรูปแบบ
-                  </span>
-                </div>
-                <VisualBlockEditor
-                  value={pageFormData.layout_data || '[]'}
-                  onChange={(layout_data) => setPageFormData({ ...pageFormData, layout_data })}
-                  siteSettings={siteSettings}
-                  token={token}
-                  mediaList={mediaList}
-                  onMediaUploaded={handleMediaUploadedFromField}
-                  showNotification={showNotification}
-                  linkTargets={editorLinkTargets}
-                  onNavigateSchoolData={(targetSection) => {
-                    setPageModalOpen(false);
-                    setSchoolDataSection(targetSection || 'profile');
-                    setActiveTab('school_data');
-                  }}
-                />
-              </div>
-
-              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-4 border-t border-neutral-100">
-                <button
-                  type="button"
-                  onClick={closePageModalSafely}
-                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-xl font-medium transition cursor-pointer text-center"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingPage}
-                  className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold transition shadow-sm cursor-pointer disabled:opacity-50 text-center"
-                >
-                  {submittingPage ? 'กำลังบันทึก...' : editingPage ? 'บันทึกการแก้ไข' : 'สร้างหน้าเพจ'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* ================= PAGE EDITOR (FULL-SCREEN) ================= */}
+      <PageEditorModal
+        pageModalOpen={pageModalOpen}
+        closePageModalSafely={closePageModalSafely}
+        editingPage={editingPage}
+        submittingPage={submittingPage}
+        handleSavePage={handleSavePage}
+        pageFormData={pageFormData}
+        setPageFormData={setPageFormData}
+        navMenuParents={navMenuParents}
+        renderMenuIconPreview={renderMenuIconPreview}
+        siteSettings={siteSettings}
+        token={token}
+        mediaList={mediaList}
+        handleMediaUploadedFromField={handleMediaUploadedFromField}
+        showNotification={showNotification}
+        editorLinkTargets={editorLinkTargets}
+        setPageModalOpen={setPageModalOpen}
+        setSchoolDataSection={setSchoolDataSection}
+        setActiveTab={setActiveTab}
+      />
 
       {/* ================= USER MODAL (CREATE / EDIT) ================= */}
       {userModalOpen && (
@@ -4690,12 +3123,12 @@ export default function AdminDashboard({
                   <option value="teacher">คุณครู / เจ้าหน้าที่ (Teacher)</option>
                 </select>
                 {editingUser && editingUser.username === 'admin' && (
-                  <p className="text-[10px] text-amber-600 mt-1">
+                  <p className="text-xs text-amber-600 mt-1">
                     * บัญชีผู้ดูแลระบบหลัก (Super Admin) ได้รับการคุ้มครอง ไม่สามารถเปลี่ยนระดับสิทธิ์ได้
                   </p>
                 )}
                 {editingUser && editingUser.username !== 'admin' && editingUser.id === currentUser?.id && (
-                  <p className="text-[10px] text-amber-600 mt-1">
+                  <p className="text-xs text-amber-600 mt-1">
                     * ไม่สามารถลดหรือเปลี่ยนระดับสิทธิ์ของบัญชีตนเองที่กำลังใช้งานอยู่ได้
                   </p>
                 )}
@@ -4759,7 +3192,7 @@ export default function AdminDashboard({
                 </div>
 
                 <div className="p-4 rounded-2xl bg-neutral-900 text-white space-y-2">
-                  <div className="text-[10px] text-neutral-400 flex items-center justify-between">
+                  <div className="text-xs text-neutral-400 flex items-center justify-between">
                     <span>API KEY (X-Agent-Key):</span>
                     <button
                       onClick={() => copyToClipboard(newlyCreatedKey.key)}

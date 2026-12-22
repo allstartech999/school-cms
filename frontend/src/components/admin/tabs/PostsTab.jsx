@@ -255,10 +255,10 @@ export default function PostsTab({
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             <a
-                              href={`#post/${post.id}`}
+                              href={`/posts/${post.id}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-600 transition cursor-pointer"
+                              className="p-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-600 transition cursor-pointer"
                               title="เปิดดูหน้าข่าว"
                               aria-label={`เปิดดูข่าว ${post.title}`}
                             >
@@ -266,14 +266,14 @@ export default function PostsTab({
                             </a>
                             <button
                               onClick={() => handleOpenEditPost(post)}
-                              className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition cursor-pointer"
+                              className="p-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition cursor-pointer"
                               title="แก้ไขข่าว"
                             >
                               <Edit className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => handleDeletePost(post.id, post.title)}
-                              className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer"
+                              className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer"
                               title="ลบข่าว"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -355,10 +355,10 @@ export default function PostsTab({
 
                       <div className="flex items-center gap-1.5">
                         <a
-                          href={`#post/${post.id}`}
+                          href={`/posts/${post.id}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-600 transition cursor-pointer"
+                          className="p-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-600 transition cursor-pointer"
                           title="เปิดดูหน้าข่าว"
                           aria-label={`เปิดดูข่าว ${post.title}`}
                         >

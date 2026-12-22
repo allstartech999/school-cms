@@ -84,7 +84,7 @@ export default function AdminLogin({ onLoginSuccess, onClose, schoolInfo }) {
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-neutral-700">
+            <label htmlFor="admin-login-username" className="block text-xs font-semibold text-neutral-700">
               ชื่อผู้ใช้งาน (Username)
             </label>
             <div className="relative">
@@ -92,6 +92,7 @@ export default function AdminLogin({ onLoginSuccess, onClose, schoolInfo }) {
                 <User className="w-4 h-4" />
               </div>
               <input
+                id="admin-login-username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -103,7 +104,7 @@ export default function AdminLogin({ onLoginSuccess, onClose, schoolInfo }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-neutral-700">
+            <label htmlFor="admin-login-password" className="block text-xs font-semibold text-neutral-700">
               รหัสผ่าน (Password)
             </label>
             <div className="relative">
@@ -111,6 +112,7 @@ export default function AdminLogin({ onLoginSuccess, onClose, schoolInfo }) {
                 <Lock className="w-4 h-4" />
               </div>
               <input
+                id="admin-login-password"
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

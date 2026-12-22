@@ -50,6 +50,8 @@ import {
   User
 } from 'lucide-react';
 import AdminExtensions from './AdminExtensions';
+import AdminHeader from './AdminHeader';
+import AdminSidebar from './AdminSidebar';
 import AdminSchoolDataTab from './AdminSchoolDataTab';
 import AdminImagePickerField from './AdminImagePickerField';
 import AdminBackupCard from './AdminBackupCard';
@@ -169,7 +171,10 @@ export default function AdminDashboard({
   const [pages, setPages] = useState([]);
   const [mediaList, setMediaList] = useState([]);
   const [homepageConfig, setHomepageConfigState] = useState(null);
+  const [savedHomepageConfig, setSavedHomepageConfig] = useState(null);
   const [siteSettings, setSiteSettingsState] = useState(null);
+  const [savedSiteSettings, setSavedSiteSettings] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [schoolDataSection, setSchoolDataSection] = useState(
     controlledActiveTab === 'school_data' && controlledActiveSection ? controlledActiveSection : 'eservices'
   );
@@ -178,7 +183,6 @@ export default function AdminDashboard({
   ); // identity | theme | seo | backup | update | account
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const profileMenuRef = useRef(null);
 
   useEffect(() => {
     if (activeTab === 'settings' && controlledActiveSection) {
@@ -191,7 +195,63 @@ export default function AdminDashboard({
 
   const isAdmin = !currentUser || !currentUser.role || currentUser.role === 'admin' || currentUser.role === 'administrator';
 
-  const navigateTo = (tab, section = null) => {
+  const isSettingsDirty =
+    Boolean(siteSettings && savedSiteSettings) &&
+    JSON.stringify(siteSettings) !== JSON.stringify(savedSiteSettings);
+
+  const isCustomizerDirty =
+    Boolean(homepageConfig && savedHomepageConfig) &&
+    JSON.stringify(homepageConfig) !== JSON.stringify(savedHomepageConfig);
+
+  const resetSiteSettingsChanges = () => {
+    if (!savedSiteSettings) return;
+    setSiteSettingsState(savedSiteSettings);
+    applySchoolTheme(
+      {
+        preset: savedSiteSettings.theme_preset || 'emerald',
+        primaryColor: savedSiteSettings.theme_primary_color || '#059669',
+        secondaryColor: savedSiteSettings.theme_secondary_color || '#0D9488',
+      },
+      { persist: false }
+    );
+  };
+
+  const resetHomepageConfigChanges = () => {
+    if (!savedHomepageConfig) return;
+    setHomepageConfigState(savedHomepageConfig);
+  };
+
+  const navigateTo = async (tab, section = null) => {
+    const leavingSettingsForm =
+      activeTab === 'settings' &&
+      ['identity', 'theme', 'seo'].includes(settingsSection) &&
+      (tab !== 'settings' || (section && section !== settingsSection));
+
+    if (leavingSettingsForm && isSettingsDirty) {
+      const ok = await confirm({
+        title: 'มีการเปลี่ยนแปลงที่ยังไม่บันทึก',
+        message: 'คุณแก้ไขการตั้งค่าไว้แต่ยังไม่ได้บันทึก ต้องการละทิ้งการเปลี่ยนแปลงและเปลี่ยนหน้าหรือไม่?',
+        confirmLabel: 'ละทิ้งและเปลี่ยนหน้า',
+        cancelLabel: 'กลับไปแก้ไข',
+        tone: 'danger',
+      });
+      if (!ok) return;
+      resetSiteSettingsChanges();
+    }
+
+    const leavingCustomizer = activeTab === 'customizer' && tab !== 'customizer';
+    if (leavingCustomizer && isCustomizerDirty) {
+      const ok = await confirm({
+        title: 'มีการเปลี่ยนแปลงที่ยังไม่บันทึก',
+        message: 'คุณแก้ไขหน้าแรกไว้แต่ยังไม่ได้บันทึก ต้องการละทิ้งการเปลี่ยนแปลงและเปลี่ยนหน้าหรือไม่?',
+        confirmLabel: 'ละทิ้งและเปลี่ยนหน้า',
+        cancelLabel: 'กลับไปแก้ไข',
+        tone: 'danger',
+      });
+      if (!ok) return;
+      resetHomepageConfigChanges();
+    }
+
     setActiveTab(tab, section);
     if (tab === 'settings' && section) {
       setSettingsSection(section);
@@ -202,16 +262,6 @@ export default function AdminDashboard({
     setProfileMenuOpen(false);
     setMobileNavOpen(false);
   };
-
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
-        setProfileMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   // Posts Filters & Pagination
   const [postSearch, setPostSearch] = useState('');
@@ -331,14 +381,14 @@ export default function AdminDashboard({
 
   // Warn before closing tab/refreshing when unsaved changes exist
   useEffect(() => {
-    if (!isPostDirty && !isPageDirty) return;
+    if (!isPostDirty && !isPageDirty && !isSettingsDirty && !isCustomizerDirty) return;
     const handleBeforeUnload = (e) => {
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [isPostDirty, isPageDirty]);
+  }, [isPostDirty, isPageDirty, isSettingsDirty, isCustomizerDirty]);
 
   const closePostModalSafely = async () => {
     if (isPostDirty) {
@@ -509,9 +559,13 @@ export default function AdminDashboard({
         );
       }
       if (mediaData) setMediaList(Array.isArray(mediaData) ? mediaData : []);
-      if (homeData) setHomepageConfigState(homeData);
+      if (homeData) {
+        setHomepageConfigState(homeData);
+        setSavedHomepageConfig(homeData);
+      }
       if (settingsData) {
         setSiteSettingsState(settingsData);
+        setSavedSiteSettings(settingsData);
         setDataVersion((v) => v + 1);
       }
       if (usersData) setUsers(Array.isArray(usersData) ? usersData : []);
@@ -1071,32 +1125,65 @@ export default function AdminDashboard({
     }
   };
 
-  // Handle Media Upload
-  const handleUploadMedia = async (e) => {
-    e.preventDefault();
-    if (!uploadFile) {
+  // Handle Multiple Media Upload
+  const handleUploadMultipleMedia = async (files, altText = '') => {
+    const list = Array.isArray(files) ? files : [];
+    if (list.length === 0) {
       showNotification('กรุณาเลือกไฟล์ภาพที่ต้องการอัปโหลด', 'error');
-      return;
+      return false;
     }
 
     setUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', uploadFile);
-      if (uploadAlt) formData.append('alt_text', uploadAlt);
+    setUploadProgress({ current: 0, total: list.length });
+    let successCount = 0;
+    let failedCount = 0;
+    let lastError = '';
 
-      const res = await uploadMedia(formData, token);
-      showNotification('อัปโหลดไฟล์สำเร็จ');
-      setUploadFile(null);
-      setUploadAlt('');
-      // Refresh media list
-      const updatedMedia = await fetchMedia(100);
-      setMediaList(updatedMedia);
-    } catch (err) {
-      console.error('Failed to upload media:', err);
-      showNotification(err.message || 'อัปโหลดไฟล์ไม่สำเร็จ', 'error');
+    try {
+      for (let i = 0; i < list.length; i += 1) {
+        const file = list[i];
+        setUploadProgress({ current: i + 1, total: list.length });
+        try {
+          const formData = new FormData();
+          formData.append('file', file);
+          if (altText) formData.append('alt_text', altText);
+          await uploadMedia(formData, token);
+          successCount += 1;
+        } catch (err) {
+          failedCount += 1;
+          lastError = err?.message || 'อัปโหลดไฟล์ไม่สำเร็จ';
+          console.error('Failed to upload media item:', file?.name, err);
+        }
+      }
+
+      if (successCount > 0) {
+        setUploadAlt('');
+        const updatedMedia = await fetchMedia(100);
+        setMediaList(updatedMedia);
+      }
+
+      if (failedCount === 0) {
+        showNotification(
+          successCount === 1
+            ? 'อัปโหลดไฟล์สำเร็จ'
+            : `อัปโหลดสำเร็จทั้งหมด ${successCount} ไฟล์`
+        );
+        return true;
+      }
+
+      if (successCount > 0) {
+        showNotification(
+          `อัปโหลดสำเร็จ ${successCount} ไฟล์, ไม่สำเร็จ ${failedCount} ไฟล์ (${lastError})`,
+          'error'
+        );
+        return true;
+      }
+
+      showNotification(lastError || 'อัปโหลดไฟล์ไม่สำเร็จ', 'error');
+      return false;
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -1192,6 +1279,7 @@ export default function AdminDashboard({
       const updated = await updateSiteSettings(payload, { 'X-Admin-Token': token });
       const savedSettings = updated?.settings || updated;
       setSiteSettingsState(savedSettings);
+      setSavedSiteSettings(savedSettings);
       onSiteSettingsUpdated?.(savedSettings);
       applySchoolTheme({
         preset: savedSettings?.theme_preset || 'emerald',
@@ -1214,6 +1302,7 @@ export default function AdminDashboard({
       const updated = await updateSiteSettings(patch, { 'X-Admin-Token': token });
       const savedSettings = updated?.settings || updated;
       setSiteSettingsState(savedSettings);
+      setSavedSiteSettings(savedSettings);
       onSiteSettingsUpdated?.(savedSettings);
       showNotification(successMsg);
       return true;
@@ -1243,6 +1332,7 @@ export default function AdminDashboard({
       const updated = await updateHomepageConfig(homepageConfig, token);
       const savedConfig = updated?.config || updated;
       setHomepageConfigState(savedConfig);
+      setSavedHomepageConfig(savedConfig);
       try {
         localStorage.setItem('school_cms_homepage_config', JSON.stringify(savedConfig));
       } catch {
@@ -1600,108 +1690,20 @@ export default function AdminDashboard({
       )}
 
       {/* Admin Navbar */}
-      <header className="bg-neutral-900 text-white border-b border-neutral-800 sticky top-0 z-30 shadow-md">
-        <div className="w-full px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen((prev) => !prev)}
-              className="lg:hidden p-2 -ml-1 rounded-xl text-neutral-300 hover:text-white hover:bg-neutral-800 transition cursor-pointer shrink-0"
-              aria-label="เปิดเมนู"
-            >
-              {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-            <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
-              {(stats?.school_short_name || stats?.school_name || 'S').charAt(0)}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="font-bold text-xs sm:text-sm tracking-tight text-white truncate max-w-[140px] sm:max-w-xs md:max-w-none">
-                  {stats?.school_name || 'ระบบจัดการเว็บไซต์โรงเรียน'}
-                </span>
-              </div>
-              <p className="text-xs sm:text-[11px] text-neutral-400 truncate hidden sm:block">ระบบบริหารจัดการเว็บไซต์โรงเรียน</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <button
-              onClick={onViewSite}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer border border-neutral-700"
-              title="ดูหน้าเว็บหลัก"
-            >
-              <Globe className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="hidden sm:inline">ดูหน้าเว็บหลัก</span>
-            </button>
-
-            <button
-              onClick={loadAllData}
-              title="โหลดข้อมูลล่าสุด"
-              aria-label="โหลดข้อมูลล่าสุด"
-              className="hidden sm:flex p-2 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-400' : ''}`} />
-            </button>
-
-            {/* User Profile Dropdown */}
-            <div className="relative" ref={profileMenuRef}>
-              <button
-                type="button"
-                onClick={() => setProfileMenuOpen((prev) => !prev)}
-                className="flex items-center gap-2 pl-2 pr-2 sm:pr-2.5 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-xs transition cursor-pointer"
-                aria-expanded={profileMenuOpen}
-                aria-haspopup="menu"
-              >
-                <span className="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
-                  <User className="w-3.5 h-3.5" />
-                </span>
-                <span className="hidden md:inline font-medium text-neutral-100 max-w-[120px] truncate">
-                  {currentUser?.name || currentUser?.username || 'ผู้ดูแลระบบ'}
-                </span>
-                <ChevronDown className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              {profileMenuOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 mt-2 w-56 rounded-2xl bg-white text-neutral-800 border border-neutral-200 shadow-xl py-1.5 z-50 overflow-hidden"
-                >
-                  <div className="px-3.5 py-2.5 border-b border-neutral-100">
-                    <p className="text-xs font-bold text-neutral-900 truncate">
-                      {currentUser?.name || currentUser?.username || 'ผู้ดูแลระบบ'}
-                    </p>
-                    <p className="text-[11px] text-neutral-500 mt-0.5">
-                      สิทธิ์การใช้งาน: {isAdmin ? 'ผู้ดูแลระบบ' : 'เจ้าหน้าที่แก้ไขเนื้อหา'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => navigateTo('settings', 'account')}
-                    className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-neutral-700 hover:bg-neutral-50 flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <KeyRound className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>เปลี่ยนรหัสผ่านของฉัน</span>
-                  </button>
-                  <div className="my-1 border-t border-neutral-100" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setProfileMenuOpen(false);
-                      onLogout();
-                    }}
-                    className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-red-600 hover:bg-red-50 flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <LogOut className="w-4 h-4 shrink-0" />
-                    <span>ออกจากระบบ</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
+      <AdminHeader
+        stats={stats}
+        loading={loading}
+        currentUser={currentUser}
+        isAdmin={isAdmin}
+        mobileNavOpen={mobileNavOpen}
+        setMobileNavOpen={setMobileNavOpen}
+        profileMenuOpen={profileMenuOpen}
+        setProfileMenuOpen={setProfileMenuOpen}
+        onViewSite={onViewSite}
+        onRefresh={loadAllData}
+        onNavigateAccount={() => navigateTo('settings', 'account')}
+        onLogout={onLogout}
+      />
 
       {/* Sidebar + Main Content Shell */}
       {(() => {
@@ -1748,86 +1750,13 @@ export default function AdminDashboard({
             : []),
         ];
 
-        const renderNavContent = () => (
-          <nav className="p-3 space-y-5">
-            {navGroups.map((group) => (
-              <div key={group.label}>
-                <div className="px-2.5 mb-1.5 text-xs font-bold tracking-wide text-neutral-400">
-                  {group.label}
-                </div>
-                <div className="space-y-0.5">
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={item.onClick}
-                        className={`w-full px-3 py-2.5 rounded-xl text-sm font-medium flex items-center justify-between gap-2 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none ${
-                          item.active
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <Icon className={`w-4 h-4 shrink-0 ${item.active ? 'text-white' : 'text-neutral-500'}`} />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        {item.dot && (
-                          <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" title="มีเวอร์ชันใหม่" />
-                        )}
-                        {!item.dot && typeof item.badge === 'number' && (
-                          <span
-                            className={`text-xs font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${
-                              item.active
-                                ? 'bg-white/20 text-white'
-                                : 'bg-neutral-100 text-neutral-600'
-                            }`}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </nav>
-        );
-
         return (
           <div className="flex-1 flex w-full min-h-0">
-            {/* Desktop Sidebar */}
-            <aside className="hidden lg:block w-60 shrink-0 bg-white border-r border-neutral-200/80 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto">
-              {renderNavContent()}
-            </aside>
-
-            {/* Mobile Drawer */}
-            {mobileNavOpen && (
-              <div className="lg:hidden fixed inset-0 z-50 flex">
-                <div
-                  className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
-                  onClick={() => setMobileNavOpen(false)}
-                />
-                <aside className="relative z-10 w-72 max-w-[85vw] bg-white h-full shadow-2xl overflow-y-auto flex flex-col">
-                  <div className="px-4 h-14 border-b border-neutral-200 flex items-center justify-between shrink-0">
-                    <span className="text-sm font-bold text-neutral-900">เมนูจัดการเว็บไซต์</span>
-                    <button
-                      type="button"
-                      onClick={() => setMobileNavOpen(false)}
-                      className="p-1.5 rounded-lg text-neutral-500 hover:bg-neutral-100 cursor-pointer"
-                      aria-label="ปิดเมนู"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <div className="flex-1 overflow-y-auto pb-[calc(env(safe-area-inset-bottom,16px)+16px)]">
-                    {renderNavContent()}
-                  </div>
-                </aside>
-              </div>
-            )}
+            <AdminSidebar
+              navGroups={navGroups}
+              mobileNavOpen={mobileNavOpen}
+              onCloseMobileNav={() => setMobileNavOpen(false)}
+            />
 
             {/* Main Container */}
             <main className="flex-1 min-w-0 max-w-6xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 pb-24 md:pb-8">
@@ -1965,16 +1894,15 @@ export default function AdminDashboard({
             loading={loading}
             isAdmin={isAdmin}
             mediaList={mediaList}
-            uploadFile={uploadFile}
-            setUploadFile={setUploadFile}
             uploadAlt={uploadAlt}
             setUploadAlt={setUploadAlt}
             uploading={uploading}
+            uploadProgress={uploadProgress}
             copiedMediaId={copiedMediaId}
-            onUploadMedia={handleUploadMedia}
+            onUploadMultipleMedia={handleUploadMultipleMedia}
             onCopyToClipboard={copyToClipboard}
             onDeleteMedia={handleDeleteMedia}
-            onOpenExtensions={() => setActiveTab('extensions')}
+            onOpenExtensions={() => navigateTo('extensions')}
           />
         )}
 
@@ -1984,8 +1912,11 @@ export default function AdminDashboard({
             homepageConfig={homepageConfig}
             setHomepageConfigState={setHomepageConfigState}
             siteSettings={siteSettings}
+            pages={pages}
             savingHomepage={savingHomepage}
             handleSaveHomepageConfig={handleSaveHomepageConfig}
+            isDirty={isCustomizerDirty}
+            onReset={resetHomepageConfigChanges}
           />
         )}
 
@@ -2066,6 +1997,8 @@ export default function AdminDashboard({
             handleChangePassword={handleChangePassword}
             navigateTo={navigateTo}
             confirm={confirm}
+            isDirty={isSettingsDirty}
+            onResetSettings={resetSiteSettingsChanges}
           />
         )}
             </main>

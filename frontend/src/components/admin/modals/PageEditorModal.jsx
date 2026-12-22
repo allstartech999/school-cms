@@ -116,7 +116,7 @@ export default function PageEditorModal({
                       />
                       <span className="font-semibold text-neutral-700 text-xs sm:text-sm">แสดงในเมนูนำทางหลักด้านบน</span>
                     </label>
-                    <p className="text-[11px] text-neutral-400 ml-6">แสดงใน Navbar หลักของเว็บไซต์</p>
+                    <p className="text-xs text-neutral-500 ml-6">แสดงในแถบเมนูหลักด้านบนของเว็บไซต์</p>
                   </div>
 
                   <div>
@@ -127,9 +127,9 @@ export default function PageEditorModal({
                         onChange={(e) => setPageFormData({ ...pageFormData, show_in_bottom_nav: e.target.checked })}
                         className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
                       />
-                      <span className="font-semibold text-neutral-700 text-xs sm:text-sm">แสดงในเมนูลัดด้านล่างบนมือถือ (Mobile Bottom Nav)</span>
+                      <span className="font-semibold text-neutral-700 text-xs sm:text-sm">แสดงในเมนูลัดด้านล่างบนมือถือ</span>
                     </label>
-                    <p className="text-[11px] text-neutral-400 ml-6">แสดงเป็นปุ่มลัดด้านล่างเมื่อเปิดบนสมาร์ทโฟน</p>
+                    <p className="text-xs text-neutral-500 ml-6">แสดงเป็นปุ่มลัดด้านล่างเมื่อเปิดบนสมาร์ทโฟน</p>
                   </div>
                 </div>
 
@@ -201,8 +201,8 @@ export default function PageEditorModal({
 
               {/* Menu Icon Selector */}
               <div>
-                <label className="block font-semibold text-neutral-700 mb-1 text-xs sm:text-sm">
-                  ไอคอนเมนู (Menu Icon)
+                <label className="block font-semibold text-neutral-700 mb-1.5 text-sm">
+                  ไอคอนเมนู
                 </label>
                 <div className="flex items-center gap-2 mb-2">
                   <div className="w-10 h-10 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center shrink-0 shadow-xs">
@@ -211,31 +211,31 @@ export default function PageEditorModal({
                   <select
                     value={pageFormData.menu_icon || ''}
                     onChange={(e) => setPageFormData({ ...pageFormData, menu_icon: e.target.value })}
-                    className="flex-1 py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none cursor-pointer"
+                    className="flex-1 py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 outline-none cursor-pointer"
                   >
-                    <option value="">ตรวจจับอัตโนมัติ (Auto-detect ตามชื่อหน้า)</option>
-                    <option value="Home">Home (หน้าแรก / อาคาร)</option>
-                    <option value="Building2">Building2 (เกี่ยวกับเรา / องค์กร)</option>
-                    <option value="Newspaper">Newspaper (ข่าวสาร / ประชาสัมพันธ์)</option>
-                    <option value="Sparkles">Sparkles (E-Service / บริการ)</option>
-                    <option value="Phone">Phone (ติดต่อเรา / เบอร์โทร)</option>
-                    <option value="GraduationCap">GraduationCap (วิชาการ / การศึกษา)</option>
-                    <option value="Users">Users (บุคลากร / ครู / นักเรียน)</option>
-                    <option value="FileText">FileText (เอกสาร / ทั่วไป)</option>
+                    <option value="">เลือกอัตโนมัติตามชื่อหน้า</option>
+                    <option value="Home">หน้าแรก / อาคาร</option>
+                    <option value="Building2">เกี่ยวกับเรา / องค์กร</option>
+                    <option value="Newspaper">ข่าวสาร / ประชาสัมพันธ์</option>
+                    <option value="Sparkles">บริการออนไลน์ / E-Service</option>
+                    <option value="Phone">ติดต่อเรา / เบอร์โทร</option>
+                    <option value="GraduationCap">วิชาการ / การศึกษา</option>
+                    <option value="Users">บุคลากร / ครู / นักเรียน</option>
+                    <option value="FileText">เอกสาร / ทั่วไป</option>
                   </select>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {[
-                    { id: '', label: 'Auto', icon: Sparkles },
-                    { id: 'Home', label: 'Home', icon: Home },
-                    { id: 'Building2', label: 'Building', icon: Building2 },
-                    { id: 'Newspaper', label: 'News', icon: Newspaper },
-                    { id: 'Sparkles', label: 'Service', icon: Sparkles },
-                    { id: 'Phone', label: 'Phone', icon: Phone },
-                    { id: 'GraduationCap', label: 'Academic', icon: GraduationCap },
-                    { id: 'Users', label: 'Users', icon: Users },
-                    { id: 'FileText', label: 'Doc', icon: FileText },
+                    { id: '', label: 'อัตโนมัติ', icon: Sparkles },
+                    { id: 'Home', label: 'หน้าแรก', icon: Home },
+                    { id: 'Building2', label: 'องค์กร', icon: Building2 },
+                    { id: 'Newspaper', label: 'ข่าวสาร', icon: Newspaper },
+                    { id: 'Sparkles', label: 'บริการ', icon: Sparkles },
+                    { id: 'Phone', label: 'ติดต่อ', icon: Phone },
+                    { id: 'GraduationCap', label: 'วิชาการ', icon: GraduationCap },
+                    { id: 'Users', label: 'บุคลากร', icon: Users },
+                    { id: 'FileText', label: 'เอกสาร', icon: FileText },
                   ].map((preset) => {
                     const PresetIcon = preset.icon;
                     const isSelected = (pageFormData.menu_icon || '') === preset.id;
@@ -244,13 +244,13 @@ export default function PageEditorModal({
                         key={preset.id || 'auto'}
                         type="button"
                         onClick={() => setPageFormData({ ...pageFormData, menu_icon: preset.id })}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
                           isSelected
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-300 shadow-xs'
                             : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-50'
                         }`}
                       >
-                        <PresetIcon className="w-3 h-3" />
+                        <PresetIcon className="w-3.5 h-3.5" />
                         <span>{preset.label}</span>
                       </button>
                     );

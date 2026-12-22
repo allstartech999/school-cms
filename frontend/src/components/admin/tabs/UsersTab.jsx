@@ -14,15 +14,9 @@ export default function UsersTab({
     <div className="space-y-4 sm:space-y-6">
       {/* Header Toolbar */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
-            <Users className="w-5 h-5 text-emerald-600" />
-            <span>จัดการผู้ใช้งานและสิทธิ์</span>
-          </h3>
-          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            จัดการบัญชีผู้ดูแลระบบและเจ้าหน้าที่สำหรับเข้าใช้งานระบบหลังบ้านของโรงเรียน
-          </p>
-        </div>
+        <p className="text-sm text-neutral-500">
+          จัดการบัญชีผู้ดูแลระบบและเจ้าหน้าที่สำหรับเข้าใช้งานระบบหลังบ้านของโรงเรียน
+        </p>
 
         <button
           onClick={onCreateUser}

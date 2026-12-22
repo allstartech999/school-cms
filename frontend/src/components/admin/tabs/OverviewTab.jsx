@@ -76,68 +76,85 @@ export default function OverviewTab({
         <AdminStatCardSkeleton count={4} />
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md transition">
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-medium text-neutral-500 truncate">ข่าวสารทั้งหมด</span>
+          <button
+            type="button"
+            onClick={() => navigateTo('posts')}
+            className="text-left bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md hover:border-emerald-300 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs sm:text-sm font-medium text-neutral-500 group-hover:text-emerald-700 transition truncate">ข่าวสารทั้งหมด</span>
               <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                 <FileText className="w-4 h-4" />
               </div>
             </div>
             <div className="mt-2 sm:mt-3 flex items-baseline gap-2">
               <span className="text-2xl sm:text-3xl font-extrabold text-neutral-900">{stats?.total_posts ?? posts.length}</span>
-              <span className="text-xs text-neutral-400">บทความ</span>
+              <span className="text-xs text-neutral-500">บทความ</span>
             </div>
             <div className="mt-2 sm:mt-3 text-xs text-neutral-600 font-medium truncate">
               เผยแพร่ {publishedPostsCount} · ร่าง {draftPostsCount}
             </div>
-          </div>
+          </button>
 
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md transition">
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-medium text-neutral-500 truncate">หน้าเพจทั้งหมด</span>
+          <button
+            type="button"
+            onClick={() => navigateTo('pages')}
+            className="text-left bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md hover:border-blue-300 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs sm:text-sm font-medium text-neutral-500 group-hover:text-blue-700 transition truncate">หน้าเพจทั้งหมด</span>
               <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                 <Files className="w-4 h-4" />
               </div>
             </div>
             <div className="mt-2 sm:mt-3 flex items-baseline gap-2">
               <span className="text-2xl sm:text-3xl font-extrabold text-neutral-900">{stats?.total_pages ?? pages.length}</span>
-              <span className="text-xs text-neutral-400">หน้า</span>
+              <span className="text-xs text-neutral-500">หน้า</span>
             </div>
             <div className="mt-2 sm:mt-3 text-xs text-neutral-600 font-medium truncate">
               เผยแพร่ {publishedPagesCount} · ร่าง {draftPagesCount}
             </div>
-          </div>
+          </button>
 
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md transition">
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-medium text-neutral-500 truncate">ข่าวล่าสุด</span>
+          <button
+            type="button"
+            onClick={() => navigateTo('media')}
+            className="text-left bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md hover:border-neutral-400 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:outline-none group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs sm:text-sm font-medium text-neutral-500 group-hover:text-neutral-900 transition truncate">คลังสื่อทั้งหมด</span>
               <div className="w-8 h-8 rounded-xl bg-neutral-100 text-neutral-600 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4" />
+                <Upload className="w-4 h-4" />
               </div>
             </div>
             <div className="mt-2 sm:mt-3 flex items-baseline gap-2">
-              <span className="text-lg sm:text-xl font-bold text-neutral-900 truncate">{latestPostDateText}</span>
+              <span className="text-2xl sm:text-3xl font-extrabold text-neutral-900">{mediaList.length}</span>
+              <span className="text-xs text-neutral-500">ไฟล์</span>
             </div>
-            <div className="mt-2 sm:mt-3 text-xs text-neutral-500 font-medium truncate">
-              คลังรูปภาพทั้งหมด {mediaList.length} ไฟล์
+            <div className="mt-2 sm:mt-3 text-xs text-neutral-600 font-medium truncate">
+              ข่าวล่าสุด: {latestPostDateText}
             </div>
-          </div>
+          </button>
 
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md transition">
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-medium text-neutral-500 truncate">ยอดเปิดอ่านรวม</span>
+          <button
+            type="button"
+            onClick={() => navigateTo('posts')}
+            className="text-left bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md hover:border-amber-300 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:outline-none group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs sm:text-sm font-medium text-neutral-500 group-hover:text-amber-700 transition truncate">ยอดเปิดอ่านรวม</span>
               <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                 <Eye className="w-4 h-4" />
               </div>
             </div>
             <div className="mt-2 sm:mt-3 flex items-baseline gap-2">
               <span className="text-2xl sm:text-3xl font-extrabold text-neutral-900">{stats?.total_views ?? 0}</span>
-              <span className="text-xs text-neutral-400">ครั้ง</span>
+              <span className="text-xs text-neutral-500">ครั้ง</span>
             </div>
             <div className="mt-2 sm:mt-3 text-xs text-amber-700 font-medium truncate">
               สถิติการเข้าชมจริง
             </div>
-          </div>
+          </button>
         </div>
       )}
 

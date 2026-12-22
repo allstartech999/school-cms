@@ -1,9 +1,47 @@
 import React from 'react';
-import { Database, FileText, Globe, Key, KeyRound, Palette, Phone, RefreshCw, Save } from 'lucide-react';
+import { Database, FileText, Globe, Key, KeyRound, Palette, Phone, RefreshCw, RotateCcw, Save } from 'lucide-react';
 import AdminImagePickerField from '../AdminImagePickerField';
 import AdminBackupCard from '../AdminBackupCard';
 import AdminUpdateCard from '../AdminUpdateCard';
 import { THEME_PRESETS, applySchoolTheme } from '../../../utils/theme';
+import ColorPicker from '../ui/ColorPicker';
+
+function StickySettingsSaveBar({ isDirty, saving, label, onReset }) {
+  return (
+    <div
+      className={`sticky bottom-3 z-20 -mx-1 px-3.5 py-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all ${
+        isDirty
+          ? 'bg-amber-50/95 backdrop-blur-sm border-amber-300 shadow-lg'
+          : 'bg-white/95 backdrop-blur-sm border-neutral-200/80 shadow-xs'
+      }`}
+    >
+      <span className={`text-xs sm:text-sm font-medium ${isDirty ? 'text-amber-900' : 'text-neutral-500'}`}>
+        {isDirty ? 'มีการเปลี่ยนแปลงที่ยังไม่บันทึก' : 'บันทึกข้อมูลล่าสุดแล้ว'}
+      </span>
+      <div className="flex items-center gap-2 justify-end">
+        {isDirty && onReset && (
+          <button
+            type="button"
+            onClick={onReset}
+            disabled={saving}
+            className="px-3.5 py-2 bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 rounded-xl text-sm font-medium flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>ยกเลิก</span>
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={saving}
+          className="flex-1 sm:flex-none px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
+        >
+          <Save className="w-4 h-4" />
+          <span>{saving ? 'กำลังบันทึก...' : label}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function SettingsTab({
   siteSettings,
@@ -31,6 +69,8 @@ export default function SettingsTab({
   handleChangePassword,
   navigateTo,
   confirm,
+  isDirty = false,
+  onResetSettings,
 }) {
           const effectiveSection =
             !isAdmin && ['seo', 'backup', 'update'].includes(settingsSection)
@@ -42,8 +82,7 @@ export default function SettingsTab({
               {/* Section: Identity & Contact */}
               {effectiveSection === 'identity' && (
                 <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
-                  <h3 className="text-base font-bold text-neutral-900 mb-1">ข้อมูลพื้นฐานและการติดต่อโรงเรียน</h3>
-                  <p className="text-xs sm:text-sm text-neutral-500 mb-5">ชื่อโรงเรียน สังกัด โลโก้ ที่อยู่ และช่องทางติดต่อที่แสดงบนหน้าเว็บไซต์</p>
+                  <p className="text-sm text-neutral-500 mb-5">ชื่อโรงเรียน สังกัด โลโก้ ที่อยู่ และช่องทางติดต่อที่แสดงบนหน้าเว็บไซต์</p>
 
                   {siteSettings ? (
                     <form onSubmit={handleSaveSiteSettings} className="space-y-5 text-sm">
@@ -54,7 +93,7 @@ export default function SettingsTab({
                             type="text"
                             value={siteSettings.school_name || ''}
                             onChange={(e) => setSiteSettingsState({ ...siteSettings, school_name: e.target.value })}
-                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                           />
                         </div>
 
@@ -64,7 +103,7 @@ export default function SettingsTab({
                             type="text"
                             value={siteSettings.school_name_en || ''}
                             onChange={(e) => setSiteSettingsState({ ...siteSettings, school_name_en: e.target.value })}
-                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                           />
                         </div>
 
@@ -75,7 +114,7 @@ export default function SettingsTab({
                             value={siteSettings.school_short_name || ''}
                             placeholder="เช่น ส.ก., ร.ร.ต."
                             onChange={(e) => setSiteSettingsState({ ...siteSettings, school_short_name: e.target.value })}
-                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                           />
                         </div>
 
@@ -86,7 +125,7 @@ export default function SettingsTab({
                             value={siteSettings.school_subtitle_short || ''}
                             placeholder="เช่น สพม. / สพป. / อำเภอ"
                             onChange={(e) => setSiteSettingsState({ ...siteSettings, school_subtitle_short: e.target.value })}
-                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                           />
                         </div>
                       </div>
@@ -97,7 +136,7 @@ export default function SettingsTab({
                           type="text"
                           value={siteSettings.school_subtitle || ''}
                           onChange={(e) => setSiteSettingsState({ ...siteSettings, school_subtitle: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                          className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                         />
                       </div>
 
@@ -107,7 +146,7 @@ export default function SettingsTab({
                           type="text"
                           value={siteSettings.school_motto || ''}
                           onChange={(e) => setSiteSettingsState({ ...siteSettings, school_motto: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                          className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                         />
                       </div>
 
@@ -117,7 +156,7 @@ export default function SettingsTab({
                           rows={2}
                           value={siteSettings.school_vision || ''}
                           onChange={(e) => setSiteSettingsState({ ...siteSettings, school_vision: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
+                          className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none resize-none"
                         />
                       </div>
 
@@ -147,18 +186,18 @@ export default function SettingsTab({
                       <div className="pt-4 border-t border-neutral-200/80 space-y-3.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <h4 className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
-                              <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                            <h4 className="text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+                              <Phone className="w-4 h-4 text-emerald-600" />
                               <span>ข้อมูลการติดต่อและที่ตั้งโรงเรียน</span>
                             </h4>
-                            <p className="text-[11px] text-neutral-500 mt-0.5">
+                            <p className="text-xs text-neutral-500 mt-0.5">
                               แสดงในหน้าติดต่อเรา ส่วนท้ายเว็บไซต์ และแผนที่นำทาง
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => navigateTo('school_data', 'map')}
-                            className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold transition cursor-pointer shrink-0"
+                            className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition cursor-pointer shrink-0"
                           >
                             จัดการแผนที่โรงเรียน 3D →
                           </button>
@@ -171,18 +210,18 @@ export default function SettingsTab({
                             value={siteSettings.school_address || ''}
                             placeholder="เลขที่ ... ตำบล ... อำเภอ ... จังหวัด ..."
                             onChange={(e) => setSiteSettingsState({ ...siteSettings, school_address: e.target.value })}
-                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
+                            className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none resize-none"
                           />
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                           <div>
                             <label className="block font-semibold text-neutral-700 mb-1">หมายเหตุที่อยู่ (ไม่บังคับ)</label>
                             <input
                               type="text"
                               value={siteSettings.school_address_note || ''}
                               onChange={(e) => setSiteSettingsState({ ...siteSettings, school_address_note: e.target.value })}
-                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                              className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                             />
                           </div>
                           <div>
@@ -192,12 +231,12 @@ export default function SettingsTab({
                               value={siteSettings.school_campus_label || ''}
                               placeholder="เช่น พื้นที่ 32 ไร่"
                               onChange={(e) => setSiteSettingsState({ ...siteSettings, school_campus_label: e.target.value })}
-                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                              className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                             />
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                           <div>
                             <label className="block font-semibold text-neutral-700 mb-1">หมายเลขโทรศัพท์</label>
                             <input
@@ -205,7 +244,7 @@ export default function SettingsTab({
                               value={siteSettings.school_phone || ''}
                               placeholder="0-xxxx-xxxx"
                               onChange={(e) => setSiteSettingsState({ ...siteSettings, school_phone: e.target.value })}
-                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                              className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                             />
                           </div>
                           <div>
@@ -215,12 +254,12 @@ export default function SettingsTab({
                               value={siteSettings.school_email || ''}
                               placeholder="contact@myschool.ac.th"
                               onChange={(e) => setSiteSettingsState({ ...siteSettings, school_email: e.target.value })}
-                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                              className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                             />
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                           <div>
                             <label className="block font-semibold text-neutral-700 mb-1">เว็บไซต์ทางการ</label>
                             <input
@@ -228,7 +267,7 @@ export default function SettingsTab({
                               value={siteSettings.school_website || ''}
                               placeholder="https://www.myschool.ac.th"
                               onChange={(e) => setSiteSettingsState({ ...siteSettings, school_website: e.target.value })}
-                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                              className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                             />
                           </div>
                           <div>
@@ -238,7 +277,7 @@ export default function SettingsTab({
                               value={siteSettings.school_office_hours || ''}
                               placeholder="จันทร์ – ศุกร์: 08:30 – 16:30 น."
                               onChange={(e) => setSiteSettingsState({ ...siteSettings, school_office_hours: e.target.value })}
-                              className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                              className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                             />
                           </div>
                         </div>
@@ -250,7 +289,7 @@ export default function SettingsTab({
                             value={siteSettings.school_map_query || ''}
                             placeholder="เช่น ชื่อโรงเรียน อำเภอ จังหวัด"
                             onChange={(e) => setSiteSettingsState({ ...siteSettings, school_map_query: e.target.value })}
-                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                           />
                         </div>
 
@@ -260,24 +299,20 @@ export default function SettingsTab({
                             rows={2}
                             value={siteSettings.school_directions || ''}
                             onChange={(e) => setSiteSettingsState({ ...siteSettings, school_directions: e.target.value })}
-                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
+                            className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none resize-none"
                           />
                         </div>
                       </div>
 
-                      <div className="flex justify-end pt-2 border-t border-neutral-100">
-                        <button
-                          type="submit"
-                          disabled={savingSettings}
-                          className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
-                        >
-                          <Save className="w-3.5 h-3.5" />
-                          <span>{savingSettings ? 'กำลังบันทึก...' : 'บันทึกข้อมูลโรงเรียน'}</span>
-                        </button>
-                      </div>
+                      <StickySettingsSaveBar
+                        isDirty={isDirty}
+                        saving={savingSettings}
+                        label="บันทึกข้อมูลโรงเรียน"
+                        onReset={onResetSettings}
+                      />
                     </form>
                   ) : (
-                    <div className="text-center py-8 text-xs text-neutral-400">กำลังโหลด...</div>
+                    <div className="text-center py-8 text-sm text-neutral-400">กำลังโหลด...</div>
                   )}
                 </div>
               )}
@@ -285,11 +320,7 @@ export default function SettingsTab({
               {/* Section: School Color Theme */}
               {effectiveSection === 'theme' && (
                 <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
-                  <h3 className="text-base font-bold text-neutral-900 mb-1 flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-emerald-600" />
-                    <span>สีประจำโรงเรียน & ธีมเว็บไซต์</span>
-                  </h3>
-                  <p className="text-xs sm:text-sm text-neutral-500 mb-5">
+                  <p className="text-sm text-neutral-500 mb-5">
                     คลิกเลือกชุดสีเพื่อดูตัวอย่างทันที แล้วกด “บันทึกสีและธีม” เพื่อใช้งานกับผู้เข้าชมทุกคน
                   </p>
 
@@ -353,111 +384,65 @@ export default function SettingsTab({
                           />
                           <span className="font-semibold text-neutral-700">เลือกสีประจำโรงเรียนเอง</span>
                         </label>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <span className="text-[11px] text-neutral-500">สีหลัก</span>
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="color"
-                                value={/^#[0-9a-fA-F]{6}$/.test(siteSettings.theme_primary_color || '') ? siteSettings.theme_primary_color : '#059669'}
-                                onChange={(e) => {
-                                  const val = e.target.value.toUpperCase();
-                                  const sec = siteSettings.theme_secondary_color || val;
-                                  setSiteSettingsState({
-                                    ...siteSettings,
-                                    theme_preset: 'custom',
-                                    theme_primary_color: val,
-                                  });
-                                  applySchoolTheme({ preset: 'custom', primaryColor: val, secondaryColor: sec }, { persist: false });
-                                }}
-                                className="w-10 h-9 rounded-lg border border-neutral-200 cursor-pointer bg-white"
-                              />
-                              <input
-                                type="text"
-                                value={siteSettings.theme_primary_color || '#059669'}
-                                placeholder="#059669"
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  setSiteSettingsState({
-                                    ...siteSettings,
-                                    theme_preset: 'custom',
-                                    theme_primary_color: val,
-                                  });
-                                  if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
-                                    applySchoolTheme(
-                                      {
-                                        preset: 'custom',
-                                        primaryColor: val.trim(),
-                                        secondaryColor: siteSettings.theme_secondary_color || val.trim(),
-                                      },
-                                      { persist: false }
-                                    );
-                                  }
-                                }}
-                                className="flex-1 py-2 px-2.5 bg-white rounded-lg border border-neutral-200 text-xs font-mono outline-none focus:border-emerald-500"
-                              />
-                            </div>
-                          </div>
-                          <div className="space-y-1">
-                            <span className="text-[11px] text-neutral-500">สีรอง</span>
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="color"
-                                value={/^#[0-9a-fA-F]{6}$/.test(siteSettings.theme_secondary_color || '') ? siteSettings.theme_secondary_color : '#0D9488'}
-                                onChange={(e) => {
-                                  const val = e.target.value.toUpperCase();
-                                  const pri = siteSettings.theme_primary_color || val;
-                                  setSiteSettingsState({
-                                    ...siteSettings,
-                                    theme_preset: 'custom',
-                                    theme_secondary_color: val,
-                                  });
-                                  applySchoolTheme({ preset: 'custom', primaryColor: pri, secondaryColor: val }, { persist: false });
-                                }}
-                                className="w-10 h-9 rounded-lg border border-neutral-200 cursor-pointer bg-white"
-                              />
-                              <input
-                                type="text"
-                                value={siteSettings.theme_secondary_color || '#0D9488'}
-                                placeholder="#0D9488"
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  setSiteSettingsState({
-                                    ...siteSettings,
-                                    theme_preset: 'custom',
-                                    theme_secondary_color: val,
-                                  });
-                                  if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
-                                    applySchoolTheme(
-                                      {
-                                        preset: 'custom',
-                                        primaryColor: siteSettings.theme_primary_color || val.trim(),
-                                        secondaryColor: val.trim(),
-                                      },
-                                      { persist: false }
-                                    );
-                                  }
-                                }}
-                                className="flex-1 py-2 px-2.5 bg-white rounded-lg border border-neutral-200 text-xs font-mono outline-none focus:border-emerald-500"
-                              />
-                            </div>
-                          </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <ColorPicker
+                            id="theme-primary-color"
+                            label="สีหลัก"
+                            value={siteSettings.theme_primary_color || '#059669'}
+                            fallback="#059669"
+                            onChange={(val) => {
+                              setSiteSettingsState({
+                                ...siteSettings,
+                                theme_preset: 'custom',
+                                theme_primary_color: val,
+                              });
+                              if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+                                applySchoolTheme(
+                                  {
+                                    preset: 'custom',
+                                    primaryColor: val.trim(),
+                                    secondaryColor: siteSettings.theme_secondary_color || val.trim(),
+                                  },
+                                  { persist: false }
+                                );
+                              }
+                            }}
+                          />
+                          <ColorPicker
+                            id="theme-secondary-color"
+                            label="สีรอง"
+                            value={siteSettings.theme_secondary_color || '#0D9488'}
+                            fallback="#0D9488"
+                            onChange={(val) => {
+                              setSiteSettingsState({
+                                ...siteSettings,
+                                theme_preset: 'custom',
+                                theme_secondary_color: val,
+                              });
+                              if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+                                applySchoolTheme(
+                                  {
+                                    preset: 'custom',
+                                    primaryColor: siteSettings.theme_primary_color || val.trim(),
+                                    secondaryColor: val.trim(),
+                                  },
+                                  { persist: false }
+                                );
+                              }
+                            }}
+                          />
                         </div>
                       </div>
 
-                      <div className="flex justify-end pt-2 border-t border-neutral-100">
-                        <button
-                          type="submit"
-                          disabled={savingSettings}
-                          className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
-                        >
-                          <Save className="w-3.5 h-3.5" />
-                          <span>{savingSettings ? 'กำลังบันทึก...' : 'บันทึกสีและธีม'}</span>
-                        </button>
-                      </div>
+                      <StickySettingsSaveBar
+                        isDirty={isDirty}
+                        saving={savingSettings}
+                        label="บันทึกสีและธีม"
+                        onReset={onResetSettings}
+                      />
                     </form>
                   ) : (
-                    <div className="text-center py-8 text-xs text-neutral-400">กำลังโหลด...</div>
+                    <div className="text-center py-8 text-sm text-neutral-400">กำลังโหลด...</div>
                   )}
                 </div>
               )}
@@ -465,46 +450,45 @@ export default function SettingsTab({
               {/* Section: SEO & Social Sharing (Admin Only) */}
               {effectiveSection === 'seo' && isAdmin && (
                 <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
-                  <h3 className="text-base font-bold text-neutral-900 mb-1 flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-emerald-600" />
-                    <span>การค้นหาบน Google และการแชร์บนโซเชียล</span>
-                  </h3>
-                  <p className="text-xs sm:text-sm text-neutral-500 mb-5">
+                  <p className="text-sm text-neutral-500 mb-5">
                     ปรับแต่งข้อความและรูปตัวอย่างที่จะแสดงเมื่อค้นหาใน Google หรือแชร์ลิงก์ผ่าน Facebook, LINE
                   </p>
 
                   {siteSettings ? (
                     <form onSubmit={handleSaveSiteSettings} className="space-y-4 text-sm">
                       <div>
-                        <label className="block font-semibold text-neutral-700 mb-1">ชื่อเว็บไซต์ที่แสดงบน Google และโซเชียล</label>
+                        <label htmlFor="seo-title" className="block font-semibold text-neutral-700 mb-1">ชื่อเว็บไซต์ที่แสดงบน Google และโซเชียล</label>
                         <input
+                          id="seo-title"
                           type="text"
                           value={siteSettings.seo_title || ''}
                           placeholder="เช่น โรงเรียนตัวอย่าง – เว็บไซต์สถานศึกษา"
                           onChange={(e) => setSiteSettingsState({ ...siteSettings, seo_title: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                          className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                         />
                       </div>
 
                       <div>
-                        <label className="block font-semibold text-neutral-700 mb-1">คำอธิบายเว็บไซต์แบบย่อ</label>
+                        <label htmlFor="seo-description" className="block font-semibold text-neutral-700 mb-1">คำอธิบายเว็บไซต์แบบย่อ</label>
                         <textarea
+                          id="seo-description"
                           rows={2}
                           value={siteSettings.seo_description || ''}
                           placeholder="คำอธิบายสั้นๆ แนะนำโรงเรียน จะแสดงใต้ชื่อเว็บในหน้าค้นหา Google"
                           onChange={(e) => setSiteSettingsState({ ...siteSettings, seo_description: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none resize-none"
+                          className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none resize-none"
                         />
                       </div>
 
                       <div>
-                        <label className="block font-semibold text-neutral-700 mb-1">คำค้นหาหลัก (คั่นด้วยเครื่องหมายจุลภาค)</label>
+                        <label htmlFor="seo-keywords" className="block font-semibold text-neutral-700 mb-1">คำค้นหาหลัก (คั่นด้วยเครื่องหมายจุลภาค)</label>
                         <input
+                          id="seo-keywords"
                           type="text"
                           value={siteSettings.seo_keywords || ''}
                           placeholder="เช่น โรงเรียน, ข่าวสารการศึกษา, รับสมัครนักเรียน"
                           onChange={(e) => setSiteSettingsState({ ...siteSettings, seo_keywords: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                          className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                         />
                       </div>
 
@@ -527,11 +511,11 @@ export default function SettingsTab({
                           value={siteSettings.google_site_verification || ''}
                           placeholder="วางรหัสยืนยันจาก Google Search Console"
                           onChange={(e) => setSiteSettingsState({ ...siteSettings, google_site_verification: e.target.value })}
-                          className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                          className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                         />
                       </div>
 
-                      <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600">
+                      <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
                         <span className="font-medium text-neutral-700">ลิงก์สำหรับระบบค้นหา (Google):</span>
                         <div className="flex items-center gap-3">
                           <a
@@ -540,7 +524,7 @@ export default function SettingsTab({
                             rel="noreferrer"
                             className="text-emerald-700 hover:text-emerald-800 underline inline-flex items-center gap-1 font-semibold"
                           >
-                            <FileText className="w-3 h-3" />
+                            <FileText className="w-3.5 h-3.5" />
                             <span>แผนผังเว็บ (sitemap.xml)</span>
                           </a>
                           <a
@@ -549,25 +533,21 @@ export default function SettingsTab({
                             rel="noreferrer"
                             className="text-emerald-700 hover:text-emerald-800 underline inline-flex items-center gap-1 font-semibold"
                           >
-                            <FileText className="w-3 h-3" />
+                            <FileText className="w-3.5 h-3.5" />
                             <span>สิทธิ์การเข้าเก็บข้อมูล (robots.txt)</span>
                           </a>
                         </div>
                       </div>
 
-                      <div className="flex justify-end pt-2 border-t border-neutral-100">
-                        <button
-                          type="submit"
-                          disabled={savingSettings}
-                          className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
-                        >
-                          <Save className="w-3.5 h-3.5" />
-                          <span>{savingSettings ? 'กำลังบันทึก...' : 'บันทึกการค้นหาและแชร์'}</span>
-                        </button>
-                      </div>
+                      <StickySettingsSaveBar
+                        isDirty={isDirty}
+                        saving={savingSettings}
+                        label="บันทึกการค้นหาและแชร์"
+                        onReset={onResetSettings}
+                      />
                     </form>
                   ) : (
-                    <div className="text-center py-8 text-xs text-neutral-400">กำลังโหลด...</div>
+                    <div className="text-center py-8 text-sm text-neutral-400">กำลังโหลด...</div>
                   )}
                 </div>
               )}
@@ -602,47 +582,44 @@ export default function SettingsTab({
               {/* Section: My Account / Change Password */}
               {effectiveSection === 'account' && (
                 <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs max-w-xl">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Key className="w-4 h-4 text-emerald-600" />
-                    <h3 className="text-base font-bold text-neutral-900">
-                      เปลี่ยนรหัสผ่านของฉัน
-                    </h3>
-                  </div>
-                  <p className="text-xs sm:text-sm text-neutral-500 mb-5">
+                  <p className="text-sm text-neutral-500 mb-5">
                     บัญชี: <span className="font-semibold text-neutral-700">{currentUser?.name || currentUser?.username || 'ผู้ดูแลระบบ'}</span> — เพื่อความปลอดภัย แนะนำให้เปลี่ยนรหัสผ่านเป็นประจำ
                   </p>
 
-                  <form onSubmit={handleChangePassword} className="space-y-3.5 text-sm">
+                  <form onSubmit={handleChangePassword} className="space-y-4 text-sm">
                     <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">รหัสผ่านปัจจุบัน</label>
+                      <label htmlFor="account-old-password" className="block font-semibold text-neutral-700 mb-1">รหัสผ่านปัจจุบัน</label>
                       <input
+                        id="account-old-password"
                         type="password"
                         value={oldPassword}
                         onChange={(e) => setOldPassword(e.target.value)}
                         placeholder="กรอกรหัสผ่านปัจจุบัน..."
-                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
+                      <label htmlFor="account-new-password" className="block font-semibold text-neutral-700 mb-1">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
                       <input
+                        id="account-new-password"
                         type="password"
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="กรอกรหัสผ่านใหม่..."
-                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-neutral-700 mb-1">ยืนยันรหัสผ่านใหม่</label>
+                      <label htmlFor="account-confirm-password" className="block font-semibold text-neutral-700 mb-1">ยืนยันรหัสผ่านใหม่</label>
                       <input
+                        id="account-confirm-password"
                         type="password"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="กรอกรหัสผ่านใหม่อีกครั้ง..."
-                        className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                        className="w-full py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                       />
                     </div>
 
@@ -650,9 +627,9 @@ export default function SettingsTab({
                       <button
                         type="submit"
                         disabled={passwordLoading}
-                        className="w-full sm:w-auto px-5 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
+                        className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
                       >
-                        <Key className="w-3.5 h-3.5" />
+                        <Key className="w-4 h-4" />
                         <span>{passwordLoading ? 'กำลังเปลี่ยนรหัสผ่าน...' : 'บันทึกรหัสผ่านใหม่'}</span>
                       </button>
                     </div>

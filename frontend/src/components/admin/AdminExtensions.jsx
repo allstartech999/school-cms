@@ -44,6 +44,7 @@ import {
   fetchGoogleDriveOAuthURL,
   disconnectGoogleDrive
 } from '../../api';
+import { useConfirmDialog } from './ui/ConfirmDialog';
 
 // Icon resolver helper
 function renderExtensionIcon(iconName, className = "w-6 h-6") {
@@ -80,6 +81,7 @@ function renderExtensionIcon(iconName, className = "w-6 h-6") {
 }
 
 export default function AdminExtensions({ token, showNotification }) {
+  const { confirm, confirmDialog } = useConfirmDialog();
   const [extensions, setExtensions] = useState([]);
   const [activeStorageEngine, setActiveStorageEngine] = useState('storage-local');
   const [loading, setLoading] = useState(true);
@@ -173,12 +175,17 @@ export default function AdminExtensions({ token, showNotification }) {
   // Handle Uninstall
   const handleUninstall = async (ext) => {
     if (ext.id === 'storage-local') {
-      showNotification('Local Disk Storage เป็นระบบจัดเก็บหลักของระบบ ไม่สามารถถอนการติดตั้งได้', 'error');
+      showNotification('พื้นที่จัดเก็บภายในเครื่องเป็นระบบจัดเก็บหลัก ไม่สามารถถอนการติดตั้งได้', 'error');
       return;
     }
-    if (!window.confirm(`คุณแน่ใจหรือไม่ว่าต้องการถอนการติดตั้งส่วนเสริม "${ext.name}"?`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'ยืนยันการถอนการติดตั้งส่วนเสริม',
+      message: `คุณแน่ใจหรือไม่ว่าต้องการถอนการติดตั้งส่วนเสริม "${ext.name}"?`,
+      confirmLabel: 'ถอนการติดตั้ง',
+      cancelLabel: 'ยกเลิก',
+      tone: 'danger',
+    });
+    if (!ok) return;
 
     try {
       setItemLoading(ext.id, true);
@@ -320,9 +327,14 @@ export default function AdminExtensions({ token, showNotification }) {
 
   const handleDisconnectGoogleDrive = async () => {
     const targetExtId = configModalExt?.id || 'storage-filo';
-    if (!window.confirm('คุณต้องการยกเลิกการเชื่อมต่อบัญชี Google Drive นี้หรือไม่? ระบบจะสลับกลับไปใช้ Local Storage ชั่วคราว')) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'ยกเลิกการเชื่อมต่อ Google Drive',
+      message: 'คุณต้องการยกเลิกการเชื่อมต่อบัญชี Google Drive นี้หรือไม่?\nระบบจะสลับกลับไปใช้พื้นที่จัดเก็บภายในเครื่องชั่วคราว',
+      confirmLabel: 'ยกเลิกการเชื่อมต่อ',
+      cancelLabel: 'คงการเชื่อมต่อไว้',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       setDisconnectingGoogle(true);
       const res = await disconnectGoogleDrive(targetExtId, token);
@@ -443,6 +455,7 @@ export default function AdminExtensions({ token, showNotification }) {
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
       {/* Top Banner: Active File Storage Engine Status */}
       <div className="bg-gradient-to-r from-neutral-900 via-neutral-800 to-neutral-900 border border-neutral-700/60 rounded-2xl p-5 sm:p-6 text-white shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

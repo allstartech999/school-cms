@@ -3,7 +3,7 @@ import { Download, Upload, Database, Loader2, X, CheckCircle2, AlertTriangle } f
 import { exportSchoolBackup, importSchoolBackup } from '../../api';
 import { applySchoolTheme } from '../../utils/theme';
 
-export default function AdminBackupCard({ token, showNotification, onBackupImported }) {
+export default function AdminBackupCard({ token, showNotification, onBackupImported, confirm }) {
   const fileRef = useRef(null);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -48,12 +48,12 @@ export default function AdminBackupCard({ token, showNotification, onBackupImpor
       try {
         const obj = JSON.parse(String(reader.result || ''));
         if (!obj || obj.schema_version !== '1.0') {
-          throw new Error('เวอร์ชันไฟล์สำรองไม่รองรับ (ต้องเป็น schema_version 1.0)');
+          throw new Error('ไฟล์สำรองนี้ไม่รองรับหรือมาจากเวอร์ชันที่เก่าเกินไป');
         }
         setParsedBundle(obj);
         setSelectedFileName(file.name);
       } catch (err) {
-        setParseError(err.message || 'ไม่สามารถอ่านไฟล์ JSON ได้');
+        setParseError(err.message || 'ไม่สามารถอ่านไฟล์สำรองได้ กรุณาเลือกไฟล์ที่ดาวน์โหลดจากระบบนี้');
       }
     };
     reader.onerror = () => {
@@ -70,11 +70,18 @@ export default function AdminBackupCard({ token, showNotification, onBackupImpor
 
   const handleImport = async () => {
     if (!parsedBundle) return;
-    if (
-      mode === 'replace' &&
-      !window.confirm('โหมดแทนที่ทั้งหมดจะลบข่าวสารและหน้าเพจเดิมทั้งหมดแล้วแทนที่ด้วยข้อมูลในไฟล์สำรอง ต้องการดำเนินการต่อหรือไม่?')
-    ) {
-      return;
+    if (mode === 'replace') {
+      const msg = 'การแทนที่ทั้งหมดจะลบข่าวสารและหน้าเพจเดิมทั้งหมดแล้วนำข้อมูลจากไฟล์สำรองมาแทนที่ (บัญชีผู้ใช้จะยังอยู่) ต้องการดำเนินการต่อหรือไม่?';
+      const ok = confirm
+        ? await confirm({
+            title: 'ยืนยันการแทนที่ข้อมูลเดิมทั้งหมด',
+            message: msg,
+            confirmLabel: 'แทนที่ข้อมูลทั้งหมด',
+            cancelLabel: 'ยกเลิก',
+            tone: 'danger',
+          })
+        : window.confirm(msg);
+      if (!ok) return;
     }
 
     setImporting(true);
@@ -103,7 +110,7 @@ export default function AdminBackupCard({ token, showNotification, onBackupImpor
   };
 
   return (
-    <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs space-y-4 text-xs">
+    <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs space-y-4 text-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
@@ -130,7 +137,7 @@ export default function AdminBackupCard({ token, showNotification, onBackupImpor
           className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 disabled:opacity-50"
         >
           {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-          <span>{exporting ? 'กำลังส่งออก...' : 'ดาวน์โหลดไฟล์สำรอง (.json)'}</span>
+          <span>{exporting ? 'กำลังเตรียมไฟล์...' : 'ดาวน์โหลดไฟล์สำรอง'}</span>
         </button>
       </div>
 
@@ -151,7 +158,7 @@ export default function AdminBackupCard({ token, showNotification, onBackupImpor
             className="px-3 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>เลือกไฟล์ .json</span>
+            <span>เลือกไฟล์สำรอง</span>
           </button>
         </div>
 
@@ -198,17 +205,17 @@ export default function AdminBackupCard({ token, showNotification, onBackupImpor
               ))}
             </div>
 
-            <div className="space-y-1.5 text-[11px]">
+            <div className="space-y-2 text-xs sm:text-sm">
               <label className="flex items-start gap-2 cursor-pointer">
                 <input
                   type="radio"
                   name="backup-mode"
                   checked={mode === 'merge'}
                   onChange={() => setMode('merge')}
-                  className="mt-0.5"
+                  className="mt-1"
                 />
                 <span>
-                  <strong className="text-neutral-800">ผสานข้อมูล (Merge — แนะนำ)</strong> — อัปเดตการตั้งค่าและเพิ่ม/อัปเดตตาม Slug โดยไม่ลบรายการอื่น
+                  <strong className="text-neutral-800">รวมเข้ากับข้อมูลเดิม (แนะนำ)</strong> — อัปเดตการตั้งค่าและเพิ่มรายการใหม่ โดยไม่ลบข้อมูลเดิมที่มีอยู่
                 </span>
               </label>
               <label className="flex items-start gap-2 cursor-pointer">
@@ -217,10 +224,10 @@ export default function AdminBackupCard({ token, showNotification, onBackupImpor
                   name="backup-mode"
                   checked={mode === 'replace'}
                   onChange={() => setMode('replace')}
-                  className="mt-0.5"
+                  className="mt-1"
                 />
                 <span>
-                  <strong className="text-red-700">แทนที่ทั้งหมด (Replace)</strong> — ลบข่าวสารและหน้าเพจเดิมทั้งหมดแล้วแทนที่ด้วยข้อมูลจากไฟล์สำรอง (คงบัญชีผู้ใช้ไว้)
+                  <strong className="text-red-700">แทนที่ข้อมูลเดิมทั้งหมด</strong> — ลบข่าวสารและหน้าเพจเดิมทั้งหมดแล้วแทนที่ด้วยข้อมูลจากไฟล์สำรอง (คงบัญชีผู้ใช้ไว้)
                 </span>
               </label>
             </div>

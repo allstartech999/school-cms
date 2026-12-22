@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import Modal from '../ui/Modal';
 import VisualBlockEditor from '../VisualBlockEditor';
+import AdminImagePickerField from '../AdminImagePickerField';
 
 export default function PostEditorModal({
   postModalOpen,
@@ -99,21 +100,17 @@ export default function PostEditorModal({
             </div>
 
             <div>
-              <label className="block font-semibold text-neutral-800 mb-1.5">รูปภาพหน้าปก</label>
-              <div className="flex gap-2.5">
-                <input
-                  type="text"
-                  value={postFormData.image_url}
-                  onChange={(e) => setPostFormData({ ...postFormData, image_url: e.target.value })}
-                  placeholder="วางลิงก์รูปภาพ หรือคัดลอกจากคลังสื่อ"
-                  className="flex-1 py-2.5 px-3.5 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
-                />
-                {postFormData.image_url && (
-                  <div className="w-12 h-10 rounded-xl border border-neutral-200 overflow-hidden bg-neutral-100 shrink-0">
-                    <img src={postFormData.image_url} alt="" className="w-full h-full object-cover" />
-                  </div>
-                )}
-              </div>
+              <AdminImagePickerField
+                label="รูปภาพหน้าปกข่าว"
+                value={postFormData.image_url}
+                onChange={(url) => setPostFormData({ ...postFormData, image_url: url })}
+                placeholder="เลือกรูปจากคลังภาพ อัปโหลดใหม่ หรือวางลิงก์รูปภาพ"
+                previewShape="banner"
+                token={token}
+                mediaList={mediaList}
+                onMediaUploaded={handleMediaUploadedFromField}
+                showNotification={showNotification}
+              />
             </div>
 
             <div>

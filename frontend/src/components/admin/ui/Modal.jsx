@@ -29,6 +29,36 @@ export default function Modal({
       if (e.key === 'Escape' && onClose) {
         e.stopPropagation();
         onClose();
+        return;
+      }
+      if (e.key === 'Tab' && containerRef.current) {
+        const focusableEls = Array.from(
+          containerRef.current.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+
+        if (focusableEls.length === 0) {
+          e.preventDefault();
+          containerRef.current.focus();
+          return;
+        }
+
+        const first = focusableEls[0];
+        const last = focusableEls[focusableEls.length - 1];
+        const active = document.activeElement;
+
+        if (e.shiftKey) {
+          if (active === first || active === containerRef.current || !containerRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (active === last || !containerRef.current.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);

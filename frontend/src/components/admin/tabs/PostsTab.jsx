@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit,
+  ExternalLink,
   Eye,
   Image as ImageIcon,
   Plus,
@@ -253,6 +254,16 @@ export default function PostsTab({
                         </td>
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
+                            <a
+                              href={`#post/${post.id}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-600 transition cursor-pointer"
+                              title="เปิดดูหน้าข่าว"
+                              aria-label={`เปิดดูข่าว ${post.title}`}
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
                             <button
                               onClick={() => handleOpenEditPost(post)}
                               className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition cursor-pointer"
@@ -343,6 +354,16 @@ export default function PostsTab({
                       </div>
 
                       <div className="flex items-center gap-1.5">
+                        <a
+                          href={`#post/${post.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-600 transition cursor-pointer"
+                          title="เปิดดูหน้าข่าว"
+                          aria-label={`เปิดดูข่าว ${post.title}`}
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
                         <button
                           onClick={() => handleOpenEditPost(post)}
                           className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-medium text-xs flex items-center gap-1 transition cursor-pointer"

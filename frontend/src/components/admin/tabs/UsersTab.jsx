@@ -47,7 +47,7 @@ export default function UsersTab({
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto hidden md:block">
             <table className="w-full text-left text-sm">
               <thead className="bg-neutral-50/70 border-b border-neutral-200/80 text-neutral-600 text-xs">
                 <tr>
@@ -150,6 +150,81 @@ export default function UsersTab({
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Card List View */}
+          <div className="divide-y divide-neutral-100 md:hidden">
+            {users.map((u) => (
+              <div key={u.id} className="p-3.5 hover:bg-neutral-50/60 transition space-y-2.5">
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm shrink-0">
+                      {u.name ? u.name.charAt(0).toUpperCase() : 'U'}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-neutral-900 truncate">{u.name}</div>
+                      <div className="text-xs text-neutral-500 font-mono truncate">@{u.username}</div>
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${
+                      u.role === 'admin'
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        : u.role === 'editor'
+                        ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                        : 'bg-purple-100 text-purple-800 border border-purple-200'
+                    }`}
+                  >
+                    <Shield className="w-3 h-3" />
+                    <span>
+                      {u.role === 'admin'
+                        ? 'ผู้ดูแลระบบ'
+                        : u.role === 'editor'
+                        ? 'ผู้แก้ไขข่าว'
+                        : 'คุณครู/เจ้าหน้าที่'}
+                    </span>
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between pt-1.5 border-t border-neutral-100 text-xs">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {u.username === 'admin' && (
+                      <span className="px-2 py-0.5 bg-amber-50 text-amber-800 border border-amber-200/80 rounded font-semibold">
+                        ผู้ดูแลหลัก
+                      </span>
+                    )}
+                    {u.id === currentUser?.id && (
+                      <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded font-semibold">
+                        คุณ
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => onEditUser(u)}
+                      className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-medium flex items-center gap-1 transition cursor-pointer"
+                    >
+                      <Edit className="w-3.5 h-3.5" />
+                      <span>แก้ไข</span>
+                    </button>
+                    {u.username !== 'admin' && u.id !== currentUser?.id && (
+                      <button
+                        onClick={() => onDeleteUser(u)}
+                        className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-medium flex items-center gap-1 transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>ลบ</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+            {users.length === 0 && (
+              <div className="py-8 text-center text-neutral-400 text-sm">
+                ยังไม่มีผู้ใช้งานในระบบ
+              </div>
+            )}
           </div>
         </div>
       )}

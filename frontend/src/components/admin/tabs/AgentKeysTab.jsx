@@ -1,17 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Bot, Check, Copy, Edit, Plus, Power, Shield, Trash2 } from 'lucide-react';
 import { Skeleton } from '../../skeleton';
 
 export default function AgentKeysTab({
   loading,
   agentKeys,
-  copiedKey,
   onCopyToClipboard,
   onCreateKey,
   onEditKey,
   onToggleKey,
   onDeleteKey,
 }) {
+  const [copiedId, setCopiedId] = useState(null);
+
+  const handleCopy = (keyObj) => {
+    onCopyToClipboard(keyObj.key);
+    setCopiedId(keyObj.id);
+    setTimeout(() => setCopiedId((prev) => (prev === keyObj.id ? null : prev)), 2000);
+  };
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header Toolbar */}
@@ -147,11 +153,11 @@ export default function AgentKeysTab({
                   {k.key}
                 </div>
                 <button
-                  onClick={() => onCopyToClipboard(k.key)}
+                  onClick={() => handleCopy(k)}
                   className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center gap-1.5 cursor-pointer transition self-end xs:self-auto shrink-0 text-xs"
                 >
-                  {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>คัดลอก</span>
+                  {copiedId === k.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedId === k.id ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
                 </button>
               </div>
 

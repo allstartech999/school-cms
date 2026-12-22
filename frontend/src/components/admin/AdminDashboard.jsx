@@ -472,11 +472,11 @@ export default function AdminDashboard({
     try {
       const [statsData, postsData, categoriesData, pagesData, menuData, mediaData, homeData, settingsData, usersData, keysData, gdriveStatusData] = await Promise.all([
         fetchAdminStats(token).catch(err => { if (err.status === 401) sessionExpired = true; return null; }),
-        fetchPosts({ limit: 100 }).catch(() => []),
+        fetchPosts({ limit: 500 }, token).catch(() => []),
         fetchCategories().catch(() => []),
         fetchPages().catch(() => []),
         fetchMenu().catch(() => []),
-        fetchMedia(100).catch(() => []),
+        fetchMedia(200).catch(() => []),
         fetchHomepageConfig().catch(() => null),
         fetchSiteSettings().catch(() => null),
         fetchUsers(token).catch(err => { if (err.status === 401) sessionExpired = true; return []; }),
@@ -704,7 +704,7 @@ export default function AdminDashboard({
       }
       postInitialSnapshotRef.current = '';
       setPostModalOpen(false);
-      const updatedPosts = await fetchPosts({ limit: 100 });
+      const updatedPosts = await fetchPosts({ limit: 500 }, token);
       setPosts(updatedPosts);
       const updatedStats = await fetchAdminStats(token);
       setStats(updatedStats);
@@ -1831,6 +1831,24 @@ export default function AdminDashboard({
 
             {/* Main Container */}
             <main className="flex-1 min-w-0 max-w-6xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 pb-24 md:pb-8">
+        {(() => {
+          const activeGroup = navGroups.find((g) => g.items.some((i) => i.active));
+          const activeItem = activeGroup?.items.find((i) => i.active);
+          const isAccountPage = activeTab === 'settings' && settingsSection === 'account';
+          const pageTitle = isAccountPage ? 'เปลี่ยนรหัสผ่านของฉัน' : activeItem?.label;
+          const groupTitle = isAccountPage ? 'บัญชีผู้ใช้' : activeGroup?.label;
+          if (!pageTitle) return null;
+          return (
+            <div className="mb-4 sm:mb-5">
+              {groupTitle && (
+                <p className="text-xs font-medium text-neutral-500 mb-0.5">{groupTitle}</p>
+              )}
+              <h1 className="text-lg sm:text-xl font-bold text-neutral-900 tracking-tight">
+                {pageTitle}
+              </h1>
+            </div>
+          );
+        })()}
         {/* Google Drive Token / Connection Alert Banner */}
         {driveStatus?.enabled && driveStatus?.needs_reconnect && (
           <div className="mb-4 sm:mb-6 p-4 rounded-2xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
@@ -1945,6 +1963,7 @@ export default function AdminDashboard({
         {activeTab === 'media' && (
           <MediaTab
             loading={loading}
+            isAdmin={isAdmin}
             mediaList={mediaList}
             uploadFile={uploadFile}
             setUploadFile={setUploadFile}
@@ -2046,6 +2065,7 @@ export default function AdminDashboard({
             passwordLoading={passwordLoading}
             handleChangePassword={handleChangePassword}
             navigateTo={navigateTo}
+            confirm={confirm}
           />
         )}
             </main>

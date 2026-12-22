@@ -41,6 +41,7 @@ export default function AdminUpdateCard({
   showNotification,
   updateInfo: initialUpdateInfo,
   onUpdateInfoChange,
+  confirm,
 }) {
   const [info, setInfo] = useState(initialUpdateInfo || null);
   const [checking, setChecking] = useState(false);
@@ -49,6 +50,7 @@ export default function AdminUpdateCard({
   const [statusMsg, setStatusMsg] = useState('');
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
+  const [showTechDetails, setShowTechDetails] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
@@ -107,7 +109,7 @@ export default function AdminUpdateCard({
         setRestarting(false);
         setUpdating(false);
         setStatusMsg(
-          'เซิร์ฟเวอร์ยังไม่ตอบกลับ หากไม่ได้ใช้ systemd/supervisor กรุณาเริ่มโปรแกรม ./school-cms ใหม่อีกครั้ง'
+          'ระบบยังไม่กลับมาทำงาน กรุณารอสักครู่แล้วรีเฟรชหน้าเว็บ หรือแจ้งผู้ดูแลระบบของโรงเรียน'
         );
       }
     }, 1500);
@@ -116,12 +118,19 @@ export default function AdminUpdateCard({
   const handleApplyUpdate = async () => {
     if (!info?.can_self_update) return;
     const isWatchtower = info?.update_strategy === 'watchtower';
-    const confirmText = isWatchtower
+    const message = isWatchtower
       ? `ต้องการอัปเดตระบบเป็นเวอร์ชัน ${info.latest_version} ตอนนี้หรือไม่?\n\n` +
-        'ระบบจะสำรองข้อมูลให้อัตโนมัติ จากนั้นจะอัปเดตและรีสตาร์ตระบบ (อาจใช้เวลา 30-90 วินาที แล้วหน้าเว็บจะโหลดใหม่ให้เอง)'
+        'ระบบจะสำรองข้อมูลให้อัตโนมัติ จากนั้นจะอัปเดตและเริ่มทำงานใหม่ (อาจใช้เวลา 30-90 วินาที แล้วหน้าเว็บจะโหลดใหม่ให้เอง)'
       : `ต้องการอัปเดตระบบจาก ${info.current_version} เป็น ${info.latest_version} ตอนนี้หรือไม่?\n\n` +
-        'ระบบจะสำรองข้อมูลให้อัตโนมัติ จากนั้นจะอัปเดตและรีสตาร์ตระบบ';
-    const ok = window.confirm(confirmText);
+        'ระบบจะสำรองข้อมูลให้อัตโนมัติ จากนั้นจะอัปเดตและเริ่มทำงานใหม่';
+    const ok = confirm
+      ? await confirm({
+          title: 'ยืนยันการอัปเดตระบบ',
+          message,
+          confirmLabel: 'อัปเดตตอนนี้',
+          cancelLabel: 'ยกเลิก',
+        })
+      : window.confirm(message);
     if (!ok) return;
 
     setUpdating(true);
@@ -169,14 +178,14 @@ export default function AdminUpdateCard({
 
   if (info?.managed) {
     return (
-      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs space-y-3 text-xs">
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs space-y-3 text-sm">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-neutral-900">อัปเดตระบบ (System Update)</h3>
-            <p className="text-[11px] text-neutral-500">เวอร์ชันปัจจุบัน: {info.current_version}</p>
+            <h3 className="text-base font-bold text-neutral-900">อัปเดตระบบ</h3>
+            <p className="text-xs text-neutral-500">เวอร์ชันปัจจุบัน: {info.current_version}</p>
           </div>
         </div>
         <p className="text-neutral-600">
@@ -187,16 +196,16 @@ export default function AdminUpdateCard({
   }
 
   return (
-    <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs space-y-4 text-xs">
+    <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs space-y-4 text-sm">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-neutral-900">อัปเดตระบบ (System Update)</h3>
-            <p className="text-[11px] text-neutral-500">
+            <h3 className="text-base font-bold text-neutral-900">อัปเดตระบบ</h3>
+            <p className="text-xs sm:text-sm text-neutral-500">
               ตรวจสอบและอัปเดตระบบให้เป็นเวอร์ชันล่าสุด
             </p>
           </div>
@@ -273,11 +282,11 @@ export default function AdminUpdateCard({
           <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-neutral-500" />
           <div className="space-y-1">
             <p className="font-semibold">
-              กำลังใช้งานในโหมดพัฒนา (dev)
+              กำลังใช้งานในโหมดทดสอบ
               {info.latest_version ? ` — เวอร์ชันล่าสุดคือ ${info.latest_version}` : ''}
             </p>
-            <p className="text-[11px] text-neutral-500">
-              ระบบจะไม่อัปเดตอัตโนมัติขณะใช้งานในโหมดพัฒนา
+            <p className="text-xs text-neutral-500">
+              ระบบจะไม่อัปเดตอัตโนมัติขณะใช้งานในโหมดทดสอบ
             </p>
           </div>
         </div>
@@ -329,7 +338,7 @@ export default function AdminUpdateCard({
                 onClick={() => setShowNotes((v) => !v)}
                 className="text-[11px] font-semibold text-neutral-700 hover:text-neutral-900 underline cursor-pointer"
               >
-                {showNotes ? 'ซ่อนบันทึกการเปลี่ยนแปลง (Changelog)' : 'ดูบันทึกการเปลี่ยนแปลง (Changelog)'}
+                {showNotes ? 'ซ่อนรายการปรับปรุงในเวอร์ชันนี้' : 'ดูรายการปรับปรุงในเวอร์ชันนี้'}
               </button>
               {showNotes && (
                 <pre className="mt-2 p-3 rounded-xl bg-white border border-amber-200/80 text-[11px] text-neutral-700 whitespace-pre-wrap font-sans max-h-56 overflow-y-auto">
@@ -361,23 +370,31 @@ export default function AdminUpdateCard({
             </div>
           ) : isDocker ? (
             <div className="space-y-2 pt-1">
-              <p className="text-[11px] text-neutral-700 font-medium">
-                {info.cannot_update_note || 'รันคำสั่งต่อไปนี้บนเซิร์ฟเวอร์เพื่ออัปเดต Docker Container:'}
+              <p className="text-xs text-neutral-700 font-medium">
+                {info.cannot_update_note || 'กรุณาแจ้งผู้ดูแลระบบของโรงเรียนให้ดำเนินการอัปเดตเวอร์ชันใหม่'}
               </p>
-              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-neutral-900 text-neutral-100 font-mono text-[11px] overflow-x-auto">
-                <code className="flex-1 whitespace-nowrap">{info.docker_update_cmd}</code>
-                <button
-                  type="button"
-                  onClick={() => handleCopyCommand(info.docker_update_cmd)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-neutral-700 hover:bg-neutral-600 text-white font-sans shrink-0 cursor-pointer"
-                >
-                  {copiedCmd ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                  {copiedCmd ? 'คัดลอกแล้ว' : 'คัดลอก'}
-                </button>
-              </div>
-              <p className="text-[11px] text-neutral-600">
-                Image: <code className="font-mono">{info.docker_image}</code> (หรือถ้า build จากซอร์สโค้ด ใช้ <code className="font-mono">git pull</code> แล้วเติม <code className="font-mono">--build</code>)
-              </p>
+              <button
+                type="button"
+                onClick={() => setShowTechDetails((v) => !v)}
+                className="text-xs font-semibold text-neutral-600 hover:text-neutral-900 underline cursor-pointer"
+              >
+                {showTechDetails ? 'ซ่อนข้อมูลสำหรับผู้ดูแลเซิร์ฟเวอร์' : 'ดูขั้นตอนสำหรับผู้ดูแลเซิร์ฟเวอร์'}
+              </button>
+              {showTechDetails && (
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center gap-2 p-2.5 rounded-xl bg-neutral-900 text-neutral-100 font-mono text-xs overflow-x-auto">
+                    <code className="flex-1 whitespace-nowrap">{info.docker_update_cmd}</code>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCommand(info.docker_update_cmd)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-neutral-700 hover:bg-neutral-600 text-white font-sans shrink-0 cursor-pointer"
+                    >
+                      {copiedCmd ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedCmd ? 'คัดลอกแล้ว' : 'คัดลอก'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             info.cannot_update_note && (

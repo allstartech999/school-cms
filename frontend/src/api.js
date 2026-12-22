@@ -14,10 +14,11 @@ export function authHeaders(token) {
   return t ? { 'X-Admin-Token': t, 'Authorization': `Bearer ${t}` } : {};
 }
 
-export async function fetchPosts(params = {}) {
+export async function fetchPosts(params = {}, token = null) {
   const query = new URLSearchParams(params).toString();
   const url = query ? `${API_BASE}/posts?${query}` : `${API_BASE}/posts`;
-  const res = await fetch(url);
+  const headers = token ? authHeaders(token) : undefined;
+  const res = await fetch(url, headers ? { headers } : undefined);
   if (!res.ok) throw new Error('Failed to fetch posts');
   return res.json();
 }
@@ -113,8 +114,11 @@ export async function fetchAdminStats(token) {
   return res.json();
 }
 
-export async function fetchMedia(limit = 60) {
-  const res = await fetch(`${API_BASE}/media?limit=${limit}`);
+export async function fetchMedia(limit = 60, offset = 0, q = '') {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (offset > 0) params.set('offset', String(offset));
+  if (q) params.set('q', q);
+  const res = await fetch(`${API_BASE}/media?${params.toString()}`);
   if (!res.ok) throw new Error('Failed to fetch media');
   return res.json();
 }

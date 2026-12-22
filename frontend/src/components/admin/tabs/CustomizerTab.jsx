@@ -10,11 +10,11 @@ export default function CustomizerTab({
 }) {
   return (
           <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs max-w-3xl w-full">
-            <h3 className="text-sm font-bold text-neutral-900 mb-1">ปรับแต่งหน้าแรกเว็บไซต์</h3>
-            <p className="text-xs text-neutral-500 mb-5 sm:mb-6">แก้ไขหัวข้อหลัก ข้อความแนะนำ ปุ่มทางลัด และเลือกเปิด/ปิดแต่ละส่วนของหน้าแรก</p>
+            <h3 className="text-base font-bold text-neutral-900 mb-1">ปรับแต่งหน้าแรกเว็บไซต์</h3>
+            <p className="text-xs sm:text-sm text-neutral-500 mb-5 sm:mb-6">แก้ไขหัวข้อหลัก ข้อความแนะนำ ปุ่มทางลัด และเลือกเปิด/ปิดแต่ละส่วนของหน้าแรก</p>
 
             {homepageConfig ? (
-              <form onSubmit={handleSaveHomepageConfig} className="space-y-4 sm:space-y-5 text-xs">
+              <form onSubmit={handleSaveHomepageConfig} className="space-y-4 sm:space-y-5 text-sm">
                 {/* Hero Settings */}
                 <div className="p-3.5 sm:p-4 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-3">
                   <h4 className="font-bold text-neutral-800 text-xs">ส่วนแบนเนอร์หลักด้านบน</h4>
@@ -264,17 +264,17 @@ export default function CustomizerTab({
                 <div className="p-3.5 sm:p-4 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-2.5">
                   <h4 className="font-bold text-neutral-800 text-xs mb-2">เปิด/ปิด ส่วนประกอบหน้าแรก</h4>
                   {[
-                    { key: 'show_ticker', label: 'แสดงแถบประกาศด่วน (Announcement Ticker)' },
-                    { key: 'show_slider', label: 'แสดงแบนเนอร์สไลด์ภาพกิจกรรม (Hero Slider)' },
-                    { key: 'show_eservices', label: 'แสดงระบบบริการออนไลน์ (E-Services Portal)' },
-                    { key: 'show_recent_news', label: 'แสดงข่าวสารและกิจกรรมล่าสุด (Recent News)' },
-                    { key: 'show_documents', label: 'แสดงโซนเอกสารและประกาศ / คำสั่งราชการ (Documents & Orders)', defaultTrue: true },
-                    { key: 'show_pride', label: 'แสดงโซนผลงานและความภาคภูมิใจ (Pride & Awards)', defaultTrue: true },
-                    { key: 'show_gallery', label: 'แสดงโซนภาพกิจกรรม (Activity Gallery)', defaultTrue: true },
-                    { key: 'show_learning_areas', label: 'แสดงทางลัด 8 กลุ่มสาระการเรียนรู้ (Learning Areas)', defaultTrue: true },
-                    { key: 'show_director', label: 'แสดงส่วนแนะนำผู้บริหารหน้าแรก (Director Showcase)', defaultTrue: true },
-                    { key: 'show_campus_explorer', label: 'แสดงแผนที่สำรวจพื้นที่โรงเรียน (Campus Explorer)', defaultTrue: false },
-                    { key: 'show_trending', label: 'แสดงข่าวยอดนิยม (Trending News)' }
+                    { key: 'show_ticker', label: 'แสดงแถบประกาศด่วน' },
+                    { key: 'show_slider', label: 'แสดงแบนเนอร์สไลด์ภาพกิจกรรม' },
+                    { key: 'show_eservices', label: 'แสดงระบบบริการออนไลน์' },
+                    { key: 'show_recent_news', label: 'แสดงข่าวสารและกิจกรรมล่าสุด' },
+                    { key: 'show_documents', label: 'แสดงโซนเอกสารและประกาศ / คำสั่งราชการ', defaultTrue: true },
+                    { key: 'show_pride', label: 'แสดงโซนผลงานและความภาคภูมิใจ', defaultTrue: true },
+                    { key: 'show_gallery', label: 'แสดงโซนภาพกิจกรรม', defaultTrue: true },
+                    { key: 'show_learning_areas', label: 'แสดงทางลัด 8 กลุ่มสาระการเรียนรู้', defaultTrue: true },
+                    { key: 'show_director', label: 'แสดงส่วนแนะนำผู้บริหารหน้าแรก', defaultTrue: true },
+                    { key: 'show_campus_explorer', label: 'แสดงแผนที่สำรวจพื้นที่โรงเรียน', defaultTrue: false },
+                    { key: 'show_trending', label: 'แสดงข่าวยอดนิยม' }
                   ].map((item) => (
                     <label key={item.key} className="flex items-center gap-2.5 cursor-pointer py-0.5">
                       <input

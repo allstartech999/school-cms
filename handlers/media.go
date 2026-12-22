@@ -513,13 +513,26 @@ func AgentFetchMedia(w http.ResponseWriter, r *http.Request) {
 func ListMedia(w http.ResponseWriter, r *http.Request) {
 	limit := 50
 	if lStr := r.URL.Query().Get("limit"); lStr != "" {
-		if l, err := strconv.Atoi(lStr); err == nil && l > 0 && l <= 100 {
+		if l, err := strconv.Atoi(lStr); err == nil && l > 0 && l <= 200 {
 			limit = l
 		}
 	}
 
+	offset := 0
+	if oStr := r.URL.Query().Get("offset"); oStr != "" {
+		if o, err := strconv.Atoi(oStr); err == nil && o >= 0 {
+			offset = o
+		}
+	}
+
+	query := db.DB.Model(&models.Media{})
+	if q := strings.TrimSpace(r.URL.Query().Get("q")); q != "" {
+		like := "%" + q + "%"
+		query = query.Where("original_name LIKE ? OR alt_text LIKE ?", like, like)
+	}
+
 	var media []models.Media
-	if err := db.DB.Order("created_at DESC").Limit(limit).Find(&media).Error; err != nil {
+	if err := query.Order("created_at DESC").Offset(offset).Limit(limit).Find(&media).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to query media: "+err.Error())
 		return
 	}

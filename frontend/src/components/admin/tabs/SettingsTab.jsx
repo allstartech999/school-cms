@@ -9,7 +9,6 @@ export default function SettingsTab({
   siteSettings,
   setSiteSettingsState,
   settingsSection,
-  setSettingsSection,
   isAdmin,
   savingSettings,
   handleSaveSiteSettings,
@@ -31,20 +30,8 @@ export default function SettingsTab({
   passwordLoading,
   handleChangePassword,
   navigateTo,
+  confirm,
 }) {
-  const settingsTabs = [
-            { id: 'identity', label: 'ข้อมูลพื้นฐาน & ติดต่อ', icon: Phone },
-            { id: 'theme', label: 'สีและธีม', icon: Palette },
-            ...(isAdmin
-              ? [
-                  { id: 'seo', label: 'การค้นหาและแชร์', icon: Globe },
-                  { id: 'backup', label: 'สำรองข้อมูล', icon: Database },
-                  { id: 'update', label: 'อัปเดตระบบ', icon: RefreshCw },
-                ]
-              : []),
-            { id: 'account', label: 'เปลี่ยนรหัสผ่าน', icon: KeyRound },
-          ];
-
           const effectiveSection =
             !isAdmin && ['seo', 'backup', 'update'].includes(settingsSection)
               ? 'identity'
@@ -52,37 +39,14 @@ export default function SettingsTab({
 
           return (
             <div className="space-y-4 sm:space-y-5 max-w-4xl">
-              {/* Sub-tab Strip */}
-              <div className="bg-white rounded-2xl p-2 border border-neutral-200/80 shadow-xs flex flex-wrap gap-1.5">
-                {settingsTabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const active = effectiveSection === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setSettingsSection(tab.id)}
-                      className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                        active
-                          ? 'bg-neutral-900 text-white shadow-xs'
-                          : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
               {/* Section: Identity & Contact */}
               {effectiveSection === 'identity' && (
                 <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
-                  <h3 className="text-sm sm:text-base font-bold text-neutral-900 mb-1">ข้อมูลพื้นฐานและการติดต่อโรงเรียน</h3>
-                  <p className="text-xs text-neutral-500 mb-5">ชื่อโรงเรียน สังกัด โลโก้ ที่อยู่ และช่องทางติดต่อที่แสดงบนหน้าเว็บไซต์</p>
+                  <h3 className="text-base font-bold text-neutral-900 mb-1">ข้อมูลพื้นฐานและการติดต่อโรงเรียน</h3>
+                  <p className="text-xs sm:text-sm text-neutral-500 mb-5">ชื่อโรงเรียน สังกัด โลโก้ ที่อยู่ และช่องทางติดต่อที่แสดงบนหน้าเว็บไซต์</p>
 
                   {siteSettings ? (
-                    <form onSubmit={handleSaveSiteSettings} className="space-y-5 text-xs">
+                    <form onSubmit={handleSaveSiteSettings} className="space-y-5 text-sm">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
                           <label className="block font-semibold text-neutral-700 mb-1">ชื่อโรงเรียน (ภาษาไทย)</label>
@@ -321,16 +285,16 @@ export default function SettingsTab({
               {/* Section: School Color Theme */}
               {effectiveSection === 'theme' && (
                 <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
-                  <h3 className="text-sm sm:text-base font-bold text-neutral-900 mb-1 flex items-center gap-2">
+                  <h3 className="text-base font-bold text-neutral-900 mb-1 flex items-center gap-2">
                     <Palette className="w-4 h-4 text-emerald-600" />
                     <span>สีประจำโรงเรียน & ธีมเว็บไซต์</span>
                   </h3>
-                  <p className="text-xs text-neutral-500 mb-5">
+                  <p className="text-xs sm:text-sm text-neutral-500 mb-5">
                     คลิกเลือกชุดสีเพื่อดูตัวอย่างทันที แล้วกด “บันทึกสีและธีม” เพื่อใช้งานกับผู้เข้าชมทุกคน
                   </p>
 
                   {siteSettings ? (
-                    <form onSubmit={handleSaveSiteSettings} className="space-y-4 text-xs">
+                    <form onSubmit={handleSaveSiteSettings} className="space-y-4 text-sm">
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         {THEME_PRESETS.map((preset) => {
                           const active = (siteSettings.theme_preset || 'emerald') === preset.id;
@@ -501,16 +465,16 @@ export default function SettingsTab({
               {/* Section: SEO & Social Sharing (Admin Only) */}
               {effectiveSection === 'seo' && isAdmin && (
                 <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
-                  <h3 className="text-sm sm:text-base font-bold text-neutral-900 mb-1 flex items-center gap-2">
+                  <h3 className="text-base font-bold text-neutral-900 mb-1 flex items-center gap-2">
                     <Globe className="w-4 h-4 text-emerald-600" />
                     <span>การค้นหาบน Google และการแชร์บนโซเชียล</span>
                   </h3>
-                  <p className="text-xs text-neutral-500 mb-5">
+                  <p className="text-xs sm:text-sm text-neutral-500 mb-5">
                     ปรับแต่งข้อความและรูปตัวอย่างที่จะแสดงเมื่อค้นหาใน Google หรือแชร์ลิงก์ผ่าน Facebook, LINE
                   </p>
 
                   {siteSettings ? (
-                    <form onSubmit={handleSaveSiteSettings} className="space-y-4 text-xs">
+                    <form onSubmit={handleSaveSiteSettings} className="space-y-4 text-sm">
                       <div>
                         <label className="block font-semibold text-neutral-700 mb-1">ชื่อเว็บไซต์ที่แสดงบน Google และโซเชียล</label>
                         <input
@@ -613,6 +577,7 @@ export default function SettingsTab({
                 <AdminBackupCard
                   token={token}
                   showNotification={showNotification}
+                  confirm={confirm}
                   onBackupImported={(saved) => {
                     if (saved) {
                       setSiteSettingsState(saved);
@@ -628,6 +593,7 @@ export default function SettingsTab({
                 <AdminUpdateCard
                   token={token}
                   showNotification={showNotification}
+                  confirm={confirm}
                   updateInfo={updateInfo}
                   onUpdateInfoChange={setUpdateInfo}
                 />
@@ -638,15 +604,15 @@ export default function SettingsTab({
                 <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs max-w-xl">
                   <div className="flex items-center gap-2 mb-1">
                     <Key className="w-4 h-4 text-emerald-600" />
-                    <h3 className="text-sm sm:text-base font-bold text-neutral-900">
+                    <h3 className="text-base font-bold text-neutral-900">
                       เปลี่ยนรหัสผ่านของฉัน
                     </h3>
                   </div>
-                  <p className="text-xs text-neutral-500 mb-5">
+                  <p className="text-xs sm:text-sm text-neutral-500 mb-5">
                     บัญชี: <span className="font-semibold text-neutral-700">{currentUser?.name || currentUser?.username || 'ผู้ดูแลระบบ'}</span> — เพื่อความปลอดภัย แนะนำให้เปลี่ยนรหัสผ่านเป็นประจำ
                   </p>
 
-                  <form onSubmit={handleChangePassword} className="space-y-3.5 text-xs">
+                  <form onSubmit={handleChangePassword} className="space-y-3.5 text-sm">
                     <div>
                       <label className="block font-semibold text-neutral-700 mb-1">รหัสผ่านปัจจุบัน</label>
                       <input

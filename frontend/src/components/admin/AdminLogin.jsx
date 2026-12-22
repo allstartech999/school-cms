@@ -26,7 +26,7 @@ export default function AdminLogin({ onLoginSuccess, onClose, schoolInfo }) {
     try {
       const res = await adminLogin(password, username.trim());
       if (!res.token) {
-        throw new Error('ไม่ได้รับ Token ยืนยันตัวตนจากเซิร์ฟเวอร์');
+        throw new Error('เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
       }
       const token = res.token;
       localStorage.setItem('school_admin_token', token);
@@ -68,8 +68,8 @@ export default function AdminLogin({ onLoginSuccess, onClose, schoolInfo }) {
               <ShieldCheck className="w-8 h-8 sm:w-9 sm:h-9 text-emerald-200" />
             </div>
             <h2 className="text-lg sm:text-xl font-bold tracking-tight">เข้าสู่ระบบผู้ดูแลระบบ</h2>
-            <p className="text-emerald-100/80 text-[11px] sm:text-xs mt-1">
-              {schoolInfo?.school_name || 'School CMS'} Admin Portal
+            <p className="text-emerald-100/80 text-xs mt-1">
+              ระบบจัดการเว็บไซต์ {schoolInfo?.school_name || 'โรงเรียน'}
             </p>
           </div>
         </div>
@@ -120,6 +120,7 @@ export default function AdminLogin({ onLoginSuccess, onClose, schoolInfo }) {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
                 className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-neutral-400 hover:text-neutral-600 cursor-pointer"
                 tabIndex={-1}
               >

@@ -39,6 +39,12 @@
   - Include unsaved-change guards and sticky save bars on long settings/customizer forms (reverting live theme previews if navigating away without saving).
   - Use canonical app routes (`/posts/:id`, `/pages/:slug`) rather than legacy hash links (`#post/`, `#page/`).
 
+## 🧩 Visual Blocks & Frontend Commits
+- **Prefer Composable Sub-Blocks:** Build page sections in `frontend/src/components/blocks/` and `VisualBlockEditor.jsx` as small, independent sub-blocks with editable labels, reorderable items, and toggleable sub-elements instead of monolithic all-in-one blocks with hardcoded content.
+- **Backward-Compatible Splits:** When splitting a legacy monolithic block (e.g., `school_basic_info` → `school_identity_header`, `school_emblems`, `school_identity_table`, `school_service_area`), keep the legacy block as a thin wrapper composing the new sub-blocks and provide a one-click split button in `VisualBlockEditor.jsx` via `commit(next)` so Undo/Redo works.
+- **Dynamic Color Swatches vs. Theme Chrome:** General `emerald-*` Tailwind classes automatically map to the active school theme via `--color-emerald-*` (`frontend/src/utils/theme.js`). However, school-identity color swatch previews must store configurable hex arrays edited with `<ColorPicker />`, never hardcoded `bg-emerald-600`/`bg-white` bars.
+- **Frontend Commits Include `dist/`:** When committing `frontend/src/` changes in this repo, run `cd frontend && npm run build` and include the updated `dist/` bundle in the same commit (since Go embeds `dist/`). Check `git status` to avoid staging unrelated working-tree modifications.
+
 ## 📦 Releases & Self-Updater
 - **Default Branch:** `master` (GitHub Actions in `.github/workflows/docker-publish.yml` triggers on `[main, master]` and tags `v*`).
 - **Tag Release:** `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z` publishes multi-arch GHCR Docker images (`linux/amd64`, `linux/arm64`) and native CGO (`libwebp`) single binaries for `linux/amd64`, `linux/arm64`, and `windows/amd64` with `checksums.txt`.

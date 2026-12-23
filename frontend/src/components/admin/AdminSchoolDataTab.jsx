@@ -123,7 +123,7 @@ export default function AdminSchoolDataTab({
             }`}
           >
             <MapPin className="w-3.5 h-3.5" />
-            <span>แผนที่โรงเรียน 3D</span>
+            <span>แผนที่โรงเรียน</span>
           </button>
         </div>
       </div>

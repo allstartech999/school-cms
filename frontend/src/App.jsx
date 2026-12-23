@@ -1563,6 +1563,8 @@ export default function App() {
                   schoolName={siteSettings?.school_name || 'สถานศึกษา'}
                   campusLabel={siteSettings?.school_campus_label || 'Interactive Campus'}
                   locationLabel={siteSettings?.school_address || ''}
+                  siteSettings={siteSettings}
+                  campusMap={schoolProfile?.campusMap || null}
                 />
               )}
 

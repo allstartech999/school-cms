@@ -438,6 +438,7 @@ export default function SchoolMapBlock(props) {
           <div className={selectedSvgItem ? 'lg:col-span-9' : 'lg:col-span-12'}>
             <SvgCampusMapView
               plan={activePlan}
+              fallbackLogoUrl={siteSettings?.logo_url || ''}
               selectedId={selectedId}
               onSelectItem={(it) => setSelectedId(it.id)}
             />

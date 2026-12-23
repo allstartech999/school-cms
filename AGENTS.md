@@ -30,7 +30,9 @@
 - **Color Pickers (Canva-style Dropdown):** Use the reusable `ColorPicker` component (`frontend/src/components/admin/ui/ColorPicker.jsx`) instead of native `<input type="color">`. Keep it collapsed as a compact dropdown trigger showing only the current color swatch and hex code until clicked; expand the 2D saturation/brightness pad, hue slider, shade strip, and hex input inside a popover that closes on outside click, `Esc`, or Done.
 - **Admin UI Consistency & Safety:**
   - Use `useConfirmDialog()` instead of native `window.confirm()`. It returns `{ confirm, confirmDialog }` (always render `{confirmDialog}` in JSX) and accepts `{ title, message, confirmLabel, cancelLabel, tone: 'primary' | 'danger' }` — do not guess names like `ConfirmDialogElement`, `confirmText`, or `danger`, or `await confirm(...)` will hang silently with no modal.
-  - For interactive SVG canvases using `PointerEvent`, guard `e.pointerType === 'mouse' && e.button !== 0`, read `e.target?.closest?.(...)` before `setPointerCapture`, and always clean up pointer state via `releasePointerCapture` and `onLostPointerCapture`.
+  - Keep `Modal` scroll locking compensating for scrollbar width (`paddingRight`) with ref counting so opening popups never shifts the page horizontally.
+  - Keep `ColorPicker` popovers positioned `fixed` and clamped to viewport bounds so they are never clipped inside `overflow-y-auto` sidebars.
+  - For interactive SVG canvases: guard `e.pointerType === 'mouse' && e.button !== 0`, read `e.target?.closest?.(...)` before `setPointerCapture`, clean up via `releasePointerCapture` and `onLostPointerCapture`, use a fixed canvas frame (never dynamic `aspectRatio` tied to item bounds), and attach `wheel` zoom listeners natively with `{ passive: false }` so zooming does not scroll the page.
   - Use `text-sm` for Thai form labels, inputs, and primary buttons (avoid `text-[11px]` for primary content).
   - Avoid duplicate card headings (`<h3>`) that repeat the top `<h1>` rendered by `AdminDashboard`.
   - Pair form `<label htmlFor>` with input `id`, and mask API keys/secrets by default with a reveal toggle.
@@ -42,3 +44,7 @@
 - **Tag Release:** `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z` publishes multi-arch GHCR Docker images (`linux/amd64`, `linux/arm64`) and native CGO (`libwebp`) single binaries for `linux/amd64`, `linux/arm64`, and `windows/amd64` with `checksums.txt`.
 - **Cross-Platform Restart:** Keep OS-specific restart logic split (`handlers/updater_unix.go` uses `SIGTERM`; `handlers/updater_windows.go` uses `os.Exit(0)`).
 - **GitLab Mirror:** GitLab ignores `.github/workflows/`; updates and Docker images are served from GitHub (`allstartech999/school-cms`).
+
+## 💾 Storage & Multi-School Assets
+- **Pluggable Storage Extensions:** Media uploads go through `storage.GetActiveProvider()` (`storage/storage.go`), which supports `storage-local`, `storage-r2`, `storage-s3`, `storage-minio`, `storage-filo` (API microservice or Google Drive OAuth returning `https://lh3.googleusercontent.com/d/<fileID>`), and `storage-google-drive`. Always check `settings.active_storage_extension`, the `extensions` table (`category = 'storage'`), and `FORCE_FILO_STORAGE` before diagnosing where uploads are stored.
+- **Multi-School Hygiene:** Keep `frontend/public/images/` strictly limited to generic `placeholder-*.svg` files. Do not commit or hardcode single-school assets (e.g., school logos/banners) in `public/` or component defaults; upload them into the `media` library via the active storage provider and reference them via `siteSettings`.

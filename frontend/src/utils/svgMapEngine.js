@@ -880,19 +880,41 @@ export function buildCleanSvgString(items, viewBox) {
     `<defs>${getSvgDefsMarkup()}</defs>${itemsMarkup}${labelsMarkup}</svg>`;
 }
 
-export function exportSvgPlanToPng(items, fileName = 'แผนผังโรงเรียน') {
+export function exportSvgPlanToPng(items, fileName = 'แผนผังโรงเรียน', options = {}) {
   return new Promise((resolve, reject) => {
-    const xml = buildCleanSvgString(items, getFitBox(items));
+    const isoScene = options?.isoScene || null;
+    let xml;
+    let outW = SVG_MAP_BASE.w * 2;
+    let outH = SVG_MAP_BASE.h * 2;
+
+    if (isoScene && isoScene.viewBox && isoScene.bodyMarkup != null) {
+      const vb = isoScene.viewBox;
+      const ratio = vb.h > 0 ? vb.w / vb.h : 1.5;
+      const maxDim = 1800;
+      if (ratio >= 1) {
+        outW = maxDim;
+        outH = Math.max(1, Math.round(maxDim / ratio));
+      } else {
+        outH = maxDim;
+        outW = Math.max(1, Math.round(maxDim * ratio));
+      }
+      xml =
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${outW}" height="${outH}">` +
+        `<defs>${getSvgDefsMarkup()}</defs>${isoScene.bodyMarkup}</svg>`;
+    } else {
+      xml = buildCleanSvgString(items, getFitBox(items));
+    }
+
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       const cv = document.createElement('canvas');
-      cv.width = SVG_MAP_BASE.w * 2;
-      cv.height = SVG_MAP_BASE.h * 2;
+      cv.width = outW;
+      cv.height = outH;
       const ctx = cv.getContext('2d');
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.drawImage(img, 0, 0);
+      ctx.drawImage(img, 0, 0, outW, outH);
       const a = document.createElement('a');
       a.download = `${String(fileName || 'แผนผังโรงเรียน').replace(/[\\/:*?"<>|]/g, '_')}.png`;
       a.href = cv.toDataURL('image/png');
@@ -904,18 +926,21 @@ export function exportSvgPlanToPng(items, fileName = 'แผนผังโร�
   });
 }
 
-export function printSvgPlanA4(plan, fallbackLogoUrl = '') {
+export function printSvgPlanA4(plan, fallbackLogoUrl = '', options = {}) {
   const settings = plan?.settings || {};
   const items = plan?.items || [];
   const legend = buildLegendGroups(items);
   const used = {};
   items.forEach((it) => { used[it.type] = true; });
   const symbols = SYMBOL_LEGEND_ROWS.filter((r) => used[r[0]] || r[0] === 'gable' || r[0] === 'roof');
-  const tb = getTightBox(items);
-  const compassAngle = getCompassAngle(items, settings.compassAngle);
+  const isoScene = options?.isoScene || null;
+  const isoAngle = Number(options?.isoAngle) || 0;
+  const compassAngle = getCompassAngle(items, settings.compassAngle) + (isoScene ? isoAngle : 0);
   const logoSrc = driveImgUrl(settings.logoUrl || fallbackLogoUrl || '');
-  const svgMarkup = buildCleanSvgString(items, tb)
-    .replace(`width="${SVG_MAP_BASE.w * 2}" height="${SVG_MAP_BASE.h * 2}"`, 'style="width:100%;height:100%;display:block"');
+  const svgMarkup = isoScene && isoScene.viewBox && isoScene.bodyMarkup != null
+    ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${isoScene.viewBox.x} ${isoScene.viewBox.y} ${isoScene.viewBox.w} ${isoScene.viewBox.h}" style="width:100%;height:100%;display:block"><defs>${getSvgDefsMarkup()}</defs>${isoScene.bodyMarkup}</svg>`
+    : buildCleanSvgString(items, getTightBox(items))
+        .replace(`width="${SVG_MAP_BASE.w * 2}" height="${SVG_MAP_BASE.h * 2}"`, 'style="width:100%;height:100%;display:block"');
 
   const html = `<!DOCTYPE html>
 <html lang="th">

@@ -51,7 +51,7 @@ export default function AdminSchoolMapManager({
     () => ({
       schoolName: siteSettings?.school_name || '',
       office: siteSettings?.school_affiliation || '',
-      logoUrl: siteSettings?.school_logo || '',
+      logoUrl: siteSettings?.logo_url || '',
       director: '',
     }),
     [siteSettings]

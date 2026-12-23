@@ -542,7 +542,7 @@ const SCHOOL_DATA_LINKS = {
   school_basic_info: { section: 'profile', label: 'แก้ไขตรา/เอกลักษณ์/คำขวัญโรงเรียน' },
   school_history: { section: 'profile', label: 'แก้ไขประวัติโรงเรียน' },
   school_personnel: { section: 'personnel', label: 'แก้ไขโครงสร้างและบุคลากร' },
-  school_map: { section: 'map', label: 'แก้ไขแผนที่โรงเรียน 3D' },
+  school_map: { section: 'map', label: 'แก้ไขแผนที่โรงเรียน' },
 };
 
 export default function VisualBlockEditor({
@@ -1742,7 +1742,7 @@ export default function VisualBlockEditor({
             </div>
             <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70 text-[11px] text-emerald-800 leading-relaxed space-y-2">
               <div>
-                รายการบุคลากรและอาคารแผนที่ 3D จัดการแบบตารางเฉพาะทางในแท็บ{' '}
+                รายการบุคลากรและแผนที่โรงเรียน จัดการแบบตารางเฉพาะทางในแท็บ{' '}
                 <strong>&ldquo;ข้อมูลโรงเรียน&rdquo;</strong> และแสดงผลสดทางด้านขวา
               </div>
               {onNavigateSchoolData && linkInfo && (

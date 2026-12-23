@@ -194,7 +194,7 @@ export function normalizeCampusMap(raw, siteSettings = null) {
   const defaultHeader = {
     schoolName: siteSettings?.school_name || '',
     office: siteSettings?.school_affiliation || '',
-    logoUrl: siteSettings?.school_logo || '',
+    logoUrl: siteSettings?.logo_url || '',
     director: '',
   };
 

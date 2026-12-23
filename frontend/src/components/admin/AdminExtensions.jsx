@@ -46,6 +46,15 @@ import {
   disconnectGoogleDrive
 } from '../../api';
 import { useConfirmDialog } from './ui/ConfirmDialog';
+import PartnerLinksEditor from './ui/PartnerLinksEditor';
+import VisitorCounterEditor from './ui/VisitorCounterEditor';
+
+const VERIFIED_EXTENSION_IDS = new Set([
+  'storage-local',
+  'storage-filo',
+  'analytics-visitor-counter',
+  'widget-partner-links',
+]);
 
 // Icon resolver helper
 function renderExtensionIcon(iconName, className = "w-6 h-6") {
@@ -130,33 +139,42 @@ export default function AdminExtensions({ token, showNotification }) {
     loadExtensions();
   }, []);
 
-  // Filter extensions
+  // Filter and sort extensions (active first)
   const filteredExtensions = useMemo(() => {
-    return extensions.filter((ext) => {
-      // Category filter
-      if (selectedCategory !== 'all') {
-        if (selectedCategory === 'other') {
-          if (['storage', 'analytics', 'seo', 'utility'].includes(ext.category)) return false;
-        } else if (ext.category !== selectedCategory) {
-          return false;
+    const getSortPriority = (ext) => {
+      if (ext.is_active_storage) return 0;
+      if (ext.installed && ext.enabled) return 1;
+      if (ext.installed) return 2;
+      return 3;
+    };
+
+    return extensions
+      .filter((ext) => {
+        // Category filter
+        if (selectedCategory !== 'all') {
+          if (selectedCategory === 'other') {
+            if (['storage', 'analytics', 'seo', 'utility'].includes(ext.category)) return false;
+          } else if (ext.category !== selectedCategory) {
+            return false;
+          }
         }
-      }
 
-      // Status filter
-      if (selectedStatus === 'installed' && !ext.installed) return false;
-      if (selectedStatus === 'available' && ext.installed) return false;
+        // Status filter
+        if (selectedStatus === 'installed' && !ext.installed) return false;
+        if (selectedStatus === 'available' && ext.installed) return false;
 
-      // Search query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchName = ext.name?.toLowerCase().includes(q);
-        const matchDesc = ext.description?.toLowerCase().includes(q);
-        const matchId = ext.id?.toLowerCase().includes(q);
-        if (!matchName && !matchDesc && !matchId) return false;
-      }
+        // Search query
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          const matchName = ext.name?.toLowerCase().includes(q);
+          const matchDesc = ext.description?.toLowerCase().includes(q);
+          const matchId = ext.id?.toLowerCase().includes(q);
+          if (!matchName && !matchDesc && !matchId) return false;
+        }
 
-      return true;
-    });
+        return true;
+      })
+      .sort((a, b) => getSortPriority(a) - getSortPriority(b));
   }, [extensions, selectedCategory, selectedStatus, searchQuery]);
 
   // Handle Install
@@ -669,6 +687,14 @@ export default function AdminExtensions({ token, showNotification }) {
                     </div>
                   )}
 
+                  {/* Experimental / In-Testing Badge */}
+                  {!VERIFIED_EXTENSION_IDS.has(ext.id) && (
+                    <div className="mb-3 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 inline-flex items-center gap-1.5 text-amber-800 text-xs font-medium">
+                      <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>อยู่ระหว่างทดสอบ</span>
+                    </div>
+                  )}
+
                   {/* Google Drive / Filo Storage Connected Account Badge */}
                   {(ext.id === 'storage-filo' || ext.id === 'storage-google-drive') && ext.config?.connected_email && (
                     <div className="mb-3 px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-200/80 flex items-center justify-between text-blue-900 text-[11px] font-semibold">
@@ -780,7 +806,14 @@ export default function AdminExtensions({ token, showNotification }) {
       {/* ================= MODAL: CONFIGURE EXTENSION ================= */}
       {configModalExt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div
+            className={`bg-white rounded-2xl w-full ${
+              configModalExt.id === 'widget-partner-links' ||
+              configModalExt.id === 'analytics-visitor-counter'
+                ? 'max-w-2xl'
+                : 'max-w-xl'
+            } max-h-[90vh] flex flex-col shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150`}
+          >
             {/* Modal Header */}
             <div className="p-5 border-b border-neutral-200/80 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -925,7 +958,14 @@ export default function AdminExtensions({ token, showNotification }) {
               )}
 
               {/* Dynamic Form Schema for non-OAuth fields */}
-              {configModalExt.config_schema && configModalExt.config_schema.filter(f => !['client_id', 'client_secret', 'filo_api_key'].includes(f.key)).length > 0 ? (
+              {configModalExt.id === 'analytics-visitor-counter' ? (
+                <form id="ext-config-form" onSubmit={handleSaveConfig} className="pt-1">
+                  <VisitorCounterEditor
+                    config={configForm}
+                    onChange={setConfigForm}
+                  />
+                </form>
+              ) : configModalExt.config_schema && configModalExt.config_schema.filter(f => !['client_id', 'client_secret', 'filo_api_key'].includes(f.key)).length > 0 ? (
                 <form id="ext-config-form" onSubmit={handleSaveConfig} className="space-y-4 text-xs pt-2 border-t border-neutral-100">
                   {configModalExt.config_schema
                     .filter(f => !['client_id', 'client_secret', 'filo_api_key'].includes(f.key))
@@ -933,32 +973,50 @@ export default function AdminExtensions({ token, showNotification }) {
                     const value = configForm[field.key] ?? field.default ?? '';
                     const isSecret = field.type === 'password';
                     const showSecret = showSecrets[field.key];
+                    const isPartnerLinksField =
+                      configModalExt.id === 'widget-partner-links' && field.key === 'links_json';
+                    const fieldInputId = `ext-config-${configModalExt.id}-${field.key}`;
+
+                    if (isPartnerLinksField) {
+                      return (
+                        <div key={field.key} className="pt-2 border-t border-neutral-100">
+                          <PartnerLinksEditor
+                            value={value}
+                            onChange={(nextJson) =>
+                              setConfigForm((prev) => ({ ...prev, [field.key]: nextJson }))
+                            }
+                          />
+                        </div>
+                      );
+                    }
 
                     return (
-                      <div key={field.key} className="space-y-1">
+                      <div key={field.key} className="space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <label className="font-semibold text-neutral-700">
+                          <label htmlFor={fieldInputId} className="text-sm font-medium text-neutral-700">
                             {field.label} {field.required && <span className="text-red-500">*</span>}
                           </label>
                         </div>
 
                         {field.type === 'textarea' ? (
                           <textarea
+                            id={fieldInputId}
                             rows={field.key.endsWith('_json') ? 6 : 3}
                             value={value}
                             placeholder={field.placeholder}
                             onChange={(e) =>
                               setConfigForm({ ...configForm, [field.key]: e.target.value })
                             }
-                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none font-mono"
+                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 outline-none font-mono"
                           />
                         ) : field.type === 'select' ? (
                           <select
+                            id={fieldInputId}
                             value={value}
                             onChange={(e) =>
                               setConfigForm({ ...configForm, [field.key]: e.target.value })
                             }
-                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none cursor-pointer"
+                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 outline-none cursor-pointer"
                           >
                             {(field.options || []).map((opt) => (
                               <option key={opt} value={opt}>
@@ -967,8 +1025,9 @@ export default function AdminExtensions({ token, showNotification }) {
                             ))}
                           </select>
                         ) : field.type === 'boolean' ? (
-                          <label className="flex items-center gap-2.5 py-1.5 cursor-pointer select-none">
+                          <label htmlFor={fieldInputId} className="flex items-center gap-2.5 py-1.5 cursor-pointer select-none">
                             <input
+                              id={fieldInputId}
                               type="checkbox"
                               checked={value === true || value === 'true'}
                               onChange={(e) =>
@@ -976,20 +1035,21 @@ export default function AdminExtensions({ token, showNotification }) {
                               }
                               className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                             />
-                            <span className="text-neutral-700 font-medium">
+                            <span className="text-sm text-neutral-700 font-medium">
                               {value === true || value === 'true' ? 'เปิดใช้งานตัวเลือกนี้' : 'ปิดใช้งานตัวเลือกนี้'}
                             </span>
                           </label>
                         ) : isSecret ? (
                           <div className="relative">
                             <input
+                              id={fieldInputId}
                               type={showSecret ? 'text' : 'password'}
                               value={value}
                               placeholder={field.placeholder || '••••••••••••'}
                               onChange={(e) =>
                                 setConfigForm({ ...configForm, [field.key]: e.target.value })
                               }
-                              className="w-full py-2 pl-3 pr-9 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none font-mono"
+                              className="w-full py-2 pl-3 pr-9 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 outline-none font-mono"
                             />
                             <button
                               type="button"
@@ -1007,18 +1067,19 @@ export default function AdminExtensions({ token, showNotification }) {
                           </div>
                         ) : (
                           <input
+                            id={fieldInputId}
                             type={field.type === 'number' ? 'number' : 'text'}
                             value={value}
                             placeholder={field.placeholder}
                             onChange={(e) =>
                               setConfigForm({ ...configForm, [field.key]: e.target.value })
                             }
-                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-emerald-500 outline-none"
+                            className="w-full py-2 px-3 bg-neutral-50 rounded-xl border border-neutral-200 text-sm focus:bg-white focus:border-emerald-500 outline-none"
                           />
                         )}
 
                         {field.description && (
-                          <p className="text-[11px] text-neutral-500">{field.description}</p>
+                          <p className="text-xs text-neutral-500">{field.description}</p>
                         )}
                       </div>
                     );
@@ -1082,7 +1143,14 @@ export default function AdminExtensions({ token, showNotification }) {
       {/* ================= MODAL: INSTALL CUSTOM EXTENSION ================= */}
       {showCustomModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div
+            className={`bg-white rounded-2xl w-full ${
+              configModalExt.id === 'widget-partner-links' ||
+              configModalExt.id === 'analytics-visitor-counter'
+                ? 'max-w-2xl'
+                : 'max-w-xl'
+            } max-h-[90vh] flex flex-col shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150`}
+          >
             {/* Modal Header */}
             <div className="p-5 border-b border-neutral-200/80 flex items-center justify-between">
               <div className="flex items-center gap-3">

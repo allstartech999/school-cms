@@ -5,6 +5,9 @@ import {
   Maximize2,
   Download,
   Printer,
+  Box,
+  Layers,
+  RotateCw,
 } from 'lucide-react';
 import {
   SVG_MAP_BASE,
@@ -20,9 +23,11 @@ import {
   printSvgPlanA4,
   SYMBOL_LEGEND_ROWS,
 } from '../../utils/svgMapEngine';
+import { buildIsoScene } from '../../utils/svgIsoEngine';
 
 export default function SvgCampusMapView({
   plan,
+  fallbackLogoUrl = '',
   selectedId = null,
   onSelectItem,
   showPaperHeader = true,
@@ -35,12 +40,25 @@ export default function SvgCampusMapView({
   const dragRef = useRef(null);
   const pinchRef = useRef(null);
 
+  const [projection, setProjection] = useState('2d'); // '2d' | 'iso'
+  const [isoAngle, setIsoAngle] = useState(0); // 0, 90, 180, 270
   const [view, setView] = useState(() => getFitBox(items));
   const [panning, setPanning] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const fitBox = useMemo(() => getFitBox(items), [items]);
-  const aspect = useMemo(() => getContentAspect(items), [items]);
+  const isoScene = useMemo(
+    () => (projection === 'iso' ? buildIsoScene(plan, selectedId, isoAngle) : null),
+    [projection, plan, selectedId, isoAngle]
+  );
+
+  const fitBox = useMemo(
+    () => (projection === 'iso' && isoScene ? isoScene.viewBox : getFitBox(items)),
+    [projection, isoScene, items]
+  );
+  const aspect = useMemo(
+    () => (projection === 'iso' && isoScene ? isoScene.aspect : getContentAspect(items)),
+    [projection, isoScene, items]
+  );
   const legend = useMemo(() => buildLegendGroups(items), [items]);
   const compassAngle = useMemo(
     () => getCompassAngle(items, settings.compassAngle),
@@ -53,10 +71,14 @@ export default function SvgCampusMapView({
     return SYMBOL_LEGEND_ROWS.filter((r) => used[r[0]] || r[0] === 'gable' || r[0] === 'roof');
   }, [items]);
 
-  // Refit whenever switching plans
+  // Refit whenever switching plans, projection, or isometric angle
   useEffect(() => {
-    setView(getFitBox(plan?.items || []));
-  }, [plan?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (projection === 'iso' && isoScene) {
+      setView(isoScene.viewBox);
+    } else {
+      setView(getFitBox(plan?.items || []));
+    }
+  }, [plan?.id, projection, isoAngle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const zoomPct = Math.round((fitBox.w / (view.w || fitBox.w)) * 100);
 
@@ -97,14 +119,28 @@ export default function SvgCampusMapView({
   }, [view, zoomAt]);
 
   const fitView = useCallback(() => {
-    setView(getFitBox(items));
-  }, [items]);
+    if (projection === 'iso' && isoScene) {
+      setView(isoScene.viewBox);
+    } else {
+      setView(getFitBox(items));
+    }
+  }, [projection, isoScene, items]);
 
-  const handleWheel = (e) => {
-    e.preventDefault();
-    const p = svgPt(e.clientX, e.clientY);
-    zoomAt(p.x, p.y, Math.pow(1.0015, -e.deltaY));
-  };
+  const zoomAtRef = useRef(zoomAt);
+  zoomAtRef.current = zoomAt;
+
+  // Attach native non-passive wheel listener so zooming does not scroll the page
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return undefined;
+    const onWheelNative = (e) => {
+      e.preventDefault();
+      const p = svgPt(e.clientX, e.clientY);
+      zoomAtRef.current(p.x, p.y, Math.pow(1.0015, -e.deltaY));
+    };
+    svg.addEventListener('wheel', onWheelNative, { passive: false });
+    return () => svg.removeEventListener('wheel', onWheelNative);
+  }, [svgPt]);
 
   const handlePointerDown = (e) => {
     pointersRef.current[e.pointerId] = { x: e.clientX, y: e.clientY };
@@ -178,7 +214,13 @@ export default function SvgCampusMapView({
   const handleDownloadPng = async () => {
     try {
       setExporting(true);
-      await exportSvgPlanToPng(items, plan?.name || settings.schoolName || 'แผนผังโรงเรียน');
+      const baseName = plan?.name || settings.schoolName || 'แผนผังโรงเรียน';
+      if (projection === 'iso') {
+        const cleanIso = buildIsoScene(plan, null, isoAngle);
+        await exportSvgPlanToPng(items, `${baseName}-2.5D`, { isoScene: cleanIso });
+      } else {
+        await exportSvgPlanToPng(items, baseName);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -187,7 +229,12 @@ export default function SvgCampusMapView({
   };
 
   const handlePrint = () => {
-    printSvgPlanA4(plan);
+    if (projection === 'iso') {
+      const cleanIso = buildIsoScene(plan, null, isoAngle);
+      printSvgPlanA4(plan, fallbackLogoUrl, { isoScene: cleanIso, isoAngle });
+    } else {
+      printSvgPlanA4(plan, fallbackLogoUrl);
+    }
   };
 
   const itemsMarkup = useMemo(
@@ -213,7 +260,7 @@ export default function SvgCampusMapView({
   );
 
   const defsMarkup = useMemo(() => getSvgDefsMarkup(), []);
-  const logoSrc = driveImgUrl(settings.logoUrl || '');
+  const logoSrc = driveImgUrl(settings.logoUrl || fallbackLogoUrl || '');
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -248,6 +295,48 @@ export default function SvgCampusMapView({
             <Maximize2 className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">พอดีจอ</span>
           </button>
+
+          {/* 2D / 2.5D Isometric Switcher */}
+          <div className="inline-flex items-center p-0.5 ml-1 rounded-lg bg-slate-200/80 border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setProjection('2d')}
+              className={`px-2 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
+                projection === '2d'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="มุมมอง 2 มิติ (ด้านบน)"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>2D</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setProjection('iso')}
+              className={`px-2 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
+                projection === 'iso'
+                  ? 'bg-white text-emerald-700 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="มุมมอง 2.5D (Isometric)"
+            >
+              <Box className="w-3.5 h-3.5" />
+              <span>2.5D</span>
+            </button>
+          </div>
+
+          {projection === 'iso' && (
+            <button
+              type="button"
+              onClick={() => setIsoAngle((a) => (a + 90) % 360)}
+              className="px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1 cursor-pointer"
+              title="หมุนมุมมอง 90°"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">หมุน {isoAngle}°</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -312,13 +401,18 @@ export default function SvgCampusMapView({
       )}
 
       {/* Interactive SVG Canvas */}
-      <div className={`relative bg-white ${heightClass} flex items-center justify-center p-2`}>
+      <div
+        className={`relative ${
+          projection === 'iso'
+            ? 'bg-gradient-to-b from-sky-50/70 via-white to-emerald-50/40'
+            : 'bg-white'
+        } ${heightClass} flex items-center justify-center p-2`}
+      >
         <svg
           ref={svgRef}
           viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
           style={{ aspectRatio: String(aspect), touchAction: 'none' }}
           className={`w-full h-auto max-h-[600px] block select-none ${panning ? 'cursor-grabbing' : 'cursor-grab'}`}
-          onWheel={handleWheel}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -327,8 +421,14 @@ export default function SvgCampusMapView({
           aria-label={plan?.name || 'แผนผังโรงเรียน'}
         >
           <defs dangerouslySetInnerHTML={{ __html: defsMarkup }} />
-          <g dangerouslySetInnerHTML={{ __html: itemsMarkup }} />
-          <g pointerEvents="none" dangerouslySetInnerHTML={{ __html: labelsMarkup }} />
+          {projection === 'iso' && isoScene ? (
+            <g dangerouslySetInnerHTML={{ __html: isoScene.bodyMarkup }} />
+          ) : (
+            <>
+              <g dangerouslySetInnerHTML={{ __html: itemsMarkup }} />
+              <g pointerEvents="none" dangerouslySetInnerHTML={{ __html: labelsMarkup }} />
+            </>
+          )}
         </svg>
       </div>
 

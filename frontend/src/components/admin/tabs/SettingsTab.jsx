@@ -199,7 +199,7 @@ export default function SettingsTab({
                             onClick={() => navigateTo('school_data', 'map')}
                             className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition cursor-pointer shrink-0"
                           >
-                            จัดการแผนที่โรงเรียน 3D →
+                            จัดการแผนที่โรงเรียน →
                           </button>
                         </div>
 

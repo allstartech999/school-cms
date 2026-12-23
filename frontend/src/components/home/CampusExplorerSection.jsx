@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   MapPin,
   ZoomIn,
@@ -12,7 +12,15 @@ import {
   Users,
   Move,
   Sparkles,
+  ExternalLink,
 } from 'lucide-react';
+import SvgCampusMapView from '../blocks/SvgCampusMapView';
+import {
+  getCategoryMeta,
+  getSvgCategoryMeta,
+  normalizeCampusMap,
+} from '../../utils/campusMap';
+import { SVG_ITEM_TYPES } from '../../utils/svgMapEngine';
 
 const CAMPUS_ZONES = [
   {
@@ -89,8 +97,26 @@ const CAMPUS_ZONES = [
   },
 ];
 
+function extractRawCampusMap(campusMapProp, siteSettings) {
+  if (campusMapProp && typeof campusMapProp === 'object') {
+    return campusMapProp;
+  }
+  if (siteSettings?.school_profile_json) {
+    try {
+      const profile = JSON.parse(siteSettings.school_profile_json);
+      if (profile?.campusMap && typeof profile.campusMap === 'object') {
+        return profile.campusMap;
+      }
+    } catch {
+      // ignore invalid json
+    }
+  }
+  return null;
+}
+
 /**
- * Interactive Campus Explorer with zoom, drag-to-pan, and clickable hotspots.
+ * Interactive Campus Explorer displaying the admin-created school map
+ * (SVG Plan or Image Hotspot) with fallback to the default stylized map.
  */
 export default function CampusExplorerSection({
   onNavigate,
@@ -98,7 +124,75 @@ export default function CampusExplorerSection({
   campusLabel = 'Interactive Campus',
   locationLabel = '',
   zones = CAMPUS_ZONES,
+  siteSettings = null,
+  campusMap: campusMapProp = null,
 }) {
+  const rawCampusMap = useMemo(
+    () => extractRawCampusMap(campusMapProp, siteSettings),
+    [campusMapProp, siteSettings]
+  );
+
+  const normalizedMap = useMemo(
+    () => (rawCampusMap ? normalizeCampusMap(rawCampusMap, siteSettings) : null),
+    [rawCampusMap, siteSettings]
+  );
+
+  const hasSvgMap = Boolean(
+    normalizedMap &&
+      normalizedMap.mode === 'svg_plan' &&
+      Array.isArray(normalizedMap.svgPlans) &&
+      normalizedMap.svgPlans.some((p) => Array.isArray(p.items) && p.items.length > 0)
+  );
+
+  const hasImageMap = Boolean(
+    normalizedMap &&
+      normalizedMap.mode === 'image_hotspot' &&
+      normalizedMap.mapImageUrl
+  );
+
+  // Plan switching for SVG mode
+  const [activePlanId, setActivePlanId] = useState(
+    () => normalizedMap?.activePlanId || normalizedMap?.svgPlans?.[0]?.id || null
+  );
+
+  const activePlan = useMemo(() => {
+    if (!hasSvgMap || !normalizedMap) return null;
+    return (
+      normalizedMap.svgPlans.find((p) => p.id === activePlanId) ||
+      normalizedMap.svgPlans.find((p) => p.id === normalizedMap.activePlanId) ||
+      normalizedMap.svgPlans[0] ||
+      null
+    );
+  }, [hasSvgMap, normalizedMap, activePlanId]);
+
+  const namedSvgItems = useMemo(() => {
+    if (!activePlan?.items) return [];
+    return activePlan.items.filter((it) => {
+      if (it.type === 'tree' || it.type === 'palm' || it.type === 'compass') return false;
+      return Boolean(String(it.no || '').trim() || String(it.name || '').trim());
+    });
+  }, [activePlan]);
+
+  // Selection state for SVG / Image / Default modes
+  const [selectedSvgId, setSelectedSvgId] = useState(null);
+  const [selectedBuildingId, setSelectedBuildingId] = useState(null);
+
+  const selectedSvgItem = useMemo(() => {
+    if (!namedSvgItems.length) return null;
+    return namedSvgItems.find((it) => it.id === selectedSvgId) || namedSvgItems[0];
+  }, [namedSvgItems, selectedSvgId]);
+
+  const imageBuildings = useMemo(
+    () => (hasImageMap && Array.isArray(normalizedMap?.buildings) ? normalizedMap.buildings : []),
+    [hasImageMap, normalizedMap]
+  );
+
+  const selectedBuilding = useMemo(() => {
+    if (!imageBuildings.length) return null;
+    return imageBuildings.find((b) => b.id === selectedBuildingId) || imageBuildings[0];
+  }, [imageBuildings, selectedBuildingId]);
+
+  // Fallback stylized campus state
   const activeZones = Array.isArray(zones) && zones.length > 0 ? zones : CAMPUS_ZONES;
   const [selectedId, setSelectedId] = useState(activeZones[0].id);
   const [zoom, setZoom] = useState(1);
@@ -132,6 +226,10 @@ export default function CampusExplorerSection({
     setPan({ x: 0, y: 0 });
   };
 
+  const sectionSubtitle = hasSvgMap || hasImageMap
+    ? (normalizedMap?.subtitle || 'ลากเพื่อเลื่อนแผนที่ ซูมเข้าออก หรือคลิกที่อาคารเพื่อดูรายละเอียด')
+    : 'ลากเพื่อเลื่อนแผนที่ หรือคลิกที่หมุดแต่ละอาคารเพื่อดูรายละเอียด';
+
   return (
     <section id="campus-explorer" className="py-20 max-w-6xl mx-auto px-4 sm:px-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
@@ -141,188 +239,522 @@ export default function CampusExplorerSection({
             <span>{campusLabel || 'Interactive Campus'}</span>
           </span>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] mt-2">
-            สำรวจพื้นที่การเรียนรู้{schoolName}
+            {(hasSvgMap || hasImageMap) && normalizedMap?.title
+              ? normalizedMap.title
+              : `สำรวจพื้นที่การเรียนรู้${schoolName}`}
           </h2>
         </div>
-        <p className="text-xs text-[#64748B] flex items-center gap-1.5">
-          <Move className="w-3.5 h-3.5 text-emerald-600" />
-          <span>ลากเพื่อเลื่อนแผนที่ หรือคลิกที่หมุดแต่ละอาคารเพื่อดูรายละเอียด</span>
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          {hasSvgMap && normalizedMap.svgPlans.length > 1 && (
+            <select
+              value={activePlan?.id || ''}
+              onChange={(e) => {
+                setActivePlanId(e.target.value);
+                setSelectedSvgId(null);
+              }}
+              aria-label="เลือกผังโรงเรียน"
+              className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800"
+            >
+              {normalizedMap.svgPlans.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          )}
+          <p className="text-xs text-[#64748B] flex items-center gap-1.5">
+            <Move className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>{sectionSubtitle}</span>
+          </p>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Interactive Map Canvas */}
-        <div className="lg:col-span-8 relative rounded-[28px] border border-emerald-200/80 bg-gradient-to-br from-emerald-50 via-emerald-50/40 to-[#E0F2FE] shadow-lg overflow-hidden min-h-[380px] sm:min-h-[440px] select-none">
-          {/* Zoom Controls */}
-          <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 bg-white/90 backdrop-blur-md p-1.5 rounded-2xl border border-slate-200/80 shadow-md">
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.2).toFixed(1))))}
-              className="w-8 h-8 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 flex items-center justify-center transition cursor-pointer"
-              title="ซูมเข้า"
-            >
-              <ZoomIn className="w-4 h-4" />
-            </button>
-            <span className="text-[11px] font-bold text-slate-600 px-1.5 min-w-[40px] text-center">
-              {Math.round(zoom * 100)}%
-            </span>
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.max(0.9, Number((z - 0.2).toFixed(1))))}
-              className="w-8 h-8 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 flex items-center justify-center transition cursor-pointer"
-              title="ซูมออก"
-            >
-              <ZoomOut className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={resetView}
-              className="w-8 h-8 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 flex items-center justify-center transition cursor-pointer"
-              title="รีเซ็ตมุมมอง"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
+      {/* Mode 1: Admin SVG School Plan */}
+      {hasSvgMap && activePlan ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <div className="lg:col-span-8 relative flex flex-col">
+            <SvgCampusMapView
+              plan={activePlan}
+              selectedId={selectedSvgItem?.id || null}
+              onSelectItem={(it) => setSelectedSvgId(it.id)}
+              showPaperHeader={false}
+              heightClass="min-h-[380px] sm:min-h-[440px]"
+            />
+            {(campusLabel || locationLabel) && (
+              <div className="mt-2.5 text-xs font-medium text-slate-500 flex items-center gap-1.5 px-1">
+                <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>{[campusLabel, locationLabel].filter(Boolean).join(' • ')}</span>
+              </div>
+            )}
           </div>
 
-          {/* Pan & Zoom Surface */}
-          <div
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={handlePointerUp}
-            className="w-full h-full min-h-[380px] sm:min-h-[440px] cursor-grab active:cursor-grabbing relative"
-          >
-            <div
-              style={{
-                transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-                transition: draggingRef.current ? 'none' : 'transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)',
-              }}
-              className="w-full h-full min-h-[380px] sm:min-h-[440px] relative origin-center"
-            >
-              {/* Stylized Campus Grid & Roads SVG */}
-              <svg
-                viewBox="0 0 800 480"
-                className="absolute inset-0 w-full h-full pointer-events-none"
-                preserveAspectRatio="xMidYMid slice"
-              >
-                <defs>
-                  <pattern id="campus-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(16,185,129,0.12)" strokeWidth="1" />
-                  </pattern>
-                </defs>
-                <rect width="800" height="480" fill="url(#campus-grid)" />
-                {/* Green campus zones */}
-                <rect x="48" y="48" width="704" height="384" rx="36" fill="rgba(255,255,255,0.45)" stroke="rgba(16,185,129,0.28)" strokeWidth="2" strokeDasharray="8 6" />
-                {/* Pathways */}
-                <path d="M 180 165 Q 380 130 580 185" fill="none" stroke="rgba(14,165,233,0.25)" strokeWidth="12" strokeLinecap="round" />
-                <path d="M 330 265 L 555 345" fill="none" stroke="rgba(16,185,129,0.22)" strokeWidth="10" strokeLinecap="round" />
-                <path d="M 190 175 L 180 340" fill="none" stroke="rgba(20,184,166,0.22)" strokeWidth="10" strokeLinecap="round" />
-                {/* Sports field oval */}
-                <ellipse cx="560" cy="345" rx="95" ry="52" fill="rgba(244,63,94,0.08)" stroke="rgba(244,63,94,0.25)" strokeWidth="2" />
-                {/* Garden area */}
-                <circle cx="176" cy="345" r="56" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.28)" strokeWidth="2" />
-              </svg>
-
-              {/* Interactive Hotspot Pins */}
-              {activeZones.map((zone) => {
-                const isSelected = zone.id === selectedId;
-                const Icon = zone.icon;
-                return (
-                  <button
-                    key={zone.id}
-                    type="button"
-                    onClick={() => setSelectedId(zone.id)}
-                    style={{ left: `${zone.x}%`, top: `${zone.y}%` }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 z-10 group cursor-pointer focus:outline-none`}
+          <div className="lg:col-span-4 flex flex-col justify-between rounded-[28px] bg-white border border-slate-200/90 shadow-lg p-7">
+            {selectedSvgItem ? (
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-5">
+                  <span
+                    className={`text-[11px] font-bold px-3 py-1 rounded-full border ${
+                      getSvgCategoryMeta(selectedSvgItem.category).badgeClass
+                    }`}
                   >
-                    <span
-                      className={`relative flex items-center gap-2 px-3 py-2 rounded-2xl border shadow-md transition-all duration-300 ${
-                        isSelected
-                          ? 'bg-[#0F172A] text-white border-white scale-110 shadow-xl'
-                          : 'bg-white/95 text-[#0F172A] border-slate-200/90 hover:scale-105'
+                    {getSvgCategoryMeta(selectedSvgItem.category).name}
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    {namedSvgItems.findIndex((it) => it.id === selectedSvgItem.id) + 1} / {namedSvgItems.length}
+                  </span>
+                </div>
+
+                {selectedSvgItem.img ? (
+                  <div className="w-full h-36 rounded-2xl bg-slate-50 border border-slate-200/80 overflow-hidden mb-5 flex items-center justify-center p-2">
+                    <img
+                      src={selectedSvgItem.img}
+                      alt={String(selectedSvgItem.name || '').replace(/\|/g, ' ')}
+                      className="max-w-full max-h-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className="w-14 h-14 rounded-2xl text-white flex items-center justify-center shadow-md mb-5 font-bold text-lg"
+                    style={{
+                      backgroundColor:
+                        selectedSvgItem.color || getSvgCategoryMeta(selectedSvgItem.category).color,
+                    }}
+                  >
+                    {selectedSvgItem.no || <Building2 className="w-7 h-7" />}
+                  </div>
+                )}
+
+                <h3 className="text-xl font-bold text-[#0F172A] leading-snug mb-2">
+                  {String(selectedSvgItem.name || SVG_ITEM_TYPES[selectedSvgItem.type] || 'อาคาร').replace(/\|/g, ' ')}
+                </h3>
+                {selectedSvgItem.detail ? (
+                  <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed whitespace-pre-line">
+                    {selectedSvgItem.detail}
+                  </p>
+                ) : (
+                  <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
+                    คลิกเลือกอาคารอื่นบนแผนผังเพื่อดูรายละเอียดเพิ่มเติม
+                  </p>
+                )}
+
+                {selectedSvgItem.no && (
+                  <div className="mt-5 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 shrink-0 text-emerald-600" />
+                    <span>จุดหมายเลข {selectedSvgItem.no} บนแผนผังโรงเรียน</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="py-8 text-center space-y-2">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                  <Building2 className="w-6 h-6" />
+                </div>
+                <p className="text-sm font-bold text-slate-800">แผนผัง{schoolName}</p>
+                <p className="text-xs text-slate-500">คลิกที่อาคารหรือพื้นที่บนแผนผังเพื่อดูรายละเอียด</p>
+              </div>
+            )}
+
+            <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
+              {namedSvgItems.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                  {namedSvgItems.slice(0, 12).map((it) => {
+                    const label = it.no
+                      ? `${it.no}. ${String(it.name || SVG_ITEM_TYPES[it.type] || '').replace(/\|/g, ' ')}`
+                      : String(it.name || SVG_ITEM_TYPES[it.type] || '').replace(/\|/g, ' ');
+                    const active = selectedSvgItem?.id === it.id;
+                    return (
+                      <button
+                        key={it.id}
+                        type="button"
+                        onClick={() => setSelectedSvgId(it.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer truncate max-w-[160px] ${
+                          active
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
+                        }`}
+                        title={label}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigate?.('contact')}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white text-xs font-bold transition shadow-sm cursor-pointer"
+              >
+                ดูแผนที่ Google Maps & ติดต่อโรงเรียน →
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : hasImageMap ? (
+        /* Mode 2: Admin Image Hotspot Map */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <div className="lg:col-span-8 relative rounded-[28px] border border-emerald-200/80 bg-slate-100 shadow-lg overflow-hidden min-h-[380px] sm:min-h-[440px]">
+            <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 bg-white/90 backdrop-blur-md p-1.5 rounded-2xl border border-slate-200/80 shadow-md">
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.2).toFixed(1))))}
+                className="w-8 h-8 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 flex items-center justify-center transition cursor-pointer"
+                title="ซูมเข้า"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+              <span className="text-[11px] font-bold text-slate-600 px-1.5 min-w-[40px] text-center">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(1, Number((z - 0.2).toFixed(1))))}
+                className="w-8 h-8 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 flex items-center justify-center transition cursor-pointer"
+                title="ซูมออก"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={resetView}
+                className="w-8 h-8 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 flex items-center justify-center transition cursor-pointer"
+                title="รีเซ็ตมุมมอง"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="overflow-auto max-h-[540px] h-full">
+              <div
+                className="relative origin-top-left transition-transform duration-200"
+                style={{ width: `${zoom * 100}%`, minWidth: '100%' }}
+              >
+                <img
+                  src={normalizedMap.mapImageUrl}
+                  alt={normalizedMap.title || 'แผนที่โรงเรียน'}
+                  className="w-full h-auto block select-none"
+                  draggable={false}
+                />
+                {imageBuildings.map((b) => {
+                  const cat = getCategoryMeta(b.category);
+                  const active = selectedBuilding?.id === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => setSelectedBuildingId(b.id)}
+                      style={{
+                        left: `${b.pin2d?.x ?? 50}%`,
+                        top: `${b.pin2d?.y ?? 50}%`,
+                        transform: 'translate(-50%, -100%)',
+                      }}
+                      className="absolute z-10 group cursor-pointer focus:outline-none"
+                      title={`${b.code}: ${b.name}`}
+                    >
+                      <div className="flex flex-col items-center">
+                        <span
+                          className={`px-2 py-0.5 mb-1 rounded-full text-[11px] font-bold shadow-md whitespace-nowrap transition-transform ${
+                            active
+                              ? 'scale-110 text-white'
+                              : 'bg-white/95 text-slate-900 border border-slate-200 group-hover:scale-105'
+                          }`}
+                          style={active ? { backgroundColor: cat.color } : undefined}
+                        >
+                          {b.code}
+                        </span>
+                        <div
+                          className={`w-7 h-7 rounded-full border-2 border-white shadow-lg flex items-center justify-center transition-transform ${
+                            active ? 'scale-125' : 'group-hover:scale-110'
+                          }`}
+                          style={{ backgroundColor: cat.color }}
+                        >
+                          <MapPin className="w-3.5 h-3.5 text-white" />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {(campusLabel || locationLabel) && (
+              <div className="absolute bottom-3 left-4 z-20 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 text-[11px] font-semibold text-slate-600 shadow-xs">
+                {[campusLabel, locationLabel].filter(Boolean).join(' • ')}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-4 flex flex-col justify-between rounded-[28px] bg-white border border-slate-200/90 shadow-lg p-7">
+            {selectedBuilding ? (
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-5">
+                  <span
+                    className={`text-[11px] font-bold px-3 py-1 rounded-full border ${
+                      getCategoryMeta(selectedBuilding.category).badgeClass
+                    }`}
+                  >
+                    {getCategoryMeta(selectedBuilding.category).label}
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    {imageBuildings.findIndex((b) => b.id === selectedBuilding.id) + 1} / {imageBuildings.length}
+                  </span>
+                </div>
+
+                {selectedBuilding.imageUrl ? (
+                  <img
+                    src={selectedBuilding.imageUrl}
+                    alt={selectedBuilding.name}
+                    className="w-full h-36 object-cover rounded-2xl border border-slate-200 mb-5"
+                  />
+                ) : (
+                  <div
+                    className="w-14 h-14 rounded-2xl text-white flex items-center justify-center shadow-md mb-5 font-bold text-sm"
+                    style={{ backgroundColor: getCategoryMeta(selectedBuilding.category).color }}
+                  >
+                    {selectedBuilding.code || <Building2 className="w-7 h-7" />}
+                  </div>
+                )}
+
+                <h3 className="text-xl font-bold text-[#0F172A] leading-snug mb-2">
+                  {selectedBuilding.name}
+                </h3>
+                {selectedBuilding.description && (
+                  <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
+                    {selectedBuilding.description}
+                  </p>
+                )}
+
+                {selectedBuilding.rooms && (
+                  <div className="mt-5 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100 text-xs text-emerald-900 space-y-1">
+                    <div className="font-bold flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>ห้อง / พื้นที่สำคัญ</span>
+                    </div>
+                    <p className="whitespace-pre-line leading-relaxed">{selectedBuilding.rooms}</p>
+                  </div>
+                )}
+
+                {selectedBuilding.linkUrl && (
+                  <a
+                    href={selectedBuilding.linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 inline-flex items-center justify-center gap-1.5 w-full py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold hover:bg-emerald-100 transition"
+                  >
+                    <span>ดูรายละเอียดเพิ่มเติม</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
+            ) : (
+              <div className="py-8 text-center text-sm text-slate-500">
+                คลิกที่หมุดบนแผนที่เพื่อดูรายละเอียดอาคาร
+              </div>
+            )}
+
+            <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
+              {imageBuildings.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {imageBuildings.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => setSelectedBuildingId(b.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                        selectedBuilding?.id === b.id
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
                       }`}
                     >
-                      <span
-                        className={`w-3 h-3 rounded-full ${zone.color} ring-4 shrink-0 ${
-                          isSelected ? 'animate-pulse' : ''
-                        }`}
-                      />
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="text-[11px] font-bold whitespace-nowrap hidden sm:inline">
-                        {zone.name}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
+                      {b.code}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigate?.('contact')}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white text-xs font-bold transition shadow-sm cursor-pointer"
+              >
+                ดูแผนที่ Google Maps & ติดต่อโรงเรียน →
+              </button>
             </div>
           </div>
-
-          {/* Bottom Legend */}
-          {(campusLabel || locationLabel) && (
-            <div className="absolute bottom-3 left-4 z-20 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 text-[11px] font-semibold text-slate-600 shadow-xs">
-              {[campusLabel, locationLabel].filter(Boolean).join(' • ')}
-            </div>
-          )}
         </div>
-
-        {/* Selected Zone Detail Card */}
-        <div className="lg:col-span-4 flex flex-col justify-between rounded-[28px] bg-white border border-slate-200/90 shadow-lg p-7">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-5">
-              <span className={`text-[11px] font-bold px-3 py-1 rounded-full border ${selectedZone.badge}`}>
-                {selectedZone.tag}
+      ) : (
+        /* Mode 3: Default Stylized Campus Map (fallback when admin hasn't saved a map yet) */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Interactive Map Canvas */}
+          <div className="lg:col-span-8 relative rounded-[28px] border border-emerald-200/80 bg-gradient-to-br from-emerald-50 via-emerald-50/40 to-[#E0F2FE] shadow-lg overflow-hidden min-h-[380px] sm:min-h-[440px] select-none">
+            {/* Zoom Controls */}
+            <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 bg-white/90 backdrop-blur-md p-1.5 rounded-2xl border border-slate-200/80 shadow-md">
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.2).toFixed(1))))}
+                className="w-8 h-8 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 flex items-center justify-center transition cursor-pointer"
+                title="ซูมเข้า"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+              <span className="text-[11px] font-bold text-slate-600 px-1.5 min-w-[40px] text-center">
+                {Math.round(zoom * 100)}%
               </span>
-              <span className="text-[11px] font-semibold text-slate-400">
-                {activeZones.findIndex((z) => z.id === selectedZone.id) + 1} / {activeZones.length}
-              </span>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(0.9, Number((z - 0.2).toFixed(1))))}
+                className="w-8 h-8 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 flex items-center justify-center transition cursor-pointer"
+                title="ซูมออก"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={resetView}
+                className="w-8 h-8 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 flex items-center justify-center transition cursor-pointer"
+                title="รีเซ็ตมุมมอง"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/25 mb-5">
-              <SelectedIcon className="w-7 h-7" />
-            </div>
-
-            <h3 className="text-xl font-bold text-[#0F172A] leading-snug mb-2">
-              {selectedZone.name}
-            </h3>
-            <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
-              {selectedZone.desc}
-            </p>
-
-            <div className="mt-5 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100 text-xs font-semibold text-emerald-800 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 shrink-0 text-emerald-600" />
-              <span>{selectedZone.stats}</span>
-            </div>
-          </div>
-
-          {/* Quick Zone Switcher Pills */}
-          <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
-            <div className="flex flex-wrap gap-1.5">
-              {activeZones.map((z) => (
-                <button
-                  key={z.id}
-                  type="button"
-                  onClick={() => setSelectedId(z.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                    z.id === selectedId
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
-                  }`}
-                >
-                  {z.tag}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate?.('contact')}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white text-xs font-bold transition shadow-sm cursor-pointer"
+            {/* Pan & Zoom Surface */}
+            <div
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerLeave={handlePointerUp}
+              className="w-full h-full min-h-[380px] sm:min-h-[440px] cursor-grab active:cursor-grabbing relative"
             >
-              ดูแผนที่ Google Maps & ติดต่อโรงเรียน →
-            </button>
+              <div
+                style={{
+                  transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+                  transition: draggingRef.current ? 'none' : 'transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)',
+                }}
+                className="w-full h-full min-h-[380px] sm:min-h-[440px] relative origin-center"
+              >
+                {/* Stylized Campus Grid & Roads SVG */}
+                <svg
+                  viewBox="0 0 800 480"
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                  preserveAspectRatio="xMidYMid slice"
+                >
+                  <defs>
+                    <pattern id="campus-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(16,185,129,0.12)" strokeWidth="1" />
+                    </pattern>
+                  </defs>
+                  <rect width="800" height="480" fill="url(#campus-grid)" />
+                  {/* Green campus zones */}
+                  <rect x="48" y="48" width="704" height="384" rx="36" fill="rgba(255,255,255,0.45)" stroke="rgba(16,185,129,0.28)" strokeWidth="2" strokeDasharray="8 6" />
+                  {/* Pathways */}
+                  <path d="M 180 165 Q 380 130 580 185" fill="none" stroke="rgba(14,165,233,0.25)" strokeWidth="12" strokeLinecap="round" />
+                  <path d="M 330 265 L 555 345" fill="none" stroke="rgba(16,185,129,0.22)" strokeWidth="10" strokeLinecap="round" />
+                  <path d="M 190 175 L 180 340" fill="none" stroke="rgba(20,184,166,0.22)" strokeWidth="10" strokeLinecap="round" />
+                  {/* Sports field oval */}
+                  <ellipse cx="560" cy="345" rx="95" ry="52" fill="rgba(244,63,94,0.08)" stroke="rgba(244,63,94,0.25)" strokeWidth="2" />
+                  {/* Garden area */}
+                  <circle cx="176" cy="345" r="56" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.28)" strokeWidth="2" />
+                </svg>
+
+                {/* Interactive Hotspot Pins */}
+                {activeZones.map((zone) => {
+                  const isSelected = zone.id === selectedId;
+                  const Icon = zone.icon;
+                  return (
+                    <button
+                      key={zone.id}
+                      type="button"
+                      onClick={() => setSelectedId(zone.id)}
+                      style={{ left: `${zone.x}%`, top: `${zone.y}%` }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 z-10 group cursor-pointer focus:outline-none`}
+                    >
+                      <span
+                        className={`relative flex items-center gap-2 px-3 py-2 rounded-2xl border shadow-md transition-all duration-300 ${
+                          isSelected
+                            ? 'bg-[#0F172A] text-white border-white scale-110 shadow-xl'
+                            : 'bg-white/95 text-[#0F172A] border-slate-200/90 hover:scale-105'
+                        }`}
+                      >
+                        <span
+                          className={`w-3 h-3 rounded-full ${zone.color} ring-4 shrink-0 ${
+                            isSelected ? 'animate-pulse' : ''
+                          }`}
+                        />
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="text-[11px] font-bold whitespace-nowrap hidden sm:inline">
+                          {zone.name}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Bottom Legend */}
+            {(campusLabel || locationLabel) && (
+              <div className="absolute bottom-3 left-4 z-20 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 text-[11px] font-semibold text-slate-600 shadow-xs">
+                {[campusLabel, locationLabel].filter(Boolean).join(' • ')}
+              </div>
+            )}
+          </div>
+
+          {/* Selected Zone Detail Card */}
+          <div className="lg:col-span-4 flex flex-col justify-between rounded-[28px] bg-white border border-slate-200/90 shadow-lg p-7">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-5">
+                <span className={`text-[11px] font-bold px-3 py-1 rounded-full border ${selectedZone.badge}`}>
+                  {selectedZone.tag}
+                </span>
+                <span className="text-[11px] font-semibold text-slate-400">
+                  {activeZones.findIndex((z) => z.id === selectedZone.id) + 1} / {activeZones.length}
+                </span>
+              </div>
+
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/25 mb-5">
+                <SelectedIcon className="w-7 h-7" />
+              </div>
+
+              <h3 className="text-xl font-bold text-[#0F172A] leading-snug mb-2">
+                {selectedZone.name}
+              </h3>
+              <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
+                {selectedZone.desc}
+              </p>
+
+              <div className="mt-5 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 shrink-0 text-emerald-600" />
+                <span>{selectedZone.stats}</span>
+              </div>
+            </div>
+
+            {/* Quick Zone Switcher Pills */}
+            <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {activeZones.map((z) => (
+                  <button
+                    key={z.id}
+                    type="button"
+                    onClick={() => setSelectedId(z.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                      z.id === selectedId
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
+                    }`}
+                  >
+                    {z.tag}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate?.('contact')}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white text-xs font-bold transition shadow-sm cursor-pointer"
+              >
+                ดูแผนที่ Google Maps & ติดต่อโรงเรียน →
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

@@ -14,6 +14,7 @@ OUT_DIR="${4:?missing output dir}"
 VERSION="${5:-dev}"
 
 mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
 if [[ ! -f "$BIN_PATH" ]]; then
   echo "Error: binary not found at $BIN_PATH" >&2

@@ -17,8 +17,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/chai2010/webp"
 	"github.com/disintegration/imaging"
+	"github.com/kolesa-team/go-webp/v2/encoder"
+	"github.com/kolesa-team/go-webp/v2/webp"
 )
 
 // Allowed standard widths (aligned with Next.js device sizes)
@@ -409,10 +410,12 @@ func processAndServeImage(w http.ResponseWriter, r *http.Request, relPath string
 	var encodeErr error
 	switch targetFormat {
 	case "webp":
-		encodeErr = webp.Encode(out, finalImg, &webp.Options{
-			Lossless: false,
-			Quality:  float32(targetQuality),
-		})
+		opts, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, float32(targetQuality))
+		if err != nil {
+			encodeErr = err
+		} else {
+			encodeErr = webp.Encode(out, finalImg, opts)
+		}
 	case "jpeg":
 		encodeErr = jpeg.Encode(out, finalImg, &jpeg.Options{
 			Quality: targetQuality,

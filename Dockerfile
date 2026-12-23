@@ -16,11 +16,8 @@ RUN npm run build
 # =========================================================================
 # Stage 2: Build Go Single Binary with Embedded Frontend Dist
 # =========================================================================
-FROM golang:1.26-alpine AS backend-builder
+FROM golang:1.27-alpine AS backend-builder
 WORKDIR /build
-
-# Install CGO dependencies for WebP optimization (gcc, musl, libwebp)
-RUN apk add --no-cache gcc musl-dev libwebp-dev
 
 # Copy Go module files and download dependencies
 COPY go.mod go.sum ./
@@ -32,11 +29,11 @@ COPY . .
 # Copy freshly compiled frontend dist from Stage 1 into ./dist
 COPY --from=frontend-builder /build/dist ./dist
 
-# Compile Go Single Binary with CGO enabled (required for github.com/chai2010/webp)
+# Compile Pure Go Single Binary (CGO-free via github.com/kolesa-team/go-webp/v2)
 ARG APP_VERSION=dev
 ARG APP_COMMIT=""
 ARG APP_BUILD_TIME=""
-ENV CGO_ENABLED=1
+ENV CGO_ENABLED=0
 RUN go build -ldflags="-s -w -X main.Version=${APP_VERSION} -X main.Commit=${APP_COMMIT} -X main.BuildTime=${APP_BUILD_TIME}" -o school-cms .
 
 # =========================================================================
@@ -45,8 +42,8 @@ RUN go build -ldflags="-s -w -X main.Version=${APP_VERSION} -X main.Commit=${APP
 FROM alpine:3.21 AS runner
 WORKDIR /app
 
-# Install runtime libraries: libwebp, ca-certificates, tzdata
-RUN apk add --no-cache libwebp ca-certificates tzdata wget \
+# Install runtime essentials: ca-certificates, tzdata
+RUN apk add --no-cache ca-certificates tzdata wget \
     && cp /usr/share/zoneinfo/Asia/Bangkok /etc/localtime \
     && echo "Asia/Bangkok" > /etc/timezone
 

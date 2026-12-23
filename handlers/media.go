@@ -21,8 +21,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/chai2010/webp"
 	"github.com/disintegration/imaging"
+	"github.com/kolesa-team/go-webp/v2/encoder"
+	"github.com/kolesa-team/go-webp/v2/webp"
 )
 
 const (
@@ -170,8 +171,12 @@ func optimizeImageToWebP(data []byte, ext, contentType string) ([]byte, string, 
 		img = imaging.Resize(img, MaxUploadImageWidth, 0, imaging.Lanczos)
 	}
 
+	opts, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, DefaultWebPQuality)
+	if err != nil {
+		return data, ext, contentType
+	}
 	var buf bytes.Buffer
-	if err := webp.Encode(&buf, img, &webp.Options{Lossless: false, Quality: DefaultWebPQuality}); err != nil || buf.Len() == 0 {
+	if err := webp.Encode(&buf, img, opts); err != nil || buf.Len() == 0 {
 		return data, ext, contentType
 	}
 

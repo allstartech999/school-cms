@@ -47,6 +47,30 @@ func NewTenantManagerFromEnv() (*tenant.Manager, error) {
 		}
 	}
 
+	defaultImage := strings.TrimSpace(os.Getenv("DEDICATED_DEFAULT_IMAGE"))
+	dockerNetwork := strings.TrimSpace(os.Getenv("DOCKER_NETWORK"))
+
+	defaultCPU := 0.5
+	if raw := strings.TrimSpace(os.Getenv("DEDICATED_DEFAULT_CPU")); raw != "" {
+		if f, err := strconv.ParseFloat(raw, 64); err == nil && f > 0 {
+			defaultCPU = f
+		}
+	}
+
+	defaultMemMB := 512
+	if raw := strings.TrimSpace(os.Getenv("DEDICATED_DEFAULT_MEMORY_MB")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			defaultMemMB = n
+		}
+	}
+
+	containerPort := 8080
+	if raw := strings.TrimSpace(os.Getenv("DEDICATED_CONTAINER_PORT")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 && n <= 65535 {
+			containerPort = n
+		}
+	}
+
 	regDB, err := OpenSQLiteDB(registryPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open tenant registry db: %w", err)
@@ -57,11 +81,17 @@ func NewTenantManagerFromEnv() (*tenant.Manager, error) {
 	}
 
 	return tenant.NewManager(registry, tenant.ManagerConfig{
-		DataRoot:       dataRoot,
-		BaseDomain:     baseDomain,
-		MaxOpenDBs:     maxOpen,
-		IdleTimeout:    idleTimeout,
-		DefaultQuotaMB: defaultQuotaMB,
+		DataRoot:             dataRoot,
+		BaseDomain:           baseDomain,
+		MaxOpenDBs:           maxOpen,
+		IdleTimeout:          idleTimeout,
+		DefaultQuotaMB:       defaultQuotaMB,
+		Docker:               tenant.NewDockerRuntimeFromEnv(),
+		DefaultImage:         defaultImage,
+		DefaultCPULimit:      defaultCPU,
+		DefaultMemoryLimitMB: defaultMemMB,
+		ContainerPort:        containerPort,
+		DockerNetwork:        dockerNetwork,
 		OpenDB: func(dbPath string) (*gorm.DB, error) {
 			d, err := OpenSQLiteDB(dbPath)
 			if err != nil {

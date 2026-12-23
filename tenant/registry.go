@@ -14,9 +14,13 @@ import (
 const (
 	StatusActive    = "active"
 	StatusSuspended = "suspended"
+
+	HostingModeShared    = "shared"
+	HostingModeDedicated = "dedicated"
 )
 
 var validSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$`)
+var validDomainRe = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
 
 // ReservedSubdomains cannot be claimed by public school signups.
 var ReservedSubdomains = map[string]bool{
@@ -39,8 +43,14 @@ type TenantRecord struct {
 	Name         string    `gorm:"size:255;not null" json:"name"`
 	Domain       string    `gorm:"size:255;uniqueIndex;not null" json:"domain"`
 	CustomDomain string    `gorm:"size:255;index" json:"custom_domain"`
-	Status       string    `gorm:"size:32;default:'active';index;not null" json:"status"`
-	DiskQuotaMB  int       `gorm:"default:1024;not null" json:"disk_quota_mb"`
+	Status        string    `gorm:"size:32;default:'active';index;not null" json:"status"`
+	HostingMode   string    `gorm:"size:32;default:'shared';index;not null" json:"hosting_mode"`
+	ContainerName string    `gorm:"size:128" json:"container_name,omitempty"`
+	UpstreamURL   string    `gorm:"size:255" json:"upstream_url,omitempty"`
+	ImageTag      string    `gorm:"size:128" json:"image_tag,omitempty"`
+	CPULimit      float64   `gorm:"default:0" json:"cpu_limit,omitempty"`
+	MemoryLimitMB int       `gorm:"default:0" json:"memory_limit_mb,omitempty"`
+	DiskQuotaMB   int       `gorm:"default:1024;not null" json:"disk_quota_mb"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }
@@ -78,6 +88,18 @@ func IsValidSlug(slug string) error {
 	}
 	if ReservedSubdomains[s] {
 		return fmt.Errorf("slug %q is reserved", s)
+	}
+	return nil
+}
+
+// IsValidDomain validates a normalized hostname format for custom domains.
+func IsValidDomain(raw string) error {
+	h := NormalizeHost(raw)
+	if h == "" {
+		return fmt.Errorf("domain is empty")
+	}
+	if len(h) > 253 || !validDomainRe.MatchString(h) {
+		return fmt.Errorf("invalid domain name %q", raw)
 	}
 	return nil
 }
@@ -134,6 +156,9 @@ func (r *Registry) Create(rec *TenantRecord) error {
 	if rec.Status == "" {
 		rec.Status = StatusActive
 	}
+	if rec.HostingMode == "" {
+		rec.HostingMode = HostingModeShared
+	}
 	if rec.DiskQuotaMB <= 0 {
 		rec.DiskQuotaMB = 1024
 	}
@@ -143,6 +168,33 @@ func (r *Registry) Create(rec *TenantRecord) error {
 // UpdateStatus updates a tenant's status (active / suspended).
 func (r *Registry) UpdateStatus(slug, status string) error {
 	return r.db.Model(&TenantRecord{}).Where("slug = ?", strings.ToLower(strings.TrimSpace(slug))).Update("status", status).Error
+}
+
+// UpdateFields updates selected columns on a tenant record.
+func (r *Registry) UpdateFields(slug string, updates map[string]any) error {
+	if len(updates) == 0 {
+		return nil
+	}
+	return r.db.Model(&TenantRecord{}).Where("slug = ?", strings.ToLower(strings.TrimSpace(slug))).Updates(updates).Error
+}
+
+// Delete removes a tenant record from the registry.
+func (r *Registry) Delete(slug string) error {
+	return r.db.Where("slug = ?", strings.ToLower(strings.TrimSpace(slug))).Delete(&TenantRecord{}).Error
+}
+
+// IsDomainTaken reports whether host is already assigned as domain or custom_domain on another tenant.
+func (r *Registry) IsDomainTaken(rawHost, excludeSlug string) (bool, error) {
+	host := NormalizeHost(rawHost)
+	if host == "" {
+		return false, nil
+	}
+	var count int64
+	err := r.db.Model(&TenantRecord{}).
+		Where("slug != ? AND (LOWER(domain) = ? OR (custom_domain != '' AND LOWER(custom_domain) = ?))",
+			strings.ToLower(strings.TrimSpace(excludeSlug)), host, host).
+		Count(&count).Error
+	return count > 0, err
 }
 
 // List returns all tenant records ordered by creation time.

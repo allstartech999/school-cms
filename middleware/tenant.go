@@ -21,6 +21,8 @@ func TenantResolver(mgr *tenant.Manager) func(http.Handler) http.Handler {
 					http.Error(w, `{"error":"School website not found"}`, http.StatusNotFound)
 				case errors.Is(err, tenant.ErrTenantSuspended):
 					http.Error(w, `{"error":"School website is suspended"}`, http.StatusForbidden)
+				case errors.Is(err, tenant.ErrTenantDedicated):
+					http.Error(w, `{"error":"Tenant is hosted in a dedicated container; route traffic to its upstream URL"}`, http.StatusBadGateway)
 				default:
 					http.Error(w, `{"error":"Failed to resolve tenant"}`, http.StatusInternalServerError)
 				}

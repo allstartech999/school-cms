@@ -23,6 +23,9 @@
 - **Backend:** Go (`net/http` standard library router, GORM ORM, PostgreSQL driver).
 - **Frontend:** React 19, Vite, Tailwind CSS v4, Lucide Icons.
 - **Embedded Production Binary:** Production serves single binary via `//go:embed all:dist`.
+- **Pure Go Image Processing (`CGO_ENABLED=0`):** Uses `github.com/kolesa-team/go-webp/v2` (`v2.1.0`, Pure Go + SIMD) instead of `chai2010/webp` / CGO `libwebp`. No `gcc`, `libwebp-dev`, or `CGO_ENABLED=1` required.
+- **No `SETUP_TOKEN` Gate:** The initial setup wizard (`handlers/setup.go`) no longer requires `SETUP_TOKEN` / `X-Setup-Token`.
+- **Theme Flash Prevention:** Keep SSR `<style id="school-theme-vars">` injection (`handlers/seo.go`) aligned with `applyCachedSchoolTheme()` (`frontend/src/main.jsx`) and `frontend/src/App.jsx` so custom themes do not flash green on first paint.
 
 ## 🎨 Admin UI & UX Guidelines
 - **Plain Language for School Admins:** Avoid exposing developer/infrastructure jargon (e.g., `GitHub Releases`, `Watchtower`, `SHA256`, `atomic`, `os/arch`, `(แคช)`, deploy-mode badges) in end-user/admin UI copy.
@@ -46,8 +49,9 @@
 - **Frontend Commits Include `dist/`:** When committing `frontend/src/` changes in this repo, run `cd frontend && npm run build` and include the updated `dist/` bundle in the same commit (since Go embeds `dist/`). Check `git status` to avoid staging unrelated working-tree modifications.
 
 ## 📦 Releases & Self-Updater
-- **Default Branch:** `master` (GitHub Actions in `.github/workflows/docker-publish.yml` triggers on `[main, master]` and tags `v*`).
-- **Tag Release:** `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z` publishes multi-arch GHCR Docker images (`linux/amd64`, `linux/arm64`) and native CGO (`libwebp`) single binaries for `linux/amd64`, `linux/arm64`, and `windows/amd64` with `checksums.txt`.
+- **Default Branch:** `master`.
+- **Local Cross-Compile Release (Zero GitHub Actions Quota):** Auto runners in `.github/workflows/docker-publish.yml` have been removed (only a manual `workflow_dispatch` `test` job remains) to preserve GitHub Actions quota. Build locally with `CGO_ENABLED=0` for `linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, and `windows/amd64`, generate `checksums.txt`, and publish Docker images/release assets manually.
+- **Docker Images:** `ghcr.io/allstartech999/school-cms:<version>` and `:latest` (multi-arch `linux/amd64`, `linux/arm64`).
 - **Cross-Platform Restart:** Keep OS-specific restart logic split (`handlers/updater_unix.go` uses `SIGTERM`; `handlers/updater_windows.go` uses `os.Exit(0)`).
 - **GitLab Mirror:** GitLab ignores `.github/workflows/`; updates and Docker images are served from GitHub (`allstartech999/school-cms`).
 

@@ -51,6 +51,15 @@ import { uploadMedia } from '../../api';
 import BlockRenderer from '../BlockRenderer';
 import AdminImagePickerField from './AdminImagePickerField';
 import VisualContentEditor from './VisualContentEditor';
+import ColorPicker from './ui/ColorPicker';
+import {
+  PILLAR_ICON_OPTIONS,
+  buildDefaultEmblems,
+  buildDefaultIdentityRows,
+  normalizeColorSwatches,
+  parseSchoolProfile,
+  splitSchoolBasicInfoBlock,
+} from '../blocks/schoolProfileUtils';
 
 const BLOCK_DEFS = [
   {
@@ -164,10 +173,56 @@ const BLOCK_DEFS = [
     },
   },
   {
+    type: 'school_identity_header',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'หัวข้อข้อมูลสถานศึกษา',
+    description: 'ส่วนหัวหน้า ป้ายกำกับ ชื่อหัวข้อ และคำอธิบายรอง',
+    icon: Type,
+    defaultProps: {
+      badge: 'ข้อมูลสถานศึกษา',
+      title: 'ข้อมูลพื้นฐานโรงเรียน',
+      subtitle: '',
+      align: 'center',
+    },
+  },
+  {
+    type: 'school_emblems',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'ตราสัญลักษณ์โรงเรียน',
+    description: 'แกลเลอรีตราโรงเรียน เพิ่ม/ลบ/สลับลำดับและแก้คำบรรยายได้',
+    icon: Images,
+    defaultProps: {
+      title: 'ตราสัญลักษณ์โรงเรียน',
+      subtitle: '',
+    },
+  },
+  {
+    type: 'school_identity_table',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'ตารางเอกลักษณ์สถานศึกษา',
+    description: 'ตารางยืดหยุ่น เลือกแถบสีประจำโรงเรียน แก้คำขวัญ เพิ่ม/สลับแถวได้',
+    icon: Table2,
+    defaultProps: {
+      title: 'ข้อมูลพื้นฐานและเอกลักษณ์สถานศึกษา',
+    },
+  },
+  {
+    type: 'school_service_area',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'โรงเรียนในเขตพื้นที่บริการ',
+    description: 'รายชื่อโรงเรียนเครือข่าย เพิ่ม/ลบ/แก้ไขได้อิสระ',
+    icon: Building2,
+    defaultProps: {
+      title: 'โรงเรียนในเขตพื้นที่บริการ',
+      subtitle: '',
+      showCount: true,
+    },
+  },
+  {
     type: 'school_basic_info',
     group: 'ข้อมูลโรงเรียนอัตโนมัติ',
-    label: 'ข้อมูลพื้นฐานโรงเรียน',
-    description: 'ดึงข้อมูลจากเมนู "ข้อมูลโรงเรียน" อัตโนมัติ',
+    label: 'ข้อมูลพื้นฐานโรงเรียน (รวมชุดเดิม)',
+    description: 'ดึงข้อมูลทั้งหมดรวมก้อนเดียว (แนะนำให้แยกเป็นบล็อกย่อย)',
     icon: Building2,
     defaultProps: {},
   },
@@ -540,6 +595,10 @@ function getBlockSummary(block) {
 
 const SCHOOL_DATA_LINKS = {
   school_basic_info: { section: 'profile', label: 'แก้ไขตรา/เอกลักษณ์/คำขวัญโรงเรียน' },
+  school_identity_header: { section: 'profile', label: 'แก้ไขชื่อและข้อมูลโรงเรียน' },
+  school_emblems: { section: 'profile', label: 'แก้ไขตราสัญลักษณ์โรงเรียน' },
+  school_identity_table: { section: 'profile', label: 'แก้ไขสี/คติพจน์/คำขวัญกลาง' },
+  school_service_area: { section: 'profile', label: 'แก้ไขเขตพื้นที่บริการกลาง' },
   school_history: { section: 'profile', label: 'แก้ไขประวัติโรงเรียน' },
   school_personnel: { section: 'personnel', label: 'แก้ไขโครงสร้างและบุคลากร' },
   school_map: { section: 'map', label: 'แก้ไขแผนที่โรงเรียน' },
@@ -1533,6 +1592,28 @@ export default function VisualBlockEditor({
               </div>
             </div>
 
+            <div className="pt-2 border-t border-neutral-100 rounded-xl bg-amber-50/70 border border-amber-200/70 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="text-[11px] text-amber-900">
+                <div className="font-bold">ต้องการปรับแต่งสี แถว หรือจัดลำดับอิสระ?</div>
+                <div className="text-amber-800/80">แยกบล็อกรวมนี้เป็นบล็อกย่อย 3–4 บล็อกได้ทันที (กดย้อนกลับได้)</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const splitBlocks = splitSchoolBasicInfoBlock(p, siteSettings);
+                  const next = [...blocks];
+                  next.splice(idx, 1, ...splitBlocks);
+                  commit(next);
+                  setExpandedIndex(idx);
+                  showNotification?.(`แยกเป็น ${splitBlocks.length} บล็อกย่อยเรียบร้อยแล้ว`, 'success');
+                }}
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <Blocks className="w-3.5 h-3.5" />
+                <span>แยกเป็นบล็อกย่อยอิสระ</span>
+              </button>
+            </div>
+
             {onNavigateSchoolData && (
               <div className="pt-2 border-t border-neutral-100 flex items-center justify-between gap-2 text-[11px] text-neutral-500">
                 <span>ค่าที่เว้นว่างจะดึงจาก &ldquo;ข้อมูลโรงเรียน&rdquo; อัตโนมัติ</span>
@@ -1546,6 +1627,696 @@ export default function VisualBlockEditor({
                 </button>
               </div>
             )}
+          </div>
+        );
+      }
+
+      case 'school_identity_header': {
+        const profile = parseSchoolProfile(siteSettings);
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>ป้ายกำกับด้านบน (เว้นว่างเพื่อซ่อน)</label>
+                <input
+                  type="text"
+                  value={p.badge !== undefined ? p.badge : 'ข้อมูลสถานศึกษา'}
+                  placeholder="เช่น ข้อมูลสถานศึกษา"
+                  onChange={(e) => update({ badge: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>การจัดวางข้อความ</label>
+                <select
+                  value={p.align === 'left' ? 'left' : 'center'}
+                  onChange={(e) => update({ align: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="center">กึ่งกลาง</option>
+                  <option value="left">ชิดซ้าย</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>หัวข้อหลัก</label>
+              <input
+                type="text"
+                value={p.title ?? 'ข้อมูลพื้นฐานโรงเรียน'}
+                placeholder="ข้อมูลพื้นฐานโรงเรียน"
+                onChange={(e) => update({ title: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>คำอธิบายรอง</label>
+              <input
+                type="text"
+                value={p.subtitle || ''}
+                placeholder={profile.subtitle || siteSettings?.school_subtitle || siteSettings?.school_name || ''}
+                onChange={(e) => update({ subtitle: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+          </div>
+        );
+      }
+
+      case 'school_emblems': {
+        const items = Array.isArray(p.items)
+          ? p.items
+          : buildDefaultEmblems(p, siteSettings);
+        const setItems = (nextItems) => update({ items: nextItems });
+        const moveItem = (from, to) => {
+          if (to < 0 || to >= items.length) return;
+          const next = [...items];
+          const [moved] = next.splice(from, 1);
+          next.splice(to, 0, moved);
+          setItems(next);
+        };
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>หัวข้อส่วน (เว้นว่างเพื่อซ่อน)</label>
+                <input
+                  type="text"
+                  value={p.title !== undefined ? p.title : 'ตราสัญลักษณ์โรงเรียน'}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>คำอธิบายรอง</label>
+                <input
+                  type="text"
+                  value={p.subtitle ?? ''}
+                  placeholder={`เครื่องหมายประจำ${siteSettings?.school_name || 'สถานศึกษา'}`}
+                  onChange={(e) => update({ subtitle: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-neutral-100">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-neutral-700">
+                  รายการรูปตรา ({items.length} รูป)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setItems(buildDefaultEmblems({}, siteSettings))}
+                  className="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  โหลดค่าเริ่มต้นจากข้อมูลโรงเรียน
+                </button>
+              </div>
+              {items.map((item, i) => (
+                <div
+                  key={i}
+                  className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-neutral-600">รูปที่ {i + 1}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={i === 0}
+                        onClick={() => moveItem(i, i - 1)}
+                        className="p-1 rounded hover:bg-neutral-200 text-neutral-600 disabled:opacity-30 cursor-pointer"
+                        title="เลื่อนขึ้น"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={i === items.length - 1}
+                        onClick={() => moveItem(i, i + 1)}
+                        className="p-1 rounded hover:bg-neutral-200 text-neutral-600 disabled:opacity-30 cursor-pointer"
+                        title="เลื่อนลง"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setItems(items.filter((_, k) => k !== i))}
+                        className="p-1 rounded hover:bg-rose-50 text-rose-600 cursor-pointer"
+                        title="ลบรูปนี้"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <AdminImagePickerField
+                    label="รูปตราสัญลักษณ์"
+                    value={item.url || ''}
+                    onChange={(url) => {
+                      const next = [...items];
+                      next[i] = { ...item, url };
+                      setItems(next);
+                    }}
+                    previewShape="square"
+                    {...pickerProps}
+                  />
+                  <div>
+                    <label className={labelCls}>คำบรรยายใต้รูป</label>
+                    <input
+                      type="text"
+                      value={item.caption || ''}
+                      placeholder="เช่น ตราสัญลักษณ์รูปแบบดิจิทัล (Graphic)"
+                      onChange={(e) => {
+                        const next = [...items];
+                        next[i] = { ...item, caption: e.target.value };
+                        setItems(next);
+                      }}
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  setItems([...items, { url: '', caption: 'ตราสัญลักษณ์เพิ่มเติม' }])
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> เพิ่มรูปตรา
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      case 'school_identity_table': {
+        const rows = Array.isArray(p.rows)
+          ? p.rows
+          : buildDefaultIdentityRows(p, siteSettings);
+        const setRows = (nextRows) => update({ rows: nextRows });
+        const patchRow = (i, patch) => {
+          const next = [...rows];
+          next[i] = { ...next[i], ...patch };
+          setRows(next);
+        };
+        const moveRow = (from, to) => {
+          if (to < 0 || to >= rows.length) return;
+          const next = [...rows];
+          const [moved] = next.splice(from, 1);
+          next.splice(to, 0, moved);
+          setRows(next);
+        };
+
+        const addRowByType = (type) => {
+          const defaults = {
+            abbreviation: {
+              type: 'abbreviation',
+              label: 'ชื่อ อักษรย่อ',
+              abbreviation: siteSettings?.school_short_name || '',
+              schoolFullName: siteSettings?.school_name || '',
+            },
+            colors: {
+              type: 'colors',
+              label: 'สีประจำโรงเรียน',
+              value: 'เขียว - ขาว',
+              swatches: [siteSettings?.theme_primary_color || '#059669', '#FFFFFF'],
+            },
+            motto_pali: {
+              type: 'motto_pali',
+              label: 'คติพจน์',
+              pali: '',
+              meaning: '',
+            },
+            motto: {
+              type: 'motto',
+              label: 'คำขวัญ',
+              value: '',
+              showPillars: true,
+              pillars: [{ title: 'หัวข้อ', desc: 'คำอธิบายสั้นๆ', icon: 'Star' }],
+            },
+            vision: {
+              type: 'vision',
+              label: 'วิสัยทัศน์',
+              value: '',
+            },
+            text: {
+              type: 'text',
+              label: 'หัวข้อใหม่',
+              value: '',
+            },
+          };
+          setRows([...rows, defaults[type] || defaults.text]);
+        };
+
+        return (
+          <div className="space-y-3">
+            <div>
+              <label className={labelCls}>หัวข้อตาราง (เว้นว่างเพื่อซ่อน)</label>
+              <input
+                type="text"
+                value={
+                  p.title !== undefined
+                    ? p.title
+                    : 'ข้อมูลพื้นฐานและเอกลักษณ์สถานศึกษา'
+                }
+                onChange={(e) => update({ title: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+
+            <div className="space-y-2.5 pt-2 border-t border-neutral-100">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] font-bold text-neutral-700">
+                  แถวข้อมูล ({rows.length} แถว)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRows(buildDefaultIdentityRows({}, siteSettings))}
+                  className="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  โหลดค่าเริ่มต้นจากข้อมูลโรงเรียน
+                </button>
+              </div>
+
+              {rows.map((row, i) => {
+                const type = row?.type || 'text';
+                const swatches =
+                  type === 'colors'
+                    ? normalizeColorSwatches(row.swatches, siteSettings)
+                    : [];
+                const pillars = Array.isArray(row.pillars) ? row.pillars : [];
+
+                return (
+                  <div
+                    key={i}
+                    className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <span className="text-[11px] font-bold text-neutral-700 truncate">
+                          {i + 1}. {row.label || 'แถวข้อมูล'}
+                        </span>
+                        <select
+                          value={type}
+                          onChange={(e) => patchRow(i, { type: e.target.value })}
+                          className="text-[11px] px-1.5 py-0.5 rounded-md border border-neutral-200 bg-white text-neutral-600 outline-none"
+                        >
+                          <option value="text">ข้อความทั่วไป</option>
+                          <option value="abbreviation">ชื่อ/อักษรย่อ</option>
+                          <option value="colors">สีประจำโรงเรียน</option>
+                          <option value="motto_pali">คติพจน์</option>
+                          <option value="motto">คำขวัญ + การ์ดย่อย</option>
+                          <option value="vision">วิสัยทัศน์ (ไฮไลต์)</option>
+                        </select>
+                      </div>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={i === 0}
+                          onClick={() => moveRow(i, i - 1)}
+                          className="p-1 rounded hover:bg-neutral-200 text-neutral-600 disabled:opacity-30 cursor-pointer"
+                          title="เลื่อนขึ้น"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={i === rows.length - 1}
+                          onClick={() => moveRow(i, i + 1)}
+                          className="p-1 rounded hover:bg-neutral-200 text-neutral-600 disabled:opacity-30 cursor-pointer"
+                          title="เลื่อนลง"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRows(rows.filter((_, k) => k !== i))}
+                          className="p-1 rounded hover:bg-rose-50 text-rose-600 cursor-pointer"
+                          title="ลบแถวนี้"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>ชื่อหัวข้อแถว</label>
+                      <input
+                        type="text"
+                        value={row.label || ''}
+                        onChange={(e) => patchRow(i, { label: e.target.value })}
+                        className={inputCls}
+                      />
+                    </div>
+
+                    {type === 'abbreviation' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                          <label className={labelCls}>อักษรย่อ</label>
+                          <input
+                            type="text"
+                            value={row.abbreviation || ''}
+                            onChange={(e) => patchRow(i, { abbreviation: e.target.value })}
+                            className={inputCls}
+                          />
+                        </div>
+                        <div>
+                          <label className={labelCls}>ชื่อเต็มโรงเรียน</label>
+                          <input
+                            type="text"
+                            value={row.schoolFullName || ''}
+                            onChange={(e) => patchRow(i, { schoolFullName: e.target.value })}
+                            className={inputCls}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {type === 'colors' && (
+                      <div className="space-y-2.5">
+                        <div>
+                          <label className={labelCls}>ชื่อสีประจำโรงเรียน</label>
+                          <input
+                            type="text"
+                            value={row.value || ''}
+                            placeholder="เช่น สีเขียว-ขาว"
+                            onChange={(e) => patchRow(i, { value: e.target.value })}
+                            className={inputCls}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className={labelCls}>แถบสีตัวอย่าง (เลือกสีได้อิสระ)</label>
+                          <div className="space-y-2">
+                            {swatches.map((hex, sIdx) => (
+                              <div key={sIdx} className="flex items-center gap-2">
+                                <div className="flex-1">
+                                  <ColorPicker
+                                    id={`school-swatch-${idx}-${i}-${sIdx}`}
+                                    value={hex}
+                                    fallback={sIdx === 0 ? '#059669' : '#FFFFFF'}
+                                    onChange={(nextHex) => {
+                                      const nextSwatches = [...swatches];
+                                      nextSwatches[sIdx] = nextHex;
+                                      patchRow(i, { swatches: nextSwatches });
+                                    }}
+                                  />
+                                </div>
+                                {swatches.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      patchRow(i, {
+                                        swatches: swatches.filter((_, k) => k !== sIdx),
+                                      });
+                                    }}
+                                    className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 cursor-pointer"
+                                    title="ลบสีนี้"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patchRow(i, { swatches: [...swatches, '#EAB308'] })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-neutral-200 hover:border-emerald-400 text-neutral-700 text-[11px] font-semibold cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" /> เพิ่มสี
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {type === 'motto_pali' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                          <label className={labelCls}>คติพจน์ (บาลี/หลัก)</label>
+                          <input
+                            type="text"
+                            value={row.pali || ''}
+                            onChange={(e) => patchRow(i, { pali: e.target.value })}
+                            className={inputCls}
+                          />
+                        </div>
+                        <div>
+                          <label className={labelCls}>ความหมาย</label>
+                          <input
+                            type="text"
+                            value={row.meaning || ''}
+                            onChange={(e) => patchRow(i, { meaning: e.target.value })}
+                            className={inputCls}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {type === 'motto' && (
+                      <div className="space-y-2.5">
+                        <div>
+                          <label className={labelCls}>ข้อความคำขวัญ</label>
+                          <input
+                            type="text"
+                            value={row.value || ''}
+                            onChange={(e) => patchRow(i, { value: e.target.value })}
+                            className={inputCls}
+                          />
+                        </div>
+                        <label className="inline-flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={row.showPillars !== false}
+                            onChange={(e) =>
+                              patchRow(i, { showPillars: e.target.checked })
+                            }
+                            className="rounded border-neutral-300 text-emerald-600 focus:ring-emerald-500"
+                          />
+                          <span>แสดงการ์ดคำอธิบายย่อยใต้คำขวัญ</span>
+                        </label>
+                        {row.showPillars !== false && (
+                          <div className="space-y-2 pl-2 border-l-2 border-emerald-200">
+                            {pillars.map((pillar, pIdx) => (
+                              <div
+                                key={pIdx}
+                                className="p-2 rounded-lg bg-white border border-neutral-200 space-y-1.5"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <select
+                                    value={pillar.icon || 'BookOpen'}
+                                    onChange={(e) => {
+                                      const nextP = [...pillars];
+                                      nextP[pIdx] = { ...pillar, icon: e.target.value };
+                                      patchRow(i, { pillars: nextP });
+                                    }}
+                                    className="text-[11px] px-1.5 py-1 rounded border border-neutral-200 bg-neutral-50"
+                                  >
+                                    {PILLAR_ICON_OPTIONS.map((opt) => (
+                                      <option key={opt.key} value={opt.key}>
+                                        {opt.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <input
+                                    type="text"
+                                    value={pillar.title || ''}
+                                    placeholder="หัวข้อ"
+                                    onChange={(e) => {
+                                      const nextP = [...pillars];
+                                      nextP[pIdx] = { ...pillar, title: e.target.value };
+                                      patchRow(i, { pillars: nextP });
+                                    }}
+                                    className={inputCls}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      patchRow(i, {
+                                        pillars: pillars.filter((_, k) => k !== pIdx),
+                                      })
+                                    }
+                                    className="p-1 rounded hover:bg-rose-50 text-rose-600 cursor-pointer shrink-0"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                                <input
+                                  type="text"
+                                  value={pillar.desc || ''}
+                                  placeholder="คำอธิบายสั้นๆ"
+                                  onChange={(e) => {
+                                    const nextP = [...pillars];
+                                    nextP[pIdx] = { ...pillar, desc: e.target.value };
+                                    patchRow(i, { pillars: nextP });
+                                  }}
+                                  className={inputCls}
+                                />
+                              </div>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                patchRow(i, {
+                                  pillars: [
+                                    ...pillars,
+                                    { title: 'หัวข้อใหม่', desc: '', icon: 'Star' },
+                                  ],
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" /> เพิ่มการ์ดย่อย
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {(type === 'text' || type === 'vision') && (
+                      <div>
+                        <label className={labelCls}>รายละเอียด</label>
+                        <textarea
+                          rows={2}
+                          value={row.value || ''}
+                          onChange={(e) => patchRow(i, { value: e.target.value })}
+                          className={inputCls}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => addRowByType('text')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> เพิ่มแถวข้อความ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addRowByType('colors')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> เพิ่มแถวสี
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addRowByType('motto')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> เพิ่มแถวคำขวัญ
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      case 'school_service_area': {
+        const profile = parseSchoolProfile(siteSettings);
+        const schools = Array.isArray(p.schools)
+          ? p.schools
+          : Array.isArray(profile.serviceSchools)
+          ? profile.serviceSchools
+          : [];
+        const setSchools = (next) => update({ schools: next });
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>หัวข้อส่วน</label>
+                <input
+                  type="text"
+                  value={p.title !== undefined ? p.title : 'โรงเรียนในเขตพื้นที่บริการ'}
+                  onChange={(e) => update({ title: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ที่ตั้ง/พื้นที่ (แสดงใต้ชื่อ)</label>
+                <input
+                  type="text"
+                  value={p.location || ''}
+                  placeholder={profile.serviceLocation || siteSettings?.school_address || ''}
+                  onChange={(e) => update({ location: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>คำอธิบายรอง</label>
+              <input
+                type="text"
+                value={p.subtitle ?? ''}
+                placeholder={`โรงเรียนเครือข่ายในเขตพื้นที่บริการของ${siteSettings?.school_name || 'สถานศึกษา'}`}
+                onChange={(e) => update({ subtitle: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={p.showCount !== false}
+                onChange={(e) => update({ showCount: e.target.checked })}
+                className="rounded border-neutral-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span>แสดงป้ายจำนวนโรงเรียน</span>
+            </label>
+            <div className="space-y-2 pt-2 border-t border-neutral-100">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-neutral-700">
+                  รายชื่อโรงเรียน ({schools.length} แห่ง)
+                </span>
+                {Array.isArray(profile.serviceSchools) && profile.serviceSchools.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSchools([...profile.serviceSchools])}
+                    className="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                  >
+                    โหลดจากข้อมูลโรงเรียน
+                  </button>
+                )}
+              </div>
+              {schools.map((entry, i) => {
+                const name = typeof entry === 'string' ? entry : entry?.name || '';
+                return (
+                  <div key={i} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={name}
+                      placeholder="ชื่อโรงเรียน"
+                      onChange={(e) => {
+                        const next = [...schools];
+                        next[i] =
+                          typeof entry === 'string'
+                            ? e.target.value
+                            : { ...entry, name: e.target.value };
+                        setSchools(next);
+                      }}
+                      className={inputCls}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSchools(schools.filter((_, k) => k !== i))}
+                      className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setSchools([...schools, ''])}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> เพิ่มโรงเรียน
+              </button>
+            </div>
           </div>
         );
       }

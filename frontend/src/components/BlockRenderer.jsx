@@ -8,6 +8,10 @@ import PersonCardsBlock from './blocks/PersonCardsBlock';
 import RichTextBlock from './blocks/RichTextBlock';
 import ImageGalleryBlock from './blocks/ImageGalleryBlock';
 import SchoolBasicInfoBlock from './blocks/SchoolBasicInfoBlock';
+import SchoolIdentityHeaderBlock from './blocks/SchoolIdentityHeaderBlock';
+import SchoolEmblemsBlock from './blocks/SchoolEmblemsBlock';
+import SchoolIdentityTableBlock from './blocks/SchoolIdentityTableBlock';
+import SchoolServiceAreaBlock from './blocks/SchoolServiceAreaBlock';
 import SchoolHistoryBlock from './blocks/SchoolHistoryBlock';
 import SchoolPersonnelBlock from './blocks/SchoolPersonnelBlock';
 import SchoolMapBlock from './blocks/SchoolMapBlock';
@@ -45,6 +49,10 @@ const BLOCK_COMPONENTS = {
   spacer_divider: SpacerDividerBlock,
   columns: ColumnsBlock,
   school_basic_info: SchoolBasicInfoBlock,
+  school_identity_header: SchoolIdentityHeaderBlock,
+  school_emblems: SchoolEmblemsBlock,
+  school_identity_table: SchoolIdentityTableBlock,
+  school_service_area: SchoolServiceAreaBlock,
   school_history: SchoolHistoryBlock,
   school_personnel: SchoolPersonnelBlock,
   school_map: SchoolMapBlock,

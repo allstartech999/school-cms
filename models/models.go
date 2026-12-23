@@ -475,6 +475,7 @@ type HomepageHeroConfig struct {
 	SecondaryCTA   string            `json:"secondary_cta,omitempty"`
 	SecondaryURL   string            `json:"secondary_url,omitempty"`
 	ImageURL       string            `json:"image_url"`
+	OverlayOpacity *int              `json:"overlay_opacity,omitempty"` // 0-100 percentage for background color overlay
 	ShowChips      *bool             `json:"show_chips,omitempty"`
 	ShowEduEffects *bool             `json:"show_edu_effects,omitempty"`
 	Chips          []HeroChipConfig  `json:"chips,omitempty"`

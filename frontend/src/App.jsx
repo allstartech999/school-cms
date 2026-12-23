@@ -26,6 +26,7 @@ import {
   UserCheck,
   Lock,
   LayoutDashboard,
+  Sliders,
   Smartphone,
   Monitor
 } from 'lucide-react';
@@ -987,6 +988,14 @@ export default function App() {
             <span className="hidden md:inline text-emerald-100/70 text-[11px]">• จัดการเนื้อหา ข่าวสาร และเว็บไซต์โรงเรียน</span>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigateTo('admin/customizer')}
+              className="px-2.5 sm:px-3 py-1 bg-white/10 hover:bg-white/20 text-emerald-50 border border-emerald-400/30 rounded-lg font-medium text-[11px] sm:text-xs transition cursor-pointer flex items-center gap-1.5 shadow-xs"
+            >
+              <Sliders className="w-3.5 h-3.5 shrink-0 text-emerald-300" />
+              <span>แก้ไขหน้าแรก</span>
+            </button>
             <button
               onClick={() => navigateTo('admin')}
               className="px-2.5 sm:px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium text-[11px] sm:text-xs transition cursor-pointer flex items-center gap-1.5 shadow-xs"

@@ -105,6 +105,13 @@ export default function HeroSection({
   const showChips = hero.show_chips !== false;
   const imageUrl = hero.image_url?.trim() || '';
   const hasRealImage = Boolean(imageUrl && imageUrl !== '/images/placeholder-news.svg');
+  const rawOverlayOpacity =
+    hero.overlay_opacity !== undefined && hero.overlay_opacity !== null && hero.overlay_opacity !== ''
+      ? Number(hero.overlay_opacity)
+      : 70;
+  const overlayOpacity = Number.isFinite(rawOverlayOpacity)
+    ? Math.min(100, Math.max(0, rawOverlayOpacity)) / 100
+    : 0.7;
 
   const primaryLabel = hero.primary_cta?.trim() || 'เข้าสู่ระบบ E-Service';
   const primaryUrl = hero.primary_url?.trim() || 'eservice';
@@ -227,7 +234,10 @@ export default function HeroSection({
               ) : (
                 <div className="w-full h-full bg-gradient-to-br from-emerald-900 via-emerald-700 to-teal-700" />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-emerald-950/55 to-slate-900/25" />
+              <div
+                className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-emerald-950/60 to-slate-900/25 transition-opacity duration-200"
+                style={{ opacity: slide.image_url ? overlayOpacity : 1 }}
+              />
             </div>
           );
         })}
@@ -455,7 +465,10 @@ export default function HeroSection({
               ) : (
                 <div className="absolute inset-0 bg-gradient-to-br from-emerald-700 to-teal-900" />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-emerald-950/55 to-transparent" />
+              <div
+                className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-emerald-950/60 to-transparent transition-opacity duration-200"
+                style={{ opacity: imageUrl ? overlayOpacity : 1 }}
+              />
               <div className="relative z-10 p-6 sm:p-9 max-w-2xl">
                 {showBadge && (
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-emerald-100 text-xs font-semibold mb-3">
@@ -545,10 +558,13 @@ export default function HeroSection({
             <img
               src={imageUrl}
               alt={`บรรยากาศการเรียนรู้${siteSettings?.school_name || ''}`}
-              className="w-full h-full object-cover opacity-50"
+              className="w-full h-full object-cover"
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-emerald-950/70 to-emerald-950/35" />
+          <div
+            className="absolute inset-0 bg-gradient-to-r from-slate-950 via-emerald-950/85 to-emerald-950/50 transition-opacity duration-200"
+            style={{ opacity: imageUrl ? overlayOpacity : 1 }}
+          />
         </div>
         {showEduEffects && <ParticleHeroCanvas showEduEffects />}
 
@@ -617,12 +633,21 @@ export default function HeroSection({
           <img
             src={imageUrl}
             alt={`บรรยากาศการเรียนรู้${siteSettings?.school_name || ''}`}
-            className="w-full h-full object-cover opacity-40 scale-105"
+            className="w-full h-full object-cover scale-105"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/95 via-emerald-700/55 to-teal-700/45" />
-        <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-emerald-400/25 blur-3xl pointer-events-none" />
-        <div className="absolute top-1/4 -right-20 w-80 h-80 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-emerald-950 via-emerald-700 to-teal-700 transition-opacity duration-200"
+          style={{ opacity: imageUrl ? overlayOpacity : 1 }}
+        />
+        <div
+          className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-emerald-400/25 blur-3xl pointer-events-none transition-opacity duration-200"
+          style={{ opacity: imageUrl ? overlayOpacity : 1 }}
+        />
+        <div
+          className="absolute top-1/4 -right-20 w-80 h-80 rounded-full bg-sky-400/20 blur-3xl pointer-events-none transition-opacity duration-200"
+          style={{ opacity: imageUrl ? overlayOpacity : 1 }}
+        />
       </div>
 
       {/* Interactive Particle & Education Glyphs Canvas */}

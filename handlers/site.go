@@ -79,6 +79,16 @@ func applyHomepageConfigDefaults(cfg *models.HomepageConfig) {
 	if cfg.Hero.AutoPlayMs <= 0 {
 		cfg.Hero.AutoPlayMs = 5500
 	}
+	if cfg.Hero.OverlayOpacity == nil {
+		defaultOpacity := 70
+		cfg.Hero.OverlayOpacity = &defaultOpacity
+	} else if *cfg.Hero.OverlayOpacity < 0 {
+		zero := 0
+		cfg.Hero.OverlayOpacity = &zero
+	} else if *cfg.Hero.OverlayOpacity > 100 {
+		full := 100
+		cfg.Hero.OverlayOpacity = &full
+	}
 }
 
 // GetHomepageConfig handles GET /api/v1/homepage
@@ -113,6 +123,15 @@ func UpdateHomepageConfig(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		WriteError(w, http.StatusBadRequest, "Invalid JSON payload: "+err.Error())
 		return
+	}
+	if req.Hero.OverlayOpacity != nil {
+		if *req.Hero.OverlayOpacity < 0 {
+			zero := 0
+			req.Hero.OverlayOpacity = &zero
+		} else if *req.Hero.OverlayOpacity > 100 {
+			full := 100
+			req.Hero.OverlayOpacity = &full
+		}
 	}
 
 	dataBytes, err := json.Marshal(req)

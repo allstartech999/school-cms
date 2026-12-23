@@ -256,7 +256,7 @@ export default function CustomizerTab({
             </div>
 
             {/* Main Hero Image */}
-            <div className="pt-3 border-t border-neutral-200/70">
+            <div className="pt-3 border-t border-neutral-200/70 space-y-3">
               <AdminImagePickerField
                 label={activeLayout === 'split' ? 'รูปภาพเด่นด้านขวา' : 'รูปภาพพื้นหลังหลัก'}
                 value={hero.image_url || ''}
@@ -268,6 +268,48 @@ export default function CustomizerTab({
                 showNotification={showNotification}
                 previewShape="banner"
               />
+
+              {activeLayout !== 'split' && (() => {
+                const overlayPct =
+                  hero.overlay_opacity !== undefined && hero.overlay_opacity !== null && hero.overlay_opacity !== ''
+                    ? Math.min(100, Math.max(0, Number(hero.overlay_opacity)))
+                    : 70;
+                return (
+                  <div className="p-3.5 rounded-xl bg-white border border-neutral-200/80 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="hero-overlay-opacity" className="text-sm font-semibold text-neutral-700">
+                        ความเข้มสีทับรูปพื้นหลัง
+                      </label>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold tabular-nums border border-emerald-200/70">
+                        {overlayPct}%
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <input
+                        id="hero-overlay-opacity"
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={overlayPct}
+                        onChange={(e) => updateHero({ overlay_opacity: Number(e.target.value) })}
+                        className="flex-1 accent-emerald-600 cursor-pointer"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => updateHero({ overlay_opacity: 70 })}
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-neutral-600 hover:text-emerald-700 hover:bg-emerald-50 border border-neutral-200 transition cursor-pointer"
+                      >
+                        ค่าเริ่มต้น
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-neutral-500">
+                      <span>0% เห็นรูปชัดเจนเต็มที่</span>
+                      <span>100% สีเขียวทึบเต็มที่</span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Main Hero Text */}

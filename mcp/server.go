@@ -608,7 +608,7 @@ func registerResources(s *server.MCPServer) {
 		mcp.WithMIMEType("application/json"),
 	)
 	s.AddResource(resSettings, func(ctx context.Context, request mcp.ReadResourceRequest) ([]mcp.ResourceContents, error) {
-		settings := handlers.GetSiteSettingsInternal()
+		settings := handlers.GetSiteSettingsInternalWithContext(ctx)
 		b, _ := json.MarshalIndent(settings, "", "  ")
 		return []mcp.ResourceContents{
 			mcp.TextResourceContents{
@@ -711,7 +711,7 @@ func handleListMedia(ctx context.Context, request mcp.CallToolRequest) (*mcp.Cal
 	}
 
 	var mediaList []models.Media
-	if err := db.DB.Order("created_at DESC").Limit(limit).Find(&mediaList).Error; err != nil {
+	if err := db.FromContext(ctx).Order("created_at DESC").Limit(limit).Find(&mediaList).Error; err != nil {
 		return mcp.NewToolResultError("Failed to list media: " + err.Error()), nil
 	}
 
@@ -748,7 +748,7 @@ func handleCreateOrUpdatePage(ctx context.Context, request mcp.CallToolRequest) 
 	}
 
 	var existing models.Page
-	res := db.DB.Where("slug = ?", slug).First(&existing)
+	res := db.FromContext(ctx).Where("slug = ?", slug).First(&existing)
 	if res.Error == nil {
 		// Update existing
 		existing.Title = title
@@ -774,7 +774,7 @@ func handleCreateOrUpdatePage(ctx context.Context, request mcp.CallToolRequest) 
 		existing.AgentName = agentName
 		existing.UpdatedAt = time.Now()
 
-		if err := db.DB.Save(&existing).Error; err != nil {
+		if err := db.FromContext(ctx).Save(&existing).Error; err != nil {
 			return mcp.NewToolResultError("Failed to update page: " + err.Error()), nil
 		}
 
@@ -799,7 +799,7 @@ func handleCreateOrUpdatePage(ctx context.Context, request mcp.CallToolRequest) 
 		AgentName:       agentName,
 	}
 
-	if err := db.DB.Create(&page).Error; err != nil {
+	if err := db.FromContext(ctx).Create(&page).Error; err != nil {
 		return mcp.NewToolResultError("Failed to create page: " + err.Error()), nil
 	}
 
@@ -815,9 +815,9 @@ func handleGetPage(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallT
 	var page models.Page
 	var dbErr error
 	if id, err := strconv.ParseUint(slugOrID, 10, 64); err == nil {
-		dbErr = db.DB.Where("id = ?", id).First(&page).Error
+		dbErr = db.FromContext(ctx).Where("id = ?", id).First(&page).Error
 	} else {
-		dbErr = db.DB.Where("slug = ?", slugOrID).First(&page).Error
+		dbErr = db.FromContext(ctx).Where("slug = ?", slugOrID).First(&page).Error
 	}
 
 	if dbErr != nil {
@@ -836,9 +836,9 @@ func handleDeletePage(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 
 	var res error
 	if id, err := strconv.ParseUint(slugOrID, 10, 64); err == nil {
-		res = db.DB.Where("id = ?", id).Delete(&models.Page{}).Error
+		res = db.FromContext(ctx).Where("id = ?", id).Delete(&models.Page{}).Error
 	} else {
-		res = db.DB.Where("slug = ?", slugOrID).Delete(&models.Page{}).Error
+		res = db.FromContext(ctx).Where("slug = ?", slugOrID).Delete(&models.Page{}).Error
 	}
 
 	if res != nil {
@@ -850,7 +850,7 @@ func handleDeletePage(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 
 func handleListPages(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	var pages []models.Page
-	if err := db.DB.Order("menu_order ASC, id ASC").Find(&pages).Error; err != nil {
+	if err := db.FromContext(ctx).Order("menu_order ASC, id ASC").Find(&pages).Error; err != nil {
 		return mcp.NewToolResultError("Failed to list pages: " + err.Error()), nil
 	}
 
@@ -900,7 +900,7 @@ func handleCreatePost(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 		AgentName:      request.GetString("agent_name", "AI Reporter"),
 	}
 
-	post, deduplicated, err := handlers.CreateOrDeduplicateAgentPost(req)
+	post, deduplicated, err := handlers.CreateOrDeduplicateAgentPostWithContext(ctx, req)
 	if err != nil {
 		return mcp.NewToolResultError("Failed to create post: " + err.Error()), nil
 	}
@@ -921,9 +921,9 @@ func handleUpdatePost(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 	var post models.Post
 	var dbErr error
 	if id, err := strconv.ParseUint(idOrSlug, 10, 64); err == nil {
-		dbErr = db.DB.Where("id = ?", id).First(&post).Error
+		dbErr = db.FromContext(ctx).Where("id = ?", id).First(&post).Error
 	} else {
-		dbErr = db.DB.Where("slug = ?", idOrSlug).First(&post).Error
+		dbErr = db.FromContext(ctx).Where("slug = ?", idOrSlug).First(&post).Error
 	}
 
 	if dbErr != nil {
@@ -972,7 +972,7 @@ func handleUpdatePost(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 	}
 	post.UpdatedAt = time.Now()
 
-	if err := db.DB.Save(&post).Error; err != nil {
+	if err := db.FromContext(ctx).Save(&post).Error; err != nil {
 		return mcp.NewToolResultError("Failed to update post: " + err.Error()), nil
 	}
 
@@ -988,9 +988,9 @@ func handleGetPost(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallT
 	var post models.Post
 	var dbErr error
 	if id, err := strconv.ParseUint(idOrSlug, 10, 64); err == nil {
-		dbErr = db.DB.Where("id = ?", id).First(&post).Error
+		dbErr = db.FromContext(ctx).Where("id = ?", id).First(&post).Error
 	} else {
-		dbErr = db.DB.Where("slug = ?", idOrSlug).First(&post).Error
+		dbErr = db.FromContext(ctx).Where("slug = ?", idOrSlug).First(&post).Error
 	}
 
 	if dbErr != nil {
@@ -1009,9 +1009,9 @@ func handleDeletePost(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 
 	var res error
 	if id, err := strconv.ParseUint(idOrSlug, 10, 64); err == nil {
-		res = db.DB.Where("id = ?", id).Delete(&models.Post{}).Error
+		res = db.FromContext(ctx).Where("id = ?", id).Delete(&models.Post{}).Error
 	} else {
-		res = db.DB.Where("slug = ?", idOrSlug).Delete(&models.Post{}).Error
+		res = db.FromContext(ctx).Where("slug = ?", idOrSlug).Delete(&models.Post{}).Error
 	}
 
 	if res != nil {
@@ -1032,7 +1032,7 @@ func handleListPosts(ctx context.Context, request mcp.CallToolRequest) (*mcp.Cal
 	}
 	category := request.GetString("category", "")
 
-	query := db.DB.Model(&models.Post{}).Order("created_at DESC")
+	query := db.FromContext(ctx).Model(&models.Post{}).Order("created_at DESC")
 	if category != "" && category != "ทั้งหมด" {
 		query = query.Where("category = ?", category)
 	}
@@ -1048,13 +1048,13 @@ func handleListPosts(ctx context.Context, request mcp.CallToolRequest) (*mcp.Cal
 }
 
 func handleGetHomepageConfig(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	cfg := handlers.GetHomepageConfigInternal()
+	cfg := handlers.GetHomepageConfigInternalWithContext(ctx)
 	b, _ := json.MarshalIndent(cfg, "", "  ")
 	return mcp.NewToolResultText(string(b)), nil
 }
 
 func handleUpdateHomepageConfig(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	cfg := handlers.GetHomepageConfigInternal()
+	cfg := handlers.GetHomepageConfigInternalWithContext(ctx)
 
 	if h := request.GetString("hero_heading", ""); h != "" {
 		cfg.Hero.Heading = h
@@ -1104,7 +1104,7 @@ func handleUpdateHomepageConfig(ctx context.Context, request mcp.CallToolRequest
 		cfg.CustomBlocks = cb
 	}
 
-	if err := handlers.SaveHomepageConfigInternal(cfg); err != nil {
+	if err := handlers.SaveHomepageConfigInternalWithContext(ctx, cfg); err != nil {
 		return mcp.NewToolResultError("Failed to save homepage config: " + err.Error()), nil
 	}
 
@@ -1120,7 +1120,7 @@ func handleManageNavigationMenu(ctx context.Context, request mcp.CallToolRequest
 
 	switch strings.ToLower(action) {
 	case "reset":
-		_ = db.DB.Where("key = ?", "nav_menu").Delete(&models.Setting{})
+		_ = db.FromContext(ctx).Where("key = ?", "nav_menu").Delete(&models.Setting{})
 		return mcp.NewToolResultText("Navigation menu has been reset to dynamic defaults."), nil
 
 	case "move_item":
@@ -1136,7 +1136,7 @@ func handleManageNavigationMenu(ctx context.Context, request mcp.CallToolRequest
 			return mcp.NewToolResultError("parent is required for move_item (e.g. 'about')"), nil
 		}
 
-		currentMenu := handlers.GetNavigationMenuInternal()
+		currentMenu := handlers.GetNavigationMenuInternalWithContext(ctx)
 		var targetItem *models.MenuItem
 		var newTopMenu []models.MenuItem
 
@@ -1186,7 +1186,7 @@ func handleManageNavigationMenu(ctx context.Context, request mcp.CallToolRequest
 			return mcp.NewToolResultError(fmt.Sprintf("Parent '%s' not found in navigation menu", parentID)), nil
 		}
 
-		if err := handlers.SaveNavigationMenuInternal(newTopMenu); err != nil {
+		if err := handlers.SaveNavigationMenuInternalWithContext(ctx, newTopMenu); err != nil {
 			return mcp.NewToolResultError("Failed to save updated menu: " + err.Error()), nil
 		}
 
@@ -1202,7 +1202,7 @@ func handleManageNavigationMenu(ctx context.Context, request mcp.CallToolRequest
 		if err := json.Unmarshal([]byte(menuJSON), &items); err != nil {
 			return mcp.NewToolResultError("Invalid menu_json: " + err.Error()), nil
 		}
-		if err := handlers.SaveNavigationMenuInternal(items); err != nil {
+		if err := handlers.SaveNavigationMenuInternalWithContext(ctx, items); err != nil {
 			return mcp.NewToolResultError("Failed to save menu: " + err.Error()), nil
 		}
 		return mcp.NewToolResultText("Navigation menu set successfully!"), nil
@@ -1214,7 +1214,7 @@ func handleManageNavigationMenu(ctx context.Context, request mcp.CallToolRequest
 		}
 
 		var page models.Page
-		if err := db.DB.Where("slug = ?", slug).First(&page).Error; err != nil {
+		if err := db.FromContext(ctx).Where("slug = ?", slug).First(&page).Error; err != nil {
 			return mcp.NewToolResultError("Page with slug '" + slug + "' not found"), nil
 		}
 
@@ -1228,7 +1228,7 @@ func handleManageNavigationMenu(ctx context.Context, request mcp.CallToolRequest
 		if order := request.GetInt("order", 0); order != 0 {
 			page.MenuOrder = order
 		}
-		if err := db.DB.Save(&page).Error; err != nil {
+		if err := db.FromContext(ctx).Save(&page).Error; err != nil {
 			return mcp.NewToolResultError("Failed to update page menu flag: " + err.Error()), nil
 		}
 
@@ -1240,7 +1240,7 @@ func handleManageNavigationMenu(ctx context.Context, request mcp.CallToolRequest
 			return mcp.NewToolResultError("slug is required for remove_page"), nil
 		}
 
-		res := db.DB.Model(&models.Page{}).Where("slug = ?", slug).Update("show_in_menu", false)
+		res := db.FromContext(ctx).Model(&models.Page{}).Where("slug = ?", slug).Update("show_in_menu", false)
 		if res.Error != nil {
 			return mcp.NewToolResultError("Failed to remove page from menu: " + res.Error.Error()), nil
 		}
@@ -1250,14 +1250,14 @@ func handleManageNavigationMenu(ctx context.Context, request mcp.CallToolRequest
 	case "get":
 		fallthrough
 	default:
-		menu := handlers.GetNavigationMenuInternal()
+		menu := handlers.GetNavigationMenuInternalWithContext(ctx)
 		b, _ := json.MarshalIndent(menu, "", "  ")
 		return mcp.NewToolResultText(string(b)), nil
 	}
 }
 
 func handleGetSiteSettings(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	settings := handlers.GetSiteSettingsInternal()
+	settings := handlers.GetSiteSettingsInternalWithContext(ctx)
 	resJSON, err := json.MarshalIndent(settings, "", "  ")
 	if err != nil {
 		return mcp.NewToolResultError("Failed to encode settings: " + err.Error()), nil
@@ -1318,7 +1318,7 @@ func handleUpdateSiteSettings(ctx context.Context, request mcp.CallToolRequest) 
 		setStr("google_site_verification", &req.GoogleSiteVerification)
 	}
 
-	updated, err := handlers.SaveSiteSettingsInternal(req)
+	updated, err := handlers.SaveSiteSettingsInternalWithContext(ctx, req)
 	if err != nil {
 		return mcp.NewToolResultError("Failed to update site settings: " + err.Error()), nil
 	}

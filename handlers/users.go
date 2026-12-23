@@ -37,7 +37,7 @@ func toUserSafeResponse(u models.User) UserSafeResponse {
 // ListUsers handles GET /api/v1/users (AdminAuth)
 func ListUsers(w http.ResponseWriter, r *http.Request) {
 	var users []models.User
-	if err := db.DB.Order("id asc").Find(&users).Error; err != nil {
+	if err := db.FromContext(r.Context()).Order("id asc").Find(&users).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to fetch users: "+err.Error())
 		return
 	}
@@ -89,7 +89,7 @@ func CreateUser(w http.ResponseWriter, r *http.Request) {
 
 	// Check if username already exists
 	var existing models.User
-	if err := db.DB.Where("LOWER(username) = LOWER(?)", username).First(&existing).Error; err == nil {
+	if err := db.FromContext(r.Context()).Where("LOWER(username) = LOWER(?)", username).First(&existing).Error; err == nil {
 		WriteError(w, http.StatusConflict, "ชื่อผู้ใช้นี้มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น")
 		return
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -111,7 +111,7 @@ func CreateUser(w http.ResponseWriter, r *http.Request) {
 		Role:     role,
 	}
 
-	if err := db.DB.Create(&newUser).Error; err != nil {
+	if err := db.FromContext(r.Context()).Create(&newUser).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "ไม่สามารถสร้างผู้ใช้ได้: "+err.Error())
 		return
 	}
@@ -135,7 +135,7 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var user models.User
-	if err := db.DB.First(&user, id).Error; err != nil {
+	if err := db.FromContext(r.Context()).First(&user, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			WriteError(w, http.StatusNotFound, "ไม่พบผู้ใช้ที่ระบุ")
 		} else {
@@ -181,7 +181,7 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 			// Protection 3: Cannot demote the last remaining admin
 			if user.Role == "admin" && role != "admin" {
 				var adminCount int64
-				db.DB.Model(&models.User{}).Where("role = ?", "admin").Count(&adminCount)
+				db.FromContext(r.Context()).Model(&models.User{}).Where("role = ?", "admin").Count(&adminCount)
 				if adminCount <= 1 {
 					WriteError(w, http.StatusBadRequest, "ไม่สามารถลดระดับสิทธิ์ของผู้ดูแลระบบคนสุดท้ายได้")
 					return
@@ -205,7 +205,7 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		user.Password = string(hashedPass)
 	}
 
-	if err := db.DB.Save(&user).Error; err != nil {
+	if err := db.FromContext(r.Context()).Save(&user).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "ไม่สามารถบันทึกข้อมูลผู้ใช้ได้: "+err.Error())
 		return
 	}
@@ -229,7 +229,7 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var user models.User
-	if err := db.DB.First(&user, id).Error; err != nil {
+	if err := db.FromContext(r.Context()).First(&user, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			WriteError(w, http.StatusNotFound, "ไม่พบผู้ใช้ที่ระบุ")
 		} else {
@@ -252,13 +252,13 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 
 	// Protection 3: Prevent deleting if it's the last admin
 	var adminCount int64
-	db.DB.Model(&models.User{}).Where("role = ?", "admin").Count(&adminCount)
+	db.FromContext(r.Context()).Model(&models.User{}).Where("role = ?", "admin").Count(&adminCount)
 	if user.Role == "admin" && adminCount <= 1 {
 		WriteError(w, http.StatusBadRequest, "ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้")
 		return
 	}
 
-	if err := db.DB.Delete(&user).Error; err != nil {
+	if err := db.FromContext(r.Context()).Delete(&user).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to delete user: "+err.Error())
 		return
 	}

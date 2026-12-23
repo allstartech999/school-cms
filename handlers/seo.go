@@ -106,7 +106,7 @@ func CleanText(input string, maxLen int) string {
 
 // BuildPageMeta analyzes the request path and queries the DB to build appropriate SEO & OG meta tags
 func BuildPageMeta(r *http.Request) PageMeta {
-	settings := GetSiteSettingsInternal()
+	settings := GetSiteSettingsInternalWithContext(r.Context())
 	baseURL := GetBaseURL(r)
 
 	path := r.URL.Path
@@ -157,13 +157,13 @@ func BuildPageMeta(r *http.Request) PageMeta {
 		}
 		identifier = strings.Trim(identifier, "/")
 
-		if identifier != "" && db.DB != nil {
+		if identifier != "" && db.FromContext(r.Context()) != nil {
 			var post models.Post
 			var err error
 			if idNum, parseErr := strconv.ParseUint(identifier, 10, 64); parseErr == nil {
-				err = db.DB.Where("id = ? AND status = 'published'", idNum).First(&post).Error
+				err = db.FromContext(r.Context()).Where("id = ? AND status = 'published'", idNum).First(&post).Error
 			} else {
-				err = db.DB.Where("slug = ? AND status = 'published'", identifier).First(&post).Error
+				err = db.FromContext(r.Context()).Where("slug = ? AND status = 'published'", identifier).First(&post).Error
 			}
 
 			if err == nil && post.ID > 0 {
@@ -245,13 +245,13 @@ func BuildPageMeta(r *http.Request) PageMeta {
 		}
 		identifier = strings.Trim(identifier, "/")
 
-		if identifier != "" && db.DB != nil {
+		if identifier != "" && db.FromContext(r.Context()) != nil {
 			var page models.Page
 			var err error
 			if idNum, parseErr := strconv.ParseUint(identifier, 10, 64); parseErr == nil {
-				err = db.DB.Where("id = ? AND status = 'published'", idNum).First(&page).Error
+				err = db.FromContext(r.Context()).Where("id = ? AND status = 'published'", idNum).First(&page).Error
 			} else {
-				err = db.DB.Where("slug = ? AND status = 'published'", identifier).First(&page).Error
+				err = db.FromContext(r.Context()).Where("slug = ? AND status = 'published'", identifier).First(&page).Error
 			}
 
 			if err == nil && page.ID > 0 {
@@ -494,16 +494,16 @@ func GetSitemapXML(w http.ResponseWriter, r *http.Request) {
 	today := time.Now().Format("2006-01-02")
 
 	var posts []models.Post
-	if db.DB != nil {
-		_ = db.DB.Select("id, slug, updated_at, created_at").
+	if db.FromContext(r.Context()) != nil {
+		_ = db.FromContext(r.Context()).Select("id, slug, updated_at, created_at").
 			Where("status = ?", "published").
 			Order("updated_at DESC").
 			Find(&posts).Error
 	}
 
 	var pages []models.Page
-	if db.DB != nil {
-		_ = db.DB.Select("id, slug, updated_at, created_at").
+	if db.FromContext(r.Context()) != nil {
+		_ = db.FromContext(r.Context()).Select("id, slug, updated_at, created_at").
 			Where("status = ?", "published").
 			Order("updated_at DESC").
 			Find(&pages).Error

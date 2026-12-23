@@ -16,7 +16,7 @@ import (
 // ListPages handles GET /api/v1/pages
 func ListPages(w http.ResponseWriter, r *http.Request) {
 	menuOnly := r.URL.Query().Get("menu") == "true"
-	query := db.DB.Model(&models.Page{})
+	query := db.FromContext(r.Context()).Model(&models.Page{})
 
 	if menuOnly {
 		query = query.Where("show_in_menu = ?", true)
@@ -48,9 +48,9 @@ func GetPage(w http.ResponseWriter, r *http.Request) {
 	var err error
 
 	if id, parseErr := strconv.ParseUint(slugOrID, 10, 64); parseErr == nil {
-		err = db.DB.Where("id = ?", id).First(&p).Error
+		err = db.FromContext(r.Context()).Where("id = ?", id).First(&p).Error
 	} else {
-		err = db.DB.Where("slug = ?", slugOrID).First(&p).Error
+		err = db.FromContext(r.Context()).Where("slug = ?", slugOrID).First(&p).Error
 	}
 
 	if err != nil {
@@ -103,7 +103,7 @@ func CreatePage(w http.ResponseWriter, r *http.Request) {
 		MenuIcon:        req.MenuIcon,
 	}
 
-	if err := db.DB.Create(&page).Error; err != nil {
+	if err := db.FromContext(r.Context()).Create(&page).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to create page: "+err.Error())
 		return
 	}
@@ -125,7 +125,7 @@ func UpdatePage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var page models.Page
-	if err := db.DB.First(&page, id).Error; err != nil {
+	if err := db.FromContext(r.Context()).First(&page, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			WriteError(w, http.StatusNotFound, "Page not found")
 		} else {
@@ -158,7 +158,7 @@ func UpdatePage(w http.ResponseWriter, r *http.Request) {
 		updates["slug"] = req.Slug
 	}
 
-	if err := db.DB.Model(&page).Updates(updates).Error; err != nil {
+	if err := db.FromContext(r.Context()).Model(&page).Updates(updates).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to update page: "+err.Error())
 		return
 	}
@@ -177,7 +177,7 @@ func DeletePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res := db.DB.Delete(&models.Page{}, id)
+	res := db.FromContext(r.Context()).Delete(&models.Page{}, id)
 	if res.Error != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to delete page: "+res.Error.Error())
 		return

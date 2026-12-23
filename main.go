@@ -11,10 +11,12 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"school-cms/auth"
 	"school-cms/db"
 	"school-cms/handlers"
 	schoolmcp "school-cms/mcp"
 	"school-cms/middleware"
+	"school-cms/tenant"
 	"strings"
 	"syscall"
 	"time"
@@ -50,23 +52,41 @@ func main() {
 	}
 	log.Println("Starting School CMS server with configured JWT...")
 
-	// 1. Initialize PostgreSQL Database via GORM
-	database, err := db.InitDB()
-	if err != nil {
-		log.Fatalf("Failed to initialize database: %v", err)
-	}
+	// 1. Initialize database (single-tenant default, or multi-tenant registry + LRU SQLite pool)
+	multiTenant := tenant.IsMultiTenantMode()
+	var tenantMgr *tenant.Manager
+	var singleSetupDone bool
 
-	sqlDB, err := database.DB()
-	if err == nil {
-		defer sqlDB.Close()
-	}
+	if multiTenant {
+		if !auth.HasConfiguredEnvSecret() {
+			log.Fatal("SECURITY: JWT_SECRET (or SECRET_KEY/APP_KEY) must be configured when MULTI_TENANT_MODE=true")
+		}
+		var err error
+		tenantMgr, err = db.NewTenantManagerFromEnv()
+		if err != nil {
+			log.Fatalf("Failed to initialize multi-tenant manager: %v", err)
+		}
+		defer tenantMgr.Close()
+		log.Println("Multi-tenant mode ENABLED (SQLite database-per-tenant with LRU pool).")
+	} else {
+		database, err := db.InitDB()
+		if err != nil {
+			log.Fatalf("Failed to initialize database: %v", err)
+		}
 
-	if err := db.EnsureBootstrapAgentKey(database); err != nil {
-		log.Printf("Warning: failed to ensure bootstrap agent key: %v", err)
-	}
+		sqlDB, err := database.DB()
+		if err == nil {
+			defer sqlDB.Close()
+		}
 
-	// Seed default school plugins once (safe to disable/uninstall later)
-	handlers.EnsureDefaultPluginsSeeded()
+		if err := db.EnsureBootstrapAgentKey(database); err != nil {
+			log.Printf("Warning: failed to ensure bootstrap agent key: %v", err)
+		}
+
+		// Seed default school plugins once (safe to disable/uninstall later)
+		handlers.EnsureDefaultPluginsSeeded()
+		singleSetupDone = db.IsSetupCompleted(database)
+	}
 
 	// If running in MCP Stdio mode, start and block here
 	if *mcpStdio {
@@ -248,8 +268,18 @@ func main() {
 		handlers.ServeSEOPage(w, r, nil)
 	})
 
-	// Wrap router with SecurityHeaders, CORS and Logging middlewares
-	handler := middleware.SecurityHeaders(middleware.CORS(middleware.Logging(mux)))
+	// Wrap router with optional multi-tenant resolver, SecurityHeaders, CORS and Logging middlewares
+	var rootHandler http.Handler = mux
+	if multiTenant {
+		rootMux := http.NewServeMux()
+		rootMux.HandleFunc("GET /api/v1/platform/health", handlers.NewPlatformHealthHandler(tenantMgr))
+		rootMux.HandleFunc("GET /api/v1/platform/caddy-ask", handlers.NewCaddyAskHandler(tenantMgr))
+		rootMux.HandleFunc("POST /api/v1/platform/signup", handlers.NewTenantSignupHandler(tenantMgr))
+		rootMux.HandleFunc("GET /api/v1/platform/tenants/{slug}/export", handlers.NewTenantExportHandler(tenantMgr))
+		rootMux.Handle("/", middleware.TenantResolver(tenantMgr)(mux))
+		rootHandler = rootMux
+	}
+	handler := middleware.SecurityHeaders(middleware.CORS(middleware.Logging(rootHandler)))
 
 	ln, port, err := bindServerListener(os.Getenv("PORT"))
 	if err != nil {
@@ -265,6 +295,24 @@ func main() {
 
 	// Server run context for graceful shutdown
 	serverCtx, serverStopCtx := context.WithCancel(context.Background())
+
+	// Periodic idle SQLite eviction in multi-tenant mode
+	if multiTenant && tenantMgr != nil {
+		go func() {
+			ticker := time.NewTicker(5 * time.Minute)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-serverCtx.Done():
+					return
+				case now := <-ticker.C:
+					if evicted := tenantMgr.EvictIdle(now); evicted > 0 {
+						log.Printf("Evicted %d idle tenant SQLite connection(s)", evicted)
+					}
+				}
+			}
+		}()
+	}
 
 	// Listen for syscall signals for process to interrupt/quit
 	sig := make(chan os.Signal, 1)
@@ -294,17 +342,17 @@ func main() {
 
 	baseURL := "http://localhost:" + port
 	launchURL := baseURL
-	if !db.IsSetupCompleted(database) {
+	if !multiTenant && !singleSetupDone {
 		launchURL = baseURL + "/setup"
 	}
 
 	log.Printf("🌿 School CMS พร้อมใช้งานแล้วที่ %s", baseURL)
-	if !db.IsSetupCompleted(database) {
+	if !multiTenant && !singleSetupDone {
 		log.Printf("👉 ยังไม่ได้ตั้งค่าโรงเรียน กรุณาเปิด %s เพื่อเริ่มใช้งานครั้งแรก", launchURL)
 	}
 	log.Println("กด Ctrl+C หรือปิดหน้าต่างนี้เพื่อหยุดการทำงาน")
 
-	if canAutoOpenBrowser(runtime.GOOS, handlers.DetectDeployMode(), handlers.IsReleaseBuild(), *noOpenBrowserFlag, *openBrowserFlag) {
+	if !multiTenant && canAutoOpenBrowser(runtime.GOOS, handlers.DetectDeployMode(), handlers.IsReleaseBuild(), *noOpenBrowserFlag, *openBrowserFlag) {
 		openBrowserAsync(launchURL)
 	}
 

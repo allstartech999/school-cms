@@ -11,6 +11,7 @@ import (
 	"school-cms/auth"
 	"school-cms/db"
 	"school-cms/models"
+	"school-cms/tenant"
 	"strings"
 	"sync"
 
@@ -79,10 +80,10 @@ func checkSetupToken(r *http.Request) bool {
 
 // GetSetupStatus handles GET /api/v1/setup/status
 func GetSetupStatus(w http.ResponseWriter, r *http.Request) {
-	completed := db.IsSetupCompleted(db.DB)
+	completed := db.IsSetupCompleted(db.FromContext(r.Context()))
 	var userCount int64
-	if db.DB != nil {
-		db.DB.Model(&models.User{}).Count(&userCount)
+	if db.FromContext(r.Context()) != nil {
+		db.FromContext(r.Context()).Model(&models.User{}).Count(&userCount)
 	}
 	driver := db.ActiveDriver
 	if driver == "" {
@@ -101,7 +102,7 @@ func GetSetupStatus(w http.ResponseWriter, r *http.Request) {
 // SetupUploadLogo handles POST /api/v1/setup/upload-logo
 // Strictly locked once setup_completed=true (returns 403 Forbidden).
 func SetupUploadLogo(w http.ResponseWriter, r *http.Request) {
-	if db.IsSetupCompleted(db.DB) {
+	if db.IsSetupCompleted(db.FromContext(r.Context())) {
 		WriteError(w, http.StatusForbidden, "ระบบตั้งค่าเริ่มต้นเสร็จสมบูรณ์แล้ว")
 		return
 	}
@@ -140,7 +141,7 @@ func SetupUploadLogo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	EnsureUploadDir()
+	EnsureUploadDirForContext(r.Context())
 	media, err := saveMediaBytes(r.Context(), rawBytes, header.Filename, ext, expectedMime, "โลโก้โรงเรียน", "", false)
 	if err != nil {
 		WriteError(w, http.StatusBadRequest, err.Error())
@@ -157,7 +158,7 @@ func CompleteSetup(w http.ResponseWriter, r *http.Request) {
 	setupMu.Lock()
 	defer setupMu.Unlock()
 
-	if db.IsSetupCompleted(db.DB) {
+	if db.IsSetupCompleted(db.FromContext(r.Context())) {
 		WriteError(w, http.StatusForbidden, "ระบบตั้งค่าเริ่มต้นเสร็จสมบูรณ์แล้ว")
 		return
 	}
@@ -263,7 +264,7 @@ func CompleteSetup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var createdUser models.User
-	txErr := db.DB.Transaction(func(tx *gorm.DB) error {
+	txErr := db.FromContext(r.Context()).Transaction(func(tx *gorm.DB) error {
 		if db.IsSetupCompleted(tx) {
 			return ErrValidation{Message: "ALREADY_COMPLETED"}
 		}
@@ -380,7 +381,11 @@ func CompleteSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := auth.GenerateToken(createdUser.ID, createdUser.Username, createdUser.Role, 0)
+	var tenantSlug string
+	if tc := tenant.FromContext(r.Context()); tc != nil {
+		tenantSlug = tc.Slug
+	}
+	token, err := auth.GenerateTokenForTenant(createdUser.ID, createdUser.Username, createdUser.Role, tenantSlug, 0)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "ตั้งค่าสำเร็จแล้ว แต่ไม่สามารถสร้าง Token ได้: "+err.Error())
 		return
@@ -395,6 +400,6 @@ func CompleteSetup(w http.ResponseWriter, r *http.Request) {
 			"name":     createdUser.Name,
 			"role":     createdUser.Role,
 		},
-		"settings": GetSiteSettingsInternal(),
+		"settings": GetSiteSettingsInternalWithContext(r.Context()),
 	})
 }

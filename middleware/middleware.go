@@ -1,13 +1,17 @@
 package middleware
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"school-cms/auth"
 	"school-cms/db"
 	"school-cms/models"
+	"school-cms/tenant"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 // Logging middleware logs the incoming requests
@@ -65,8 +69,14 @@ func validateUserToken(r *http.Request) bool {
 		return false
 	}
 
+	if tc := tenant.FromContext(r.Context()); tc != nil {
+		if claims.TenantSlug == "" || claims.TenantSlug != tc.Slug {
+			return false
+		}
+	}
+
 	var user models.User
-	if err := db.DB.Where("id = ? AND LOWER(username) = LOWER(?)", claims.UserID, claims.Username).First(&user).Error; err == nil {
+	if err := db.FromContext(r.Context()).Where("id = ? AND LOWER(username) = LOWER(?)", claims.UserID, claims.Username).First(&user).Error; err == nil {
 		return true
 	}
 	return false
@@ -105,28 +115,30 @@ func ExtractAgentKey(r *http.Request) string {
 // ValidateAgentKey checks if the provided key is valid and active in database.
 // Default legacy key 'agent-school-secret-key-2026' is explicitly disallowed.
 func ValidateAgentKey(key string) bool {
-	_, ok := validateAndLookupAgentKey(key)
+	_, ok := validateAndLookupAgentKey(context.Background(), key)
 	return ok
 }
 
-func validateAndLookupAgentKey(key string) (*models.AgentKey, bool) {
+func validateAndLookupAgentKey(ctx context.Context, key string) (*models.AgentKey, bool) {
 	if key == "" || key == "agent-school-secret-key-2026" {
 		return nil, false
 	}
 
+	database := db.FromContext(ctx)
+
 	// 1. Check in AgentKey table
 	var agentKey models.AgentKey
-	if err := db.DB.Where("key = ? AND is_active = ?", key, true).First(&agentKey).Error; err == nil {
-		go func(id uint) {
+	if err := database.Where("key = ? AND is_active = ?", key, true).First(&agentKey).Error; err == nil {
+		go func(d *gorm.DB, id uint) {
 			now := time.Now()
-			_ = db.DB.Model(&models.AgentKey{}).Where("id = ?", id).Update("last_used_at", &now)
-		}(agentKey.ID)
+			_ = d.Model(&models.AgentKey{}).Where("id = ?", id).Update("last_used_at", &now)
+		}(database, agentKey.ID)
 		return &agentKey, true
 	}
 
 	// 2. Check in legacy settings if custom and not the default
 	var setting models.Setting
-	if err := db.DB.Where("key = ?", "agent_key").First(&setting).Error; err == nil && setting.Value != "" && setting.Value != "agent-school-secret-key-2026" {
+	if err := database.Where("key = ?", "agent_key").First(&setting).Error; err == nil && setting.Value != "" && setting.Value != "agent-school-secret-key-2026" {
 		return nil, key == setting.Value
 	}
 
@@ -137,7 +149,7 @@ func validateAndLookupAgentKey(key string) (*models.AgentKey, bool) {
 func MCPAgentAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		key := ExtractAgentKey(r)
-		if agentKey, ok := validateAndLookupAgentKey(key); ok {
+		if agentKey, ok := validateAndLookupAgentKey(r.Context(), key); ok {
 			if agentKey != nil {
 				r = r.WithContext(models.WithAgentKey(r.Context(), agentKey))
 			}
@@ -145,8 +157,9 @@ func MCPAgentAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		// For MCP message endpoint, allow active sessionId created via authenticated /mcp/sse
-		if r.URL.Query().Get("sessionId") != "" {
+		// For legacy single-tenant MCP message endpoint, allow active sessionId created via authenticated /mcp/sse.
+		// In multi-tenant mode, always require an explicit valid Agent Key on every request.
+		if tenant.FromContext(r.Context()) == nil && r.URL.Query().Get("sessionId") != "" {
 			next(w, r)
 			return
 		}
@@ -164,7 +177,7 @@ func AgentAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		agentKey, ok := validateAndLookupAgentKey(key)
+		agentKey, ok := validateAndLookupAgentKey(r.Context(), key)
 		if !ok {
 			http.Error(w, `{"error": "Unauthorized: Invalid or revoked Agent Key"}`, http.StatusUnauthorized)
 			return
@@ -187,7 +200,7 @@ func AgentOrAdminAuth(next http.HandlerFunc) http.HandlerFunc {
 
 		// Check Agent Key
 		key := ExtractAgentKey(r)
-		if agentKey, ok := validateAndLookupAgentKey(key); ok {
+		if agentKey, ok := validateAndLookupAgentKey(r.Context(), key); ok {
 			if agentKey != nil {
 				r = r.WithContext(models.WithAgentKey(r.Context(), agentKey))
 			}

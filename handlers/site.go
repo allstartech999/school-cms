@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"school-cms/db"
@@ -94,7 +95,7 @@ func applyHomepageConfigDefaults(cfg *models.HomepageConfig) {
 // GetHomepageConfig handles GET /api/v1/homepage
 func GetHomepageConfig(w http.ResponseWriter, r *http.Request) {
 	var setting models.Setting
-	err := db.DB.Where("key = ?", "homepage_config").First(&setting).Error
+	err := db.FromContext(r.Context()).Where("key = ?", "homepage_config").First(&setting).Error
 	if err != nil || strings.TrimSpace(setting.Value) == "" {
 		// Return default
 		var defCfg models.HomepageConfig
@@ -145,7 +146,7 @@ func UpdateHomepageConfig(w http.ResponseWriter, r *http.Request) {
 		Value: string(dataBytes),
 	}
 
-	if err := db.DB.Save(&setting).Error; err != nil {
+	if err := db.FromContext(r.Context()).Save(&setting).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to save homepage config: "+err.Error())
 		return
 	}
@@ -158,9 +159,14 @@ func UpdateHomepageConfig(w http.ResponseWriter, r *http.Request) {
 
 // GetNavigationMenuInternal returns the current active navigation menu items
 func GetNavigationMenuInternal() []models.MenuItem {
+	return GetNavigationMenuInternalWithContext(context.Background())
+}
+
+// GetNavigationMenuInternalWithContext is the tenant-aware variant of GetNavigationMenuInternal.
+func GetNavigationMenuInternalWithContext(ctx context.Context) []models.MenuItem {
 	// 1. Check if there is an explicit nav_menu override
 	var customMenuSetting models.Setting
-	if err := db.DB.Where("key = ?", "nav_menu").First(&customMenuSetting).Error; err == nil && strings.TrimSpace(customMenuSetting.Value) != "" {
+	if err := db.FromContext(ctx).Where("key = ?", "nav_menu").First(&customMenuSetting).Error; err == nil && strings.TrimSpace(customMenuSetting.Value) != "" {
 		var customItems []models.MenuItem
 		if err := json.Unmarshal([]byte(customMenuSetting.Value), &customItems); err == nil && len(customItems) > 0 {
 			// Auto-heal legacy or invalid data where ShowInMenu is missing/false for all items
@@ -268,7 +274,7 @@ func GetNavigationMenuInternal() []models.MenuItem {
 
 	// 3. Query pages marked with show_in_menu = true OR show_in_bottom_nav = true
 	var dynamicPages []models.Page
-	_ = db.DB.Where("(show_in_menu = ? OR show_in_bottom_nav = ?) AND status = ?", true, true, "published").
+	_ = db.FromContext(ctx).Where("(show_in_menu = ? OR show_in_bottom_nav = ?) AND status = ?", true, true, "published").
 		Order("menu_order ASC, id ASC").
 		Find(&dynamicPages).Error
 
@@ -344,6 +350,11 @@ func GetNavigationMenuInternal() []models.MenuItem {
 
 // SaveNavigationMenuInternal saves custom menu items to the database
 func SaveNavigationMenuInternal(items []models.MenuItem) error {
+	return SaveNavigationMenuInternalWithContext(context.Background(), items)
+}
+
+// SaveNavigationMenuInternalWithContext is the tenant-aware variant of SaveNavigationMenuInternal.
+func SaveNavigationMenuInternalWithContext(ctx context.Context, items []models.MenuItem) error {
 	b, err := json.Marshal(items)
 	if err != nil {
 		return err
@@ -354,13 +365,13 @@ func SaveNavigationMenuInternal(items []models.MenuItem) error {
 		Value: string(b),
 	}
 
-	return db.DB.Save(&setting).Error
+	return db.FromContext(ctx).Save(&setting).Error
 }
 
 // GetNavigationMenu handles GET /api/v1/menu
 // Combines base site pages with dynamic pages marked show_in_menu=true
 func GetNavigationMenu(w http.ResponseWriter, r *http.Request) {
-	menu := GetNavigationMenuInternal()
+	menu := GetNavigationMenuInternalWithContext(r.Context())
 	WriteJSON(w, http.StatusOK, menu)
 }
 
@@ -372,7 +383,7 @@ func UpdateNavigationMenu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := SaveNavigationMenuInternal(items); err != nil {
+	if err := SaveNavigationMenuInternalWithContext(r.Context(), items); err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to save navigation menu: "+err.Error())
 		return
 	}
@@ -385,7 +396,7 @@ func UpdateNavigationMenu(w http.ResponseWriter, r *http.Request) {
 
 // ResetNavigationMenu handles POST /api/v1/menu/reset (Clears custom menu override)
 func ResetNavigationMenu(w http.ResponseWriter, r *http.Request) {
-	_ = db.DB.Where("key = ?", "nav_menu").Delete(&models.Setting{})
+	_ = db.FromContext(r.Context()).Where("key = ?", "nav_menu").Delete(&models.Setting{})
 	WriteJSON(w, http.StatusOK, map[string]any{
 		"message": "Navigation menu reset to dynamic default",
 	})
@@ -393,19 +404,27 @@ func ResetNavigationMenu(w http.ResponseWriter, r *http.Request) {
 
 // Helper function to fetch or update homepage config directly
 func SaveHomepageConfigInternal(cfg models.HomepageConfig) error {
+	return SaveHomepageConfigInternalWithContext(context.Background(), cfg)
+}
+
+func SaveHomepageConfigInternalWithContext(ctx context.Context, cfg models.HomepageConfig) error {
 	b, err := json.Marshal(cfg)
 	if err != nil {
 		return err
 	}
-	return db.DB.Save(&models.Setting{
+	return db.FromContext(ctx).Save(&models.Setting{
 		Key:   "homepage_config",
 		Value: string(b),
 	}).Error
 }
 
 func GetHomepageConfigInternal() models.HomepageConfig {
+	return GetHomepageConfigInternalWithContext(context.Background())
+}
+
+func GetHomepageConfigInternalWithContext(ctx context.Context) models.HomepageConfig {
 	var s models.Setting
-	if err := db.DB.Where("key = ?", "homepage_config").First(&s).Error; err == nil && strings.TrimSpace(s.Value) != "" {
+	if err := db.FromContext(ctx).Where("key = ?", "homepage_config").First(&s).Error; err == nil && strings.TrimSpace(s.Value) != "" {
 		var cfg models.HomepageConfig
 		if err := json.Unmarshal([]byte(s.Value), &cfg); err == nil {
 			applyHomepageConfigDefaults(&cfg)

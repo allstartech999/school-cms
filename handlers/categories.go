@@ -17,7 +17,7 @@ import (
 // ListCategories handles GET /api/v1/categories
 func ListCategories(w http.ResponseWriter, r *http.Request) {
 	var categories []models.Category
-	if err := db.DB.Order("id ASC").Find(&categories).Error; err != nil {
+	if err := db.FromContext(r.Context()).Order("id ASC").Find(&categories).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to fetch categories: "+err.Error())
 		return
 	}
@@ -28,7 +28,7 @@ func ListCategories(w http.ResponseWriter, r *http.Request) {
 		Count    int64
 	}
 	var counts []PostCount
-	db.DB.Model(&models.Post{}).Select("category, count(*) as count").Group("category").Scan(&counts)
+	db.FromContext(r.Context()).Model(&models.Post{}).Select("category, count(*) as count").Group("category").Scan(&counts)
 
 	countMap := make(map[string]int64)
 	for _, c := range counts {
@@ -66,7 +66,7 @@ func CreateCategory(w http.ResponseWriter, r *http.Request) {
 
 	// Check if already exists
 	var existing models.Category
-	if err := db.DB.Where("name = ?", req.Name).First(&existing).Error; err == nil {
+	if err := db.FromContext(r.Context()).Where("name = ?", req.Name).First(&existing).Error; err == nil {
 		WriteError(w, http.StatusConflict, "หมวดหมู่ '"+req.Name+"' มีอยู่ในระบบแล้ว")
 		return
 	}
@@ -81,7 +81,7 @@ func CreateCategory(w http.ResponseWriter, r *http.Request) {
 
 	// Ensure unique slug
 	var existingSlug models.Category
-	if err := db.DB.Where("slug = ?", slug).First(&existingSlug).Error; err == nil {
+	if err := db.FromContext(r.Context()).Where("slug = ?", slug).First(&existingSlug).Error; err == nil {
 		slug = fmt.Sprintf("%s-%d", slug, time.Now().Unix()%1000)
 	}
 
@@ -90,7 +90,7 @@ func CreateCategory(w http.ResponseWriter, r *http.Request) {
 		Slug: slug,
 	}
 
-	if err := db.DB.Create(&cat).Error; err != nil {
+	if err := db.FromContext(r.Context()).Create(&cat).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to create category: "+err.Error())
 		return
 	}
@@ -115,7 +115,7 @@ func UpdateCategory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var cat models.Category
-	if err := db.DB.First(&cat, id).Error; err != nil {
+	if err := db.FromContext(r.Context()).First(&cat, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			WriteError(w, http.StatusNotFound, "Category not found")
 		} else {
@@ -138,7 +138,7 @@ func UpdateCategory(w http.ResponseWriter, r *http.Request) {
 
 	// Check if another category has the same name
 	var duplicate models.Category
-	if err := db.DB.Where("name = ? AND id != ?", req.Name, id).First(&duplicate).Error; err == nil {
+	if err := db.FromContext(r.Context()).Where("name = ? AND id != ?", req.Name, id).First(&duplicate).Error; err == nil {
 		WriteError(w, http.StatusConflict, "หมวดหมู่ '"+req.Name+"' มีอยู่ในระบบแล้ว")
 		return
 	}
@@ -149,18 +149,18 @@ func UpdateCategory(w http.ResponseWriter, r *http.Request) {
 		cat.Slug = strings.TrimSpace(req.Slug)
 	}
 
-	if err := db.DB.Save(&cat).Error; err != nil {
+	if err := db.FromContext(r.Context()).Save(&cat).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to update category: "+err.Error())
 		return
 	}
 
 	// If name changed, update all posts referencing the old name
 	if oldName != cat.Name {
-		db.DB.Model(&models.Post{}).Where("category = ?", oldName).Update("category", cat.Name)
+		db.FromContext(r.Context()).Model(&models.Post{}).Where("category = ?", oldName).Update("category", cat.Name)
 	}
 
 	var postCount int64
-	db.DB.Model(&models.Post{}).Where("category = ?", cat.Name).Count(&postCount)
+	db.FromContext(r.Context()).Model(&models.Post{}).Where("category = ?", cat.Name).Count(&postCount)
 
 	WriteJSON(w, http.StatusOK, models.CategoryResponse{
 		ID:         cat.ID,
@@ -182,7 +182,7 @@ func DeleteCategory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var cat models.Category
-	if err := db.DB.First(&cat, id).Error; err != nil {
+	if err := db.FromContext(r.Context()).First(&cat, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			WriteError(w, http.StatusNotFound, "Category not found")
 		} else {
@@ -197,9 +197,9 @@ func DeleteCategory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Reassign posts of this category to "ทั่วไป"
-	db.DB.Model(&models.Post{}).Where("category = ?", cat.Name).Update("category", "ทั่วไป")
+	db.FromContext(r.Context()).Model(&models.Post{}).Where("category = ?", cat.Name).Update("category", "ทั่วไป")
 
-	if err := db.DB.Delete(&cat).Error; err != nil {
+	if err := db.FromContext(r.Context()).Delete(&cat).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to delete category: "+err.Error())
 		return
 	}

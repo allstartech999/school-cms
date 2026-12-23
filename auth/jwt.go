@@ -86,11 +86,12 @@ type header struct {
 
 // Claims represents JWT payload data
 type Claims struct {
-	UserID    uint   `json:"uid"`
-	Username  string `json:"usr"`
-	Role      string `json:"rol"`
-	ExpiresAt int64  `json:"exp"`
-	IssuedAt  int64  `json:"iat"`
+	UserID     uint   `json:"uid"`
+	Username   string `json:"usr"`
+	Role       string `json:"rol"`
+	TenantSlug string `json:"tid,omitempty"`
+	ExpiresAt  int64  `json:"exp"`
+	IssuedAt   int64  `json:"iat"`
 }
 
 // GetJWTSecret returns the active secret key for signing JWTs
@@ -131,19 +132,25 @@ func GetJWTSecret() []byte {
 	return out
 }
 
-// GenerateToken creates a signed HS256 JWT token for a user
+// GenerateToken creates a signed HS256 JWT token for a user (single-tenant mode)
 func GenerateToken(userID uint, username, role string, duration time.Duration) (string, error) {
+	return GenerateTokenForTenant(userID, username, role, "", duration)
+}
+
+// GenerateTokenForTenant creates a signed HS256 JWT token scoped to a specific tenant slug.
+func GenerateTokenForTenant(userID uint, username, role, tenantSlug string, duration time.Duration) (string, error) {
 	if duration == 0 {
 		duration = DefaultTokenDuration
 	}
 
 	now := time.Now()
 	claims := Claims{
-		UserID:    userID,
-		Username:  username,
-		Role:      role,
-		IssuedAt:  now.Unix(),
-		ExpiresAt: now.Add(duration).Unix(),
+		UserID:     userID,
+		Username:   username,
+		Role:       role,
+		TenantSlug: strings.ToLower(strings.TrimSpace(tenantSlug)),
+		IssuedAt:   now.Unix(),
+		ExpiresAt:  now.Add(duration).Unix(),
 	}
 
 	h := header{

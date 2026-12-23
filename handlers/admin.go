@@ -1,16 +1,65 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
 	"school-cms/auth"
 	"school-cms/db"
 	"school-cms/models"
+	"school-cms/tenant"
 	"strings"
+	"sync"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )
+
+type loginRateEntry struct {
+	attempts int
+	resetAt  time.Time
+}
+
+var (
+	loginRateMu    sync.Mutex
+	loginRateTable = make(map[string]loginRateEntry)
+)
+
+func allowLoginAttempt(key string, now time.Time) bool {
+	loginRateMu.Lock()
+	defer loginRateMu.Unlock()
+	if len(loginRateTable) > 5000 {
+		for k, v := range loginRateTable {
+			if now.After(v.resetAt) {
+				delete(loginRateTable, k)
+			}
+		}
+	}
+	e, ok := loginRateTable[key]
+	if !ok || now.After(e.resetAt) {
+		return true
+	}
+	return e.attempts < 10
+}
+
+func recordFailedLogin(key string, now time.Time) {
+	loginRateMu.Lock()
+	defer loginRateMu.Unlock()
+	e, ok := loginRateTable[key]
+	if !ok || now.After(e.resetAt) {
+		loginRateTable[key] = loginRateEntry{attempts: 1, resetAt: now.Add(5 * time.Minute)}
+		return
+	}
+	e.attempts++
+	loginRateTable[key] = e
+}
+
+func clearFailedLogin(key string) {
+	loginRateMu.Lock()
+	defer loginRateMu.Unlock()
+	delete(loginRateTable, key)
+}
 
 // GetAdminDefaultPassword retrieves the default admin password from .env
 func GetAdminDefaultPassword() string {
@@ -36,8 +85,14 @@ func GetAuthenticatedUser(r *http.Request) *models.User {
 		return nil
 	}
 
+	if tc := tenant.FromContext(r.Context()); tc != nil {
+		if claims.TenantSlug == "" || claims.TenantSlug != tc.Slug {
+			return nil
+		}
+	}
+
 	var user models.User
-	if err := db.DB.Where("id = ? AND LOWER(username) = LOWER(?)", claims.UserID, claims.Username).First(&user).Error; err == nil {
+	if err := db.FromContext(r.Context()).Where("id = ? AND LOWER(username) = LOWER(?)", claims.UserID, claims.Username).First(&user).Error; err == nil {
 		return &user
 	}
 	return nil
@@ -57,8 +112,13 @@ func IsPasswordChangeRequiredForUser(user *models.User) bool {
 
 // IsPasswordChangeRequired checks if the default admin user is still using the default system password
 func IsPasswordChangeRequired() bool {
+	return IsPasswordChangeRequiredWithContext(context.Background())
+}
+
+// IsPasswordChangeRequiredWithContext is the tenant-aware variant of IsPasswordChangeRequired.
+func IsPasswordChangeRequiredWithContext(ctx context.Context) bool {
 	var adminUser models.User
-	if err := db.DB.Where("LOWER(username) = LOWER(?)", "admin").First(&adminUser).Error; err == nil {
+	if err := db.FromContext(ctx).Where("LOWER(username) = LOWER(?)", "admin").First(&adminUser).Error; err == nil {
 		return IsPasswordChangeRequiredForUser(&adminUser)
 	}
 	return false
@@ -66,6 +126,14 @@ func IsPasswordChangeRequired() bool {
 
 // AdminLogin handles POST /api/v1/admin/login
 func AdminLogin(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	rateKey := clientIPSimple(r) + "|" + tenant.NormalizeHost(r.Host)
+	now := time.Now()
+	if !allowLoginAttempt(rateKey, now) {
+		WriteError(w, http.StatusTooManyRequests, "พยายามเข้าสู่ระบบผิดพลาดหลายครั้ง กรุณารอสักครู่แล้วลองใหม่")
+		return
+	}
+
 	var req models.LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		WriteError(w, http.StatusBadRequest, "Invalid JSON payload")
@@ -85,8 +153,9 @@ func AdminLogin(w http.ResponseWriter, r *http.Request) {
 
 	// Find user in users table
 	var user models.User
-	err := db.DB.Where("LOWER(username) = LOWER(?)", username).First(&user).Error
+	err := db.FromContext(r.Context()).Where("LOWER(username) = LOWER(?)", username).First(&user).Error
 	if err != nil {
+		recordFailedLogin(rateKey, now)
 		WriteError(w, http.StatusUnauthorized, "ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง")
 		return
 	}
@@ -99,19 +168,25 @@ func AdminLogin(w http.ResponseWriter, r *http.Request) {
 			// Upgrade to bcrypt
 			if hashed, hErr := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost); hErr == nil {
 				user.Password = string(hashed)
-				_ = db.DB.Save(&user)
+				_ = db.FromContext(r.Context()).Save(&user)
 				matchErr = nil
 			}
 		}
 
 		if matchErr != nil {
+			recordFailedLogin(rateKey, now)
 			WriteError(w, http.StatusUnauthorized, "ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง")
 			return
 		}
 	}
 
+	clearFailedLogin(rateKey)
 	mustChange := IsPasswordChangeRequiredForUser(&user)
-	token, err := auth.GenerateToken(user.ID, user.Username, user.Role, 0)
+	var tenantSlug string
+	if tc := tenant.FromContext(r.Context()); tc != nil {
+		tenantSlug = tc.Slug
+	}
+	token, err := auth.GenerateTokenForTenant(user.ID, user.Username, user.Role, tenantSlug, 0)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "ไม่สามารถสร้าง Token ยืนยันตัวตนได้: "+err.Error())
 		return
@@ -137,7 +212,7 @@ func AdminVerify(w http.ResponseWriter, r *http.Request) {
 	if user != nil {
 		mustChange = IsPasswordChangeRequiredForUser(user)
 	} else {
-		mustChange = IsPasswordChangeRequired()
+		mustChange = IsPasswordChangeRequiredWithContext(r.Context())
 	}
 
 	resp := map[string]any{
@@ -172,8 +247,8 @@ func AdminChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	newPassword := strings.TrimSpace(req.NewPassword)
-	if len(newPassword) < 4 {
-		WriteError(w, http.StatusBadRequest, "รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 4 ตัวอักษร")
+	if len(newPassword) < 8 {
+		WriteError(w, http.StatusBadRequest, "รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 8 ตัวอักษร")
 		return
 	}
 
@@ -203,7 +278,7 @@ func AdminChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user.Password = string(hashed)
-	if err := db.DB.Save(user).Error; err != nil {
+	if err := db.FromContext(r.Context()).Save(user).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "ไม่สามารถบันทึกรหัสผ่านใหม่ได้: "+err.Error())
 		return
 	}
@@ -217,16 +292,17 @@ func AdminChangePassword(w http.ResponseWriter, r *http.Request) {
 // GetStats handles GET /api/v1/stats
 func GetStats(w http.ResponseWriter, r *http.Request) {
 	var totalPosts, totalPages, agentPosts, totalViews int64
-	db.DB.Model(&models.Post{}).Count(&totalPosts)
-	db.DB.Model(&models.Page{}).Count(&totalPages)
-	db.DB.Model(&models.Post{}).Where("created_by_agent = ?", true).Count(&agentPosts)
-	db.DB.Model(&models.Post{}).Select("COALESCE(SUM(views), 0)").Scan(&totalViews)
+	database := db.FromContext(r.Context())
+	database.Model(&models.Post{}).Count(&totalPosts)
+	database.Model(&models.Page{}).Count(&totalPages)
+	database.Model(&models.Post{}).Where("created_by_agent = ?", true).Count(&agentPosts)
+	database.Model(&models.Post{}).Select("COALESCE(SUM(views), 0)").Scan(&totalViews)
 
-	settings := GetSiteSettingsInternal()
+	settings := GetSiteSettingsInternalWithContext(r.Context())
 
 	// Get count of active agent keys
 	var activeKeyCount int64
-	db.DB.Model(&models.AgentKey{}).Where("is_active = ?", true).Count(&activeKeyCount)
+	database.Model(&models.AgentKey{}).Where("is_active = ?", true).Count(&activeKeyCount)
 
 	// Check if requester is authenticated user
 	user := GetAuthenticatedUser(r)
@@ -238,7 +314,7 @@ func GetStats(w http.ResponseWriter, r *http.Request) {
 	// Fetch active agent key ONLY if requester is an authenticated admin
 	if isAdmin {
 		var firstActiveKey models.AgentKey
-		if err := db.DB.Where("is_active = ?", true).Order("created_at desc").First(&firstActiveKey).Error; err == nil {
+		if err := database.Where("is_active = ?", true).Order("created_at desc").First(&firstActiveKey).Error; err == nil {
 			fullKey = firstActiveKey.Key
 			previewKey = firstActiveKey.Key
 		}
@@ -248,7 +324,7 @@ func GetStats(w http.ResponseWriter, r *http.Request) {
 	if user != nil {
 		mustChange = IsPasswordChangeRequiredForUser(user)
 	} else {
-		mustChange = IsPasswordChangeRequired()
+		mustChange = IsPasswordChangeRequiredWithContext(r.Context())
 	}
 
 	stats := map[string]any{

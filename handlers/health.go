@@ -7,13 +7,14 @@ import (
 
 // GetHealth handles GET /api/v1/health for orchestrators, load balancers, and school-cms-manager.
 func GetHealth(w http.ResponseWriter, r *http.Request) {
+	database := db.FromContext(r.Context())
 	dbStatus := "ok"
 	httpStatus := http.StatusOK
 
-	if db.DB == nil {
+	if database == nil {
 		dbStatus = "uninitialized"
 		httpStatus = http.StatusServiceUnavailable
-	} else if sqlDB, err := db.DB.DB(); err != nil {
+	} else if sqlDB, err := database.DB(); err != nil {
 		dbStatus = "error"
 		httpStatus = http.StatusServiceUnavailable
 	} else if err := sqlDB.PingContext(r.Context()); err != nil {
@@ -31,6 +32,6 @@ func GetHealth(w http.ResponseWriter, r *http.Request) {
 		"service":         "school-cms",
 		"version":         buildVersion,
 		"db":              dbStatus,
-		"setup_completed": db.DB != nil && db.IsSetupCompleted(db.DB),
+		"setup_completed": database != nil && db.IsSetupCompleted(database),
 	})
 }

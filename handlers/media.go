@@ -15,6 +15,7 @@ import (
 	"school-cms/db"
 	"school-cms/models"
 	"school-cms/storage"
+	"school-cms/tenant"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,11 +44,38 @@ var allowedUploadExtensions = map[string]string{
 
 // EnsureUploadDir creates the directory if not exists
 func EnsureUploadDir() string {
+	return EnsureUploadDirForContext(context.Background())
+}
+
+// EnsureUploadDirForContext creates the tenant-scoped upload directory if it does not exist.
+func EnsureUploadDirForContext(ctx context.Context) string {
 	now := time.Now()
 	subDir := fmt.Sprintf("%d/%02d", now.Year(), now.Month())
-	targetDir := filepath.Join(UploadBaseDir, subDir)
+	targetDir := filepath.Join(tenant.UploadDirFromContext(ctx), subDir)
 	_ = os.MkdirAll(targetDir, 0755)
 	return subDir
+}
+
+// CheckTenantDiskQuota verifies that adding incomingBytes does not exceed the tenant's DiskQuotaMB.
+// Returns nil in single-tenant mode or when DiskQuotaMB <= 0.
+func CheckTenantDiskQuota(ctx context.Context, incomingBytes int64) error {
+	t := tenant.FromContext(ctx)
+	if t == nil || t.DiskQuotaMB <= 0 {
+		return nil
+	}
+	uploadDir := tenant.UploadDirFromContext(ctx)
+	var used int64
+	_ = filepath.Walk(uploadDir, func(_ string, info os.FileInfo, err error) error {
+		if err == nil && !info.IsDir() {
+			used += info.Size()
+		}
+		return nil
+	})
+	limit := int64(t.DiskQuotaMB) * 1024 * 1024
+	if used+incomingBytes > limit {
+		return fmt.Errorf("disk quota exceeded (%d MB limit)", t.DiskQuotaMB)
+	}
+	return nil
 }
 
 // isSafeURL validates a URL to prevent SSRF attacks targeting localhost, private LAN, or cloud metadata services
@@ -146,7 +174,11 @@ func saveMediaBytes(ctx context.Context, rawBytes []byte, originalName, ext, con
 	}
 	uniqueName := fmt.Sprintf("%d-%s%s", time.Now().UnixNano(), tag, finalExt)
 
-	provider := storage.GetActiveProvider()
+	if err := CheckTenantDiskQuota(ctx, int64(len(finalBytes))); err != nil {
+		return nil, err
+	}
+
+	provider := storage.GetActiveProviderForContext(ctx)
 	publicURL, size, err := provider.Save(ctx, uniqueName, bytes.NewReader(finalBytes), int64(len(finalBytes)), finalMime)
 	if err != nil {
 		return nil, fmt.Errorf("failed to save media content: %w", err)
@@ -167,7 +199,7 @@ func saveMediaBytes(ctx context.Context, rawBytes []byte, originalName, ext, con
 		AgentName:      agentName,
 	}
 
-	if err := db.DB.Create(&media).Error; err != nil {
+	if err := db.FromContext(ctx).Create(&media).Error; err != nil {
 		return nil, fmt.Errorf("failed to record media in database: %w", err)
 	}
 
@@ -410,7 +442,12 @@ func UploadMedia(w http.ResponseWriter, r *http.Request) {
 	uniqueName := fmt.Sprintf("%d-%s%s", time.Now().UnixNano(), "upload", ext)
 	mimeType := expectedMime
 
-	provider := storage.GetActiveProvider()
+	if err := CheckTenantDiskQuota(r.Context(), handler.Size); err != nil {
+		WriteError(w, http.StatusInsufficientStorage, err.Error())
+		return
+	}
+
+	provider := storage.GetActiveProviderForContext(r.Context())
 	publicURL, size, err := provider.Save(r.Context(), uniqueName, file, handler.Size, mimeType)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to save media: "+err.Error())
@@ -428,7 +465,7 @@ func UploadMedia(w http.ResponseWriter, r *http.Request) {
 		AgentName:      agentName,
 	}
 
-	if err := db.DB.Create(&media).Error; err != nil {
+	if err := db.FromContext(r.Context()).Create(&media).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to save media metadata: "+err.Error())
 		return
 	}
@@ -525,7 +562,7 @@ func ListMedia(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	query := db.DB.Model(&models.Media{})
+	query := db.FromContext(r.Context()).Model(&models.Media{})
 	if q := strings.TrimSpace(r.URL.Query().Get("q")); q != "" {
 		like := "%" + q + "%"
 		query = query.Where("original_name LIKE ? OR alt_text LIKE ?", like, like)
@@ -549,23 +586,23 @@ func DeleteMedia(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var media models.Media
-	if err := db.DB.First(&media, "id = ?", id).Error; err != nil {
+	if err := db.FromContext(r.Context()).First(&media, "id = ?", id).Error; err != nil {
 		WriteError(w, http.StatusNotFound, "Media not found")
 		return
 	}
 
 	// Delete file using storage provider
-	provider := storage.GetActiveProvider()
+	provider := storage.GetActiveProviderForContext(r.Context())
 	_ = provider.Delete(r.Context(), media.URL)
 
 	// Fallback delete from local disk if it was stored locally
 	if strings.HasPrefix(media.URL, "/uploads/") {
 		trimmed := strings.TrimPrefix(media.URL, "/uploads/")
-		localPath := filepath.Join(UploadBaseDir, filepath.FromSlash(trimmed))
+		localPath := filepath.Join(tenant.UploadDirFromContext(r.Context()), filepath.FromSlash(trimmed))
 		_ = os.Remove(localPath)
 	}
 
-	if err := db.DB.Delete(&media).Error; err != nil {
+	if err := db.FromContext(r.Context()).Delete(&media).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to delete media record: "+err.Error())
 		return
 	}

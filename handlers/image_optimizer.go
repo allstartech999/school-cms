@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"school-cms/tenant"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,11 +28,33 @@ var allowedDeviceWidths = []int{16, 32, 48, 64, 96, 128, 256, 384, 640, 750, 828
 var (
 	processingLocks   = make(map[string]*sync.Mutex)
 	processingLocksMu sync.Mutex
+
+	imageWorkerSemOnce sync.Once
+	imageWorkerSem     chan struct{}
 )
+
+// getImageWorkerSem limits concurrent CPU-heavy image resize/WebP encoding jobs
+// so simultaneous uploads across tenants do not saturate CPU cores.
+func getImageWorkerSem() chan struct{} {
+	imageWorkerSemOnce.Do(func() {
+		workers := 2
+		if raw := strings.TrimSpace(os.Getenv("MAX_IMAGE_WORKERS")); raw != "" {
+			if n, err := strconv.Atoi(raw); err == nil && n > 0 && n <= 16 {
+				workers = n
+			}
+		}
+		imageWorkerSem = make(chan struct{}, workers)
+	})
+	return imageWorkerSem
+}
 
 func getLockForKey(key string) *sync.Mutex {
 	processingLocksMu.Lock()
 	defer processingLocksMu.Unlock()
+	// Prevent unbounded memory growth on high-traffic multi-tenant servers
+	if len(processingLocks) > 4096 {
+		processingLocks = make(map[string]*sync.Mutex)
+	}
 	mu, exists := processingLocks[key]
 	if !exists {
 		mu = &sync.Mutex{}
@@ -44,14 +67,14 @@ func isDevMode() bool {
 	return !IsProductionMode()
 }
 
-func getCacheDir() string {
-	cacheDir := filepath.Join(UploadBaseDir, ".cache")
+func getCacheDir(uploadBaseDir string) string {
+	cacheDir := filepath.Join(uploadBaseDir, ".cache")
 	_ = os.MkdirAll(cacheDir, 0755)
 	return cacheDir
 }
 
 // Clean and validate path against allowed root directories to prevent directory traversal
-func resolveImagePath(rawPath string) (string, error) {
+func resolveImagePath(uploadBaseDir, rawPath string) (string, error) {
 	clean := strings.TrimSpace(rawPath)
 	clean = strings.TrimPrefix(clean, "/")
 	clean = filepath.Clean(clean)
@@ -60,33 +83,54 @@ func resolveImagePath(rawPath string) (string, error) {
 		return "", fmt.Errorf("invalid path traversal attempt")
 	}
 
-	var candidatePaths []string
+	type candidate struct {
+		root string
+		path string
+	}
+	var candidates []candidate
 
 	if strings.HasPrefix(clean, "uploads"+string(filepath.Separator)) || strings.HasPrefix(clean, "uploads/") {
 		rel := strings.TrimPrefix(clean, "uploads"+string(filepath.Separator))
 		rel = strings.TrimPrefix(rel, "uploads/")
-		candidatePaths = append(candidatePaths, filepath.Join(UploadBaseDir, rel))
+		candidates = append(candidates, candidate{root: uploadBaseDir, path: filepath.Join(uploadBaseDir, rel)})
 	} else if strings.HasPrefix(clean, "images"+string(filepath.Separator)) || strings.HasPrefix(clean, "images/") {
-		candidatePaths = append(candidatePaths,
-			filepath.Join("frontend", "public", clean),
-			filepath.Join("dist", clean),
+		candidates = append(candidates,
+			candidate{root: filepath.Join("frontend", "public"), path: filepath.Join("frontend", "public", clean)},
+			candidate{root: "dist", path: filepath.Join("dist", clean)},
 		)
 	} else {
 		// Default check inside uploads
-		candidatePaths = append(candidatePaths, filepath.Join(UploadBaseDir, clean))
+		candidates = append(candidates, candidate{root: uploadBaseDir, path: filepath.Join(uploadBaseDir, clean)})
 		// Also fallback check in frontend/public
-		candidatePaths = append(candidatePaths,
-			filepath.Join("frontend", "public", clean),
-			filepath.Join("dist", clean),
+		candidates = append(candidates,
+			candidate{root: filepath.Join("frontend", "public"), path: filepath.Join("frontend", "public", clean)},
+			candidate{root: "dist", path: filepath.Join("dist", clean)},
 		)
 	}
 
-	for _, cand := range candidatePaths {
-		absCand, err := filepath.Abs(cand)
+	for _, cand := range candidates {
+		absRoot, err := filepath.Abs(cand.root)
 		if err != nil {
 			continue
 		}
+		absCand, err := filepath.Abs(cand.path)
+		if err != nil {
+			continue
+		}
+		// Enforce strict directory boundary before stat
+		if !strings.HasPrefix(absCand, absRoot+string(filepath.Separator)) {
+			continue
+		}
 		if info, err := os.Stat(absCand); err == nil && !info.IsDir() {
+			// Also resolve symlinks to prevent symlink escapes across tenant directories
+			if realRoot, rErr := filepath.EvalSymlinks(absRoot); rErr == nil {
+				if realCand, cErr := filepath.EvalSymlinks(absCand); cErr == nil {
+					if !strings.HasPrefix(realCand, realRoot+string(filepath.Separator)) {
+						continue
+					}
+					return realCand, nil
+				}
+			}
 			return absCand, nil
 		}
 	}
@@ -174,7 +218,8 @@ func ServeOptimizedUpload(w http.ResponseWriter, r *http.Request) {
 		} else {
 			w.Header().Set("Cache-Control", "public, max-age=86400")
 		}
-		fileServer := http.StripPrefix("/uploads/", http.FileServer(http.Dir(UploadBaseDir)))
+		uploadBaseDir := tenant.UploadDirFromContext(r.Context())
+		fileServer := http.StripPrefix("/uploads/", http.FileServer(http.Dir(uploadBaseDir)))
 		fileServer.ServeHTTP(w, r)
 		return
 	}
@@ -201,7 +246,13 @@ func OptimizeImageEndpoint(w http.ResponseWriter, r *http.Request) {
 }
 
 func processAndServeImage(w http.ResponseWriter, r *http.Request, relPath string) {
-	diskPath, err := resolveImagePath(relPath)
+	uploadBaseDir := tenant.UploadDirFromContext(r.Context())
+	tenantPrefix := "default"
+	if t := tenant.FromContext(r.Context()); t != nil && t.Slug != "" {
+		tenantPrefix = t.Slug
+	}
+
+	diskPath, err := resolveImagePath(uploadBaseDir, relPath)
 	if err != nil {
 		WriteError(w, http.StatusNotFound, err.Error())
 		return
@@ -247,8 +298,9 @@ func processAndServeImage(w http.ResponseWriter, r *http.Request, relPath string
 
 	targetFormat := determineFormat(r, queryParams.Get("format"), srcExt)
 
-	// Build Cache Key based on file modification time, size, and transformation parameters
-	keyRaw := fmt.Sprintf("%s:%d:%d:%d:%d:%s",
+	// Build Cache Key based on tenant, file modification time, size, and transformation parameters
+	keyRaw := fmt.Sprintf("%s:%s:%d:%d:%d:%d:%s",
+		tenantPrefix,
 		diskPath,
 		fileInfo.ModTime().UnixNano(),
 		fileInfo.Size(),
@@ -277,7 +329,7 @@ func processAndServeImage(w http.ResponseWriter, r *http.Request, relPath string
 		}
 	}
 
-	cacheFile := filepath.Join(getCacheDir(), fmt.Sprintf("%s.%s", cacheHash, targetFormat))
+	cacheFile := filepath.Join(getCacheDir(uploadBaseDir), fmt.Sprintf("%s.%s", cacheHash, targetFormat))
 
 	// Check if already in disk cache (bypass disk cache in dev mode so updates reflect immediately)
 	if !isDevMode() {
@@ -288,7 +340,7 @@ func processAndServeImage(w http.ResponseWriter, r *http.Request, relPath string
 	}
 
 	// Acquire lock for this specific cache key to prevent concurrent duplicate processing
-	lock := getLockForKey(cacheHash)
+	lock := getLockForKey(tenantPrefix + ":" + cacheHash)
 	lock.Lock()
 	defer lock.Unlock()
 
@@ -299,6 +351,11 @@ func processAndServeImage(w http.ResponseWriter, r *http.Request, relPath string
 			return
 		}
 	}
+
+	// Bound concurrent CPU-heavy resize/WebP encoding across all tenants
+	sem := getImageWorkerSem()
+	sem <- struct{}{}
+	defer func() { <-sem }()
 
 	// Decode source image
 	srcImg, err := imaging.Open(diskPath, imaging.AutoOrientation(true))

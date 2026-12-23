@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -17,6 +18,11 @@ var agentPostCreateMu sync.Mutex
 // CreateOrDeduplicateAgentPost creates a new post or returns an existing duplicate
 // matched by idempotency_key, source_url, or (title + category) within the last 10 minutes.
 func CreateOrDeduplicateAgentPost(req models.AgentCreatePostRequest) (*models.Post, bool, error) {
+	return CreateOrDeduplicateAgentPostWithContext(context.Background(), req)
+}
+
+// CreateOrDeduplicateAgentPostWithContext is the tenant-aware variant of CreateOrDeduplicateAgentPost.
+func CreateOrDeduplicateAgentPostWithContext(ctx context.Context, req models.AgentCreatePostRequest) (*models.Post, bool, error) {
 	title := strings.TrimSpace(req.Title)
 	content := strings.TrimSpace(req.Content)
 	layoutData := strings.TrimSpace(req.LayoutData)
@@ -55,21 +61,22 @@ func CreateOrDeduplicateAgentPost(req models.AgentCreatePostRequest) (*models.Po
 	agentPostCreateMu.Lock()
 	defer agentPostCreateMu.Unlock()
 
+	database := db.FromContext(ctx)
 	var existing models.Post
 	if idempotencyKey != "" {
-		if err := db.DB.Where("idempotency_key = ?", idempotencyKey).First(&existing).Error; err == nil {
+		if err := database.Where("idempotency_key = ?", idempotencyKey).First(&existing).Error; err == nil {
 			return &existing, true, nil
 		}
 	}
 
 	if sourceURL != "" {
-		if err := db.DB.Where("source_url = ?", sourceURL).Order("created_at DESC").First(&existing).Error; err == nil {
+		if err := database.Where("source_url = ?", sourceURL).Order("created_at DESC").First(&existing).Error; err == nil {
 			return &existing, true, nil
 		}
 	}
 
 	cutoff := time.Now().Add(-10 * time.Minute)
-	if err := db.DB.Where("title = ? AND category = ? AND created_at >= ?", title, category, cutoff).
+	if err := database.Where("title = ? AND category = ? AND created_at >= ?", title, category, cutoff).
 		Order("created_at DESC").First(&existing).Error; err == nil {
 		return &existing, true, nil
 	}
@@ -93,7 +100,7 @@ func CreateOrDeduplicateAgentPost(req models.AgentCreatePostRequest) (*models.Po
 		Status:         status,
 	}
 
-	if err := db.DB.Create(&post).Error; err != nil {
+	if err := database.Create(&post).Error; err != nil {
 		return nil, false, err
 	}
 
@@ -120,7 +127,7 @@ func AgentCreatePost(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	post, deduplicated, err := CreateOrDeduplicateAgentPost(req)
+	post, deduplicated, err := CreateOrDeduplicateAgentPostWithContext(r.Context(), req)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to insert agent post: "+err.Error())
 		return
@@ -149,7 +156,7 @@ func AgentCreatePost(w http.ResponseWriter, r *http.Request) {
 // Allows AI agents to read the current context of news to avoid duplicates or to summarize
 func AgentListPosts(w http.ResponseWriter, r *http.Request) {
 	var posts []models.Post
-	if err := db.DB.Order("created_at DESC").Limit(30).Find(&posts).Error; err != nil {
+	if err := db.FromContext(r.Context()).Order("created_at DESC").Limit(30).Find(&posts).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -164,7 +171,7 @@ func AgentListPosts(w http.ResponseWriter, r *http.Request) {
 // AgentListPages handles GET /api/v1/agent/pages
 func AgentListPages(w http.ResponseWriter, r *http.Request) {
 	var pages []models.Page
-	if err := db.DB.Order("id ASC").Find(&pages).Error; err != nil {
+	if err := db.FromContext(r.Context()).Order("id ASC").Find(&pages).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -226,7 +233,7 @@ func AgentCreateOrUpdatePage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var existing models.Page
-	res := db.DB.Where("slug = ?", slug).First(&existing)
+	res := db.FromContext(r.Context()).Where("slug = ?", slug).First(&existing)
 	if res.Error == nil {
 		// Update existing
 		existing.Title = req.Title
@@ -248,7 +255,7 @@ func AgentCreateOrUpdatePage(w http.ResponseWriter, r *http.Request) {
 		existing.AgentName = agentName
 		existing.UpdatedAt = time.Now()
 
-		if err := db.DB.Save(&existing).Error; err != nil {
+		if err := db.FromContext(r.Context()).Save(&existing).Error; err != nil {
 			WriteError(w, http.StatusInternalServerError, "Failed to update page: "+err.Error())
 			return
 		}
@@ -289,7 +296,7 @@ func AgentCreateOrUpdatePage(w http.ResponseWriter, r *http.Request) {
 		AgentName:       agentName,
 	}
 
-	if err := db.DB.Create(&page).Error; err != nil {
+	if err := db.FromContext(r.Context()).Create(&page).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to create page: "+err.Error())
 		return
 	}

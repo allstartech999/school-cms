@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"school-cms/tenant"
 	"strings"
 	"time"
 )
@@ -28,10 +29,20 @@ func (l *LocalStorageProvider) Name() string {
 	return "Local Disk Storage"
 }
 
-func (l *LocalStorageProvider) ensureSubDir() (string, error) {
+func (l *LocalStorageProvider) effectiveBaseDir(ctx context.Context) string {
+	if t := tenant.FromContext(ctx); t != nil && t.UploadDir != "" {
+		return t.UploadDir
+	}
+	if l.baseDir != "" {
+		return l.baseDir
+	}
+	return tenant.DefaultUploadDir
+}
+
+func (l *LocalStorageProvider) ensureSubDir(baseDir string) (string, error) {
 	now := time.Now()
 	subDir := fmt.Sprintf("%d/%02d", now.Year(), now.Month())
-	targetDir := filepath.Join(l.baseDir, subDir)
+	targetDir := filepath.Join(baseDir, subDir)
 	if err := os.MkdirAll(targetDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create upload directory %s: %w", targetDir, err)
 	}
@@ -39,12 +50,13 @@ func (l *LocalStorageProvider) ensureSubDir() (string, error) {
 }
 
 func (l *LocalStorageProvider) Save(ctx context.Context, uniqueName string, r io.Reader, size int64, contentType string) (string, int64, error) {
-	subDir, err := l.ensureSubDir()
+	baseDir := l.effectiveBaseDir(ctx)
+	subDir, err := l.ensureSubDir(baseDir)
 	if err != nil {
 		return "", 0, err
 	}
 
-	diskPath := filepath.Join(l.baseDir, subDir, uniqueName)
+	diskPath := filepath.Join(baseDir, subDir, uniqueName)
 	dst, err := os.Create(diskPath)
 	if err != nil {
 		return "", 0, fmt.Errorf("failed to create local file: %w", err)
@@ -65,20 +77,22 @@ func (l *LocalStorageProvider) Delete(ctx context.Context, fileURL string) error
 	if !strings.HasPrefix(fileURL, "/uploads/") {
 		return nil
 	}
+	baseDir := l.effectiveBaseDir(ctx)
 	relPath := strings.TrimPrefix(fileURL, "/uploads/")
-	diskPath := filepath.Join(l.baseDir, filepath.FromSlash(relPath))
+	diskPath := filepath.Join(baseDir, filepath.FromSlash(relPath))
 	_ = os.Remove(diskPath)
 	return nil
 }
 
 func (l *LocalStorageProvider) TestConnection(ctx context.Context) error {
-	if err := os.MkdirAll(l.baseDir, 0755); err != nil {
-		return fmt.Errorf("local upload base directory %s is not accessible: %w", l.baseDir, err)
+	baseDir := l.effectiveBaseDir(ctx)
+	if err := os.MkdirAll(baseDir, 0755); err != nil {
+		return fmt.Errorf("local upload base directory %s is not accessible: %w", baseDir, err)
 	}
 
-	testFile := filepath.Join(l.baseDir, fmt.Sprintf(".test_write_%d", time.Now().UnixNano()))
+	testFile := filepath.Join(baseDir, fmt.Sprintf(".test_write_%d", time.Now().UnixNano()))
 	if err := os.WriteFile(testFile, []byte("ok"), 0644); err != nil {
-		return fmt.Errorf("failed to write test file in %s: %w", l.baseDir, err)
+		return fmt.Errorf("failed to write test file in %s: %w", baseDir, err)
 	}
 	_ = os.Remove(testFile)
 	return nil

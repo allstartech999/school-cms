@@ -82,7 +82,7 @@ func ExportSchoolBackup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var rows []models.Setting
-	if err := db.DB.Where("key IN ?", keys).Find(&rows).Error; err != nil {
+	if err := db.FromContext(r.Context()).Where("key IN ?", keys).Find(&rows).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to export settings: "+err.Error())
 		return
 	}
@@ -94,19 +94,19 @@ func ExportSchoolBackup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var categories []models.Category
-	if err := db.DB.Order("id ASC").Find(&categories).Error; err != nil {
+	if err := db.FromContext(r.Context()).Order("id ASC").Find(&categories).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to export categories: "+err.Error())
 		return
 	}
 
 	var pages []models.Page
-	if err := db.DB.Order("id ASC").Find(&pages).Error; err != nil {
+	if err := db.FromContext(r.Context()).Order("id ASC").Find(&pages).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to export pages: "+err.Error())
 		return
 	}
 
 	var posts []models.Post
-	if err := db.DB.Order("id ASC").Find(&posts).Error; err != nil {
+	if err := db.FromContext(r.Context()).Order("id ASC").Find(&posts).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to export posts: "+err.Error())
 		return
 	}
@@ -114,7 +114,7 @@ func ExportSchoolBackup(w http.ResponseWriter, r *http.Request) {
 	bundle := models.SchoolBackupBundle{
 		SchemaVersion: BackupSchemaVersion,
 		ExportedAt:    time.Now().Format(time.RFC3339),
-		SchoolName:    GetSiteSettingsInternal().SchoolName,
+		SchoolName:    GetSiteSettingsInternalWithContext(r.Context()).SchoolName,
 		Settings:      settingsMap,
 		Categories:    categories,
 		Pages:         pages,
@@ -168,7 +168,7 @@ func ImportSchoolBackup(w http.ResponseWriter, r *http.Request) {
 	allowed := allowedBackupSettingKeys()
 	counts := models.BackupImportCounts{}
 
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
+	err := db.FromContext(r.Context()).Transaction(func(tx *gorm.DB) error {
 		// 1. Settings (strictly filtered through allowlist)
 		for key, rawVal := range bundle.Settings {
 			if !allowed[key] {
@@ -331,6 +331,6 @@ func ImportSchoolBackup(w http.ResponseWriter, r *http.Request) {
 		"message":  "นำเข้าข้อมูลสำรองสำเร็จแล้ว",
 		"mode":     mode,
 		"imported": counts,
-		"settings": GetSiteSettingsInternal(),
+		"settings": GetSiteSettingsInternalWithContext(r.Context()),
 	})
 }

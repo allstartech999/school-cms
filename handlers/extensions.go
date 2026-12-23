@@ -719,11 +719,16 @@ func maskConfigSecrets(cfg map[string]interface{}) map[string]interface{} {
 
 // GetActiveStorageExtensionID returns the ID of currently active storage extension
 func GetActiveStorageExtensionID() string {
+	return GetActiveStorageExtensionIDWithContext(context.Background())
+}
+
+// GetActiveStorageExtensionIDWithContext is the tenant-aware variant of GetActiveStorageExtensionID.
+func GetActiveStorageExtensionIDWithContext(ctx context.Context) string {
 	if storage.IsFiloStorageForced() {
 		return "storage-filo"
 	}
 	var setting models.Setting
-	if err := db.DB.Where("key = ?", "active_storage_extension").First(&setting).Error; err == nil && setting.Value != "" {
+	if err := db.FromContext(ctx).Where("key = ?", "active_storage_extension").First(&setting).Error; err == nil && setting.Value != "" {
 		return setting.Value
 	}
 	return "storage-local"
@@ -733,7 +738,7 @@ func GetActiveStorageExtensionID() string {
 func ListExtensions(w http.ResponseWriter, r *http.Request) {
 	// Query all installed extensions from DB
 	var dbExts []models.Extension
-	if err := db.DB.Find(&dbExts).Error; err != nil {
+	if err := db.FromContext(r.Context()).Find(&dbExts).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to load extensions: "+err.Error())
 		return
 	}
@@ -891,7 +896,7 @@ func EnsureDefaultPluginsSeeded() {
 func ListPublicExtensions(w http.ResponseWriter, r *http.Request) {
 	allowedCategories := []string{"utility", "analytics", "seo"}
 	var exts []models.Extension
-	if err := db.DB.Where("installed = ? AND enabled = ? AND category IN ?", true, true, allowedCategories).Find(&exts).Error; err != nil {
+	if err := db.FromContext(r.Context()).Where("installed = ? AND enabled = ? AND category IN ?", true, true, allowedCategories).Find(&exts).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to load public extensions: "+err.Error())
 		return
 	}
@@ -976,7 +981,7 @@ func InstallExtension(w http.ResponseWriter, r *http.Request) {
 
 	// Check if already in DB
 	var ext models.Extension
-	err := db.DB.Where("id = ?", req.ID).First(&ext).Error
+	err := db.FromContext(r.Context()).Where("id = ?", req.ID).First(&ext).Error
 
 	if err == nil {
 		// Existing extension - mark installed
@@ -999,7 +1004,7 @@ func InstallExtension(w http.ResponseWriter, r *http.Request) {
 		if req.Icon != "" {
 			ext.Icon = req.Icon
 		}
-		if err := db.DB.Save(&ext).Error; err != nil {
+		if err := db.FromContext(r.Context()).Save(&ext).Error; err != nil {
 			WriteError(w, http.StatusInternalServerError, "Failed to update extension: "+err.Error())
 			return
 		}
@@ -1066,7 +1071,7 @@ func InstallExtension(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := db.DB.Create(&ext).Error; err != nil {
+	if err := db.FromContext(r.Context()).Create(&ext).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to create extension record: "+err.Error())
 		return
 	}
@@ -1095,14 +1100,14 @@ func UninstallExtension(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var ext models.Extension
-	if err := db.DB.Where("id = ?", id).First(&ext).Error; err != nil {
+	if err := db.FromContext(r.Context()).Where("id = ?", id).First(&ext).Error; err != nil {
 		WriteError(w, http.StatusNotFound, "Extension not found")
 		return
 	}
 
 	ext.Installed = false
 	ext.Enabled = false
-	if err := db.DB.Save(&ext).Error; err != nil {
+	if err := db.FromContext(r.Context()).Save(&ext).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to uninstall extension: "+err.Error())
 		return
 	}
@@ -1110,7 +1115,7 @@ func UninstallExtension(w http.ResponseWriter, r *http.Request) {
 	// If this was the active storage engine, revert back to local storage
 	activeStorageID := GetActiveStorageExtensionID()
 	if activeStorageID == id {
-		_ = db.DB.Save(&models.Setting{Key: "active_storage_extension", Value: "storage-local"}).Error
+		_ = db.FromContext(r.Context()).Save(&models.Setting{Key: "active_storage_extension", Value: "storage-local"}).Error
 		storage.InvalidateProviderCache()
 	}
 
@@ -1129,7 +1134,7 @@ func ToggleExtension(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var ext models.Extension
-	if err := db.DB.Where("id = ?", id).First(&ext).Error; err != nil {
+	if err := db.FromContext(r.Context()).Where("id = ?", id).First(&ext).Error; err != nil {
 		// If it's a default catalog item not yet in DB, check catalog
 		catalog := DefaultExtensionCatalog()
 		var found *models.ExtensionCatalogItem
@@ -1159,7 +1164,7 @@ func ToggleExtension(w http.ResponseWriter, r *http.Request) {
 			Config:       string(cfgBytes),
 			ConfigSchema: string(schemaBytes),
 		}
-		db.DB.Create(&ext)
+		db.FromContext(r.Context()).Create(&ext)
 	}
 
 	if ext.Category == "storage" && storage.IsFiloStorageForced() {
@@ -1179,18 +1184,18 @@ func ToggleExtension(w http.ResponseWriter, r *http.Request) {
 	if ext.Category == "storage" {
 		if newEnabled {
 			// Disable any other storage extension so only one is active at a time
-			_ = db.DB.Model(&models.Extension{}).
+			_ = db.FromContext(r.Context()).Model(&models.Extension{}).
 				Where("category = ? AND id != ?", "storage", ext.ID).
 				Update("enabled", false).Error
 
 			ext.Enabled = true
-			if err := db.DB.Save(&ext).Error; err != nil {
+			if err := db.FromContext(r.Context()).Save(&ext).Error; err != nil {
 				WriteError(w, http.StatusInternalServerError, "Failed to toggle extension: "+err.Error())
 				return
 			}
 
 			// Set active storage setting
-			_ = db.DB.Save(&models.Setting{Key: "active_storage_extension", Value: ext.ID}).Error
+			_ = db.FromContext(r.Context()).Save(&models.Setting{Key: "active_storage_extension", Value: ext.ID}).Error
 			storage.InvalidateProviderCache()
 
 			WriteJSON(w, http.StatusOK, map[string]interface{}{
@@ -1202,13 +1207,13 @@ func ToggleExtension(w http.ResponseWriter, r *http.Request) {
 		} else {
 			// Disabling storage extension - revert active storage to storage-local
 			ext.Enabled = false
-			if err := db.DB.Save(&ext).Error; err != nil {
+			if err := db.FromContext(r.Context()).Save(&ext).Error; err != nil {
 				WriteError(w, http.StatusInternalServerError, "Failed to toggle extension: "+err.Error())
 				return
 			}
 
-			_ = db.DB.Save(&models.Setting{Key: "active_storage_extension", Value: "storage-local"}).Error
-			_ = db.DB.Model(&models.Extension{}).Where("id = ?", "storage-local").Update("enabled", true).Error
+			_ = db.FromContext(r.Context()).Save(&models.Setting{Key: "active_storage_extension", Value: "storage-local"}).Error
+			_ = db.FromContext(r.Context()).Model(&models.Extension{}).Where("id = ?", "storage-local").Update("enabled", true).Error
 			storage.InvalidateProviderCache()
 
 			WriteJSON(w, http.StatusOK, map[string]interface{}{
@@ -1222,7 +1227,7 @@ func ToggleExtension(w http.ResponseWriter, r *http.Request) {
 
 	// Non-storage extension toggle
 	ext.Enabled = newEnabled
-	if err := db.DB.Save(&ext).Error; err != nil {
+	if err := db.FromContext(r.Context()).Save(&ext).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to toggle extension: "+err.Error())
 		return
 	}
@@ -1248,7 +1253,7 @@ func UpdateExtensionConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var ext models.Extension
-	if err := db.DB.Where("id = ?", id).First(&ext).Error; err != nil {
+	if err := db.FromContext(r.Context()).Where("id = ?", id).First(&ext).Error; err != nil {
 		// If in default catalog, create entry
 		catalog := DefaultExtensionCatalog()
 		var found *models.ExtensionCatalogItem
@@ -1276,7 +1281,7 @@ func UpdateExtensionConfig(w http.ResponseWriter, r *http.Request) {
 			Config:       "{}",
 			ConfigSchema: string(schemaBytes),
 		}
-		db.DB.Create(&ext)
+		db.FromContext(r.Context()).Create(&ext)
 	}
 
 	// Load existing config to preserve masked secrets
@@ -1321,7 +1326,7 @@ func UpdateExtensionConfig(w http.ResponseWriter, r *http.Request) {
 		ext.Enabled = *req.Enabled
 	}
 
-	if err := db.DB.Save(&ext).Error; err != nil {
+	if err := db.FromContext(r.Context()).Save(&ext).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to save configuration: "+err.Error())
 		return
 	}
@@ -1351,7 +1356,7 @@ func TestExtension(w http.ResponseWriter, r *http.Request) {
 
 	// Fetch existing configuration if available
 	var ext models.Extension
-	_ = db.DB.Where("id = ?", id).First(&ext).Error
+	_ = db.FromContext(r.Context()).Where("id = ?", id).First(&ext).Error
 
 	mergedCfg := make(map[string]interface{})
 	if ext.Config != "" {
@@ -1406,9 +1411,9 @@ func GetGoogleDriveOAuthURL(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var ext models.Extension
-	if err := db.DB.Where("id = ?", extID).First(&ext).Error; err != nil {
+	if err := db.FromContext(r.Context()).Where("id = ?", extID).First(&ext).Error; err != nil {
 		if extID == "storage-filo" {
-			_ = db.DB.Where("id = ?", "storage-google-drive").First(&ext).Error
+			_ = db.FromContext(r.Context()).Where("id = ?", "storage-google-drive").First(&ext).Error
 		}
 	}
 
@@ -1490,8 +1495,8 @@ func HandleGoogleDriveOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var ext models.Extension
-	if err := db.DB.Where("id = ?", extID).First(&ext).Error; err != nil {
-		if err := db.DB.Where("id = ?", "storage-google-drive").First(&ext).Error; err != nil {
+	if err := db.FromContext(r.Context()).Where("id = ?", extID).First(&ext).Error; err != nil {
+		if err := db.FromContext(r.Context()).Where("id = ?", "storage-google-drive").First(&ext).Error; err != nil {
 			ext = models.Extension{
 				ID:        extID,
 				Name:      "Filo Storage",
@@ -1602,7 +1607,7 @@ func HandleGoogleDriveOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	updatedCfgBytes, _ := json.Marshal(cfg)
 	ext.Config = string(updatedCfgBytes)
 	ext.Installed = true
-	_ = db.DB.Save(&ext).Error
+	_ = db.FromContext(r.Context()).Save(&ext).Error
 
 	storage.InvalidateProviderCache()
 
@@ -1617,8 +1622,8 @@ func DisconnectGoogleDrive(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var ext models.Extension
-	if err := db.DB.Where("id = ?", extID).First(&ext).Error; err != nil {
-		if err := db.DB.Where("id = ?", "storage-google-drive").First(&ext).Error; err != nil {
+	if err := db.FromContext(r.Context()).Where("id = ?", extID).First(&ext).Error; err != nil {
+		if err := db.FromContext(r.Context()).Where("id = ?", "storage-google-drive").First(&ext).Error; err != nil {
 			WriteError(w, http.StatusNotFound, "Extension not found")
 			return
 		}
@@ -1642,12 +1647,12 @@ func DisconnectGoogleDrive(w http.ResponseWriter, r *http.Request) {
 	cfgBytes, _ := json.Marshal(cfg)
 	ext.Config = string(cfgBytes)
 	ext.Enabled = false
-	_ = db.DB.Save(&ext).Error
+	_ = db.FromContext(r.Context()).Save(&ext).Error
 
 	// If disconnected extension was active storage, revert to storage-local
 	if GetActiveStorageExtensionID() == ext.ID {
-		_ = db.DB.Save(&models.Setting{Key: "active_storage_extension", Value: "storage-local"}).Error
-		_ = db.DB.Model(&models.Extension{}).Where("id = ?", "storage-local").Update("enabled", true).Error
+		_ = db.FromContext(r.Context()).Save(&models.Setting{Key: "active_storage_extension", Value: "storage-local"}).Error
+		_ = db.FromContext(r.Context()).Model(&models.Extension{}).Where("id = ?", "storage-local").Update("enabled", true).Error
 	}
 
 	storage.InvalidateProviderCache()
@@ -1666,7 +1671,7 @@ func GetGoogleDriveStatus(w http.ResponseWriter, r *http.Request) {
 	if targetID != "storage-google-drive" && targetID != "storage-filo" {
 		// Also check if storage-google-drive is installed & enabled
 		var gdriveExt models.Extension
-		if err := db.DB.Where("id = ? AND enabled = ?", "storage-google-drive", true).First(&gdriveExt).Error; err == nil {
+		if err := db.FromContext(r.Context()).Where("id = ? AND enabled = ?", "storage-google-drive", true).First(&gdriveExt).Error; err == nil {
 			targetID = "storage-google-drive"
 		} else {
 			WriteJSON(w, http.StatusOK, map[string]any{
@@ -1681,7 +1686,7 @@ func GetGoogleDriveStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var ext models.Extension
-	if err := db.DB.Where("id = ?", targetID).First(&ext).Error; err != nil {
+	if err := db.FromContext(r.Context()).Where("id = ?", targetID).First(&ext).Error; err != nil {
 		WriteJSON(w, http.StatusOK, map[string]any{
 			"enabled":         false,
 			"ext_id":          targetID,

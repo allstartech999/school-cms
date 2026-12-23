@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -43,12 +44,12 @@ func buildVisitorID(ip, ua, dateStr string) string {
 	return hex.EncodeToString(sum[:])[:32]
 }
 
-func getVisitorCounterConfig() (string, int64) {
+func getVisitorCounterConfig(ctx context.Context) (string, int64) {
 	countMode := "unique_daily"
 	var baseOffset int64
 
 	var ext models.Extension
-	if err := db.DB.Where("id = ?", "analytics-visitor-counter").First(&ext).Error; err != nil {
+	if err := db.FromContext(ctx).Where("id = ?", "analytics-visitor-counter").First(&ext).Error; err != nil {
 		return countMode, baseOffset
 	}
 	if strings.TrimSpace(ext.Config) == "" {
@@ -84,8 +85,8 @@ func getVisitorCounterConfig() (string, int64) {
 	return countMode, baseOffset
 }
 
-func queryVisitMetric(countMode, op, dateVal string) (int64, error) {
-	q := db.DB.Model(&models.SiteVisit{})
+func queryVisitMetric(ctx context.Context, countMode, op, dateVal string) (int64, error) {
+	q := db.FromContext(ctx).Model(&models.SiteVisit{})
 	if op != "" && dateVal != "" {
 		q = q.Where("visit_date "+op+" ?", dateVal)
 	}
@@ -101,7 +102,7 @@ func queryVisitMetric(countMode, op, dateVal string) (int64, error) {
 	return count, err
 }
 
-func computeVisitorStats(now time.Time) (models.VisitorStats, error) {
+func computeVisitorStats(ctx context.Context, now time.Time) (models.VisitorStats, error) {
 	nowICT := now.In(bangkokLoc)
 	todayStr := nowICT.Format("2006-01-02")
 
@@ -111,25 +112,25 @@ func computeVisitorStats(now time.Time) (models.VisitorStats, error) {
 	monthStartStr := nowICT.Format("2006-01") + "-01"
 	yearStartStr := nowICT.Format("2006") + "-01-01"
 
-	countMode, baseOffset := getVisitorCounterConfig()
+	countMode, baseOffset := getVisitorCounterConfig(ctx)
 
-	today, err := queryVisitMetric(countMode, "=", todayStr)
+	today, err := queryVisitMetric(ctx, countMode, "=", todayStr)
 	if err != nil {
 		return models.VisitorStats{}, err
 	}
-	thisWeek, err := queryVisitMetric(countMode, ">=", weekStartStr)
+	thisWeek, err := queryVisitMetric(ctx, countMode, ">=", weekStartStr)
 	if err != nil {
 		return models.VisitorStats{}, err
 	}
-	thisMonth, err := queryVisitMetric(countMode, ">=", monthStartStr)
+	thisMonth, err := queryVisitMetric(ctx, countMode, ">=", monthStartStr)
 	if err != nil {
 		return models.VisitorStats{}, err
 	}
-	thisYear, err := queryVisitMetric(countMode, ">=", yearStartStr)
+	thisYear, err := queryVisitMetric(ctx, countMode, ">=", yearStartStr)
 	if err != nil {
 		return models.VisitorStats{}, err
 	}
-	total, err := queryVisitMetric(countMode, "", "")
+	total, err := queryVisitMetric(ctx, countMode, "", "")
 	if err != nil {
 		return models.VisitorStats{}, err
 	}
@@ -151,10 +152,11 @@ func TrackVisit(w http.ResponseWriter, r *http.Request) {
 	ua := r.UserAgent()
 	visitorID := buildVisitorID(ip, ua, todayStr)
 
+	database := db.FromContext(r.Context())
 	var existing models.SiteVisit
-	err := db.DB.Where("visit_date = ? AND visitor_id = ?", todayStr, visitorID).First(&existing).Error
+	err := database.Where("visit_date = ? AND visitor_id = ?", todayStr, visitorID).First(&existing).Error
 	if err == nil {
-		if updErr := db.DB.Model(&existing).Update("hits", gorm.Expr("hits + 1")).Error; updErr != nil {
+		if updErr := database.Model(&existing).Update("hits", gorm.Expr("hits + 1")).Error; updErr != nil {
 			WriteError(w, http.StatusInternalServerError, "Failed to update visit count: "+updErr.Error())
 			return
 		}
@@ -164,9 +166,9 @@ func TrackVisit(w http.ResponseWriter, r *http.Request) {
 			VisitorID: visitorID,
 			Hits:      1,
 		}
-		if createErr := db.DB.Create(&visit).Error; createErr != nil {
+		if createErr := database.Create(&visit).Error; createErr != nil {
 			// Handle concurrent unique constraint insert race gracefully
-			_ = db.DB.Model(&models.SiteVisit{}).
+			_ = database.Model(&models.SiteVisit{}).
 				Where("visit_date = ? AND visitor_id = ?", todayStr, visitorID).
 				Update("hits", gorm.Expr("hits + 1")).Error
 		}
@@ -175,7 +177,7 @@ func TrackVisit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	stats, err := computeVisitorStats(now)
+	stats, err := computeVisitorStats(r.Context(), now)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to compute visitor stats: "+err.Error())
 		return
@@ -186,7 +188,7 @@ func TrackVisit(w http.ResponseWriter, r *http.Request) {
 
 // GetVisitorStats handles GET /api/v1/visitors/stats
 func GetVisitorStats(w http.ResponseWriter, r *http.Request) {
-	stats, err := computeVisitorStats(time.Now().In(bangkokLoc))
+	stats, err := computeVisitorStats(r.Context(), time.Now().In(bangkokLoc))
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to compute visitor stats: "+err.Error())
 		return

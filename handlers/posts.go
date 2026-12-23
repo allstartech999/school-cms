@@ -29,7 +29,7 @@ func ListPosts(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	query := db.DB.Model(&models.Post{})
+	query := db.FromContext(r.Context()).Model(&models.Post{})
 
 	if category != "" && category != "ทั้งหมด" {
 		query = query.Where("category = ?", category)
@@ -107,13 +107,14 @@ func GetPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	database := db.FromContext(r.Context())
 	var post models.Post
 	var err error
 
 	if id, parseErr := strconv.ParseUint(idOrSlug, 10, 64); parseErr == nil {
-		err = db.DB.Where("id = ?", id).First(&post).Error
+		err = database.Where("id = ?", id).First(&post).Error
 	} else {
-		err = db.DB.Where("slug = ?", idOrSlug).First(&post).Error
+		err = database.Where("slug = ?", idOrSlug).First(&post).Error
 	}
 
 	if err != nil {
@@ -126,9 +127,9 @@ func GetPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Increment view count asynchronously
-	go func(postID uint) {
-		db.DB.Model(&models.Post{}).Where("id = ?", postID).UpdateColumn("views", gorm.Expr("views + ?", 1))
-	}(post.ID)
+	go func(d *gorm.DB, postID uint) {
+		d.Model(&models.Post{}).Where("id = ?", postID).UpdateColumn("views", gorm.Expr("views + ?", 1))
+	}(database, post.ID)
 
 	post.Views++
 	WriteJSON(w, http.StatusOK, post)
@@ -177,7 +178,7 @@ func CreatePost(w http.ResponseWriter, r *http.Request) {
 		Status:         req.Status,
 	}
 
-	if err := db.DB.Create(&post).Error; err != nil {
+	if err := db.FromContext(r.Context()).Create(&post).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to create post: "+err.Error())
 		return
 	}
@@ -199,7 +200,7 @@ func UpdatePost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var post models.Post
-	if err := db.DB.First(&post, id).Error; err != nil {
+	if err := db.FromContext(r.Context()).First(&post, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			WriteError(w, http.StatusNotFound, "Post not found")
 		} else {
@@ -233,7 +234,7 @@ func UpdatePost(w http.ResponseWriter, r *http.Request) {
 		updates["slug"] = req.Slug
 	}
 
-	if err := db.DB.Model(&post).Updates(updates).Error; err != nil {
+	if err := db.FromContext(r.Context()).Model(&post).Updates(updates).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to update post: "+err.Error())
 		return
 	}
@@ -252,7 +253,7 @@ func DeletePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res := db.DB.Delete(&models.Post{}, id)
+	res := db.FromContext(r.Context()).Delete(&models.Post{}, id)
 	if res.Error != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to delete post: "+res.Error.Error())
 		return

@@ -26,7 +26,7 @@ func GenerateSecureKey() (string, error) {
 // ListAgentKeys handles GET /api/v1/agent-keys (AdminAuth)
 func ListAgentKeys(w http.ResponseWriter, r *http.Request) {
 	var keys []models.AgentKey
-	if err := db.DB.Order("created_at desc").Find(&keys).Error; err != nil {
+	if err := db.FromContext(r.Context()).Order("created_at desc").Find(&keys).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to fetch agent keys: "+err.Error())
 		return
 	}
@@ -68,7 +68,7 @@ func CreateAgentKey(w http.ResponseWriter, r *http.Request) {
 		IsActive:    true,
 	}
 
-	if err := db.DB.Create(&agentKey).Error; err != nil {
+	if err := db.FromContext(r.Context()).Create(&agentKey).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "ไม่สามารถสร้าง API Key ได้: "+err.Error())
 		return
 	}
@@ -95,7 +95,7 @@ func DeleteAgentKey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var agentKey models.AgentKey
-	if err := db.DB.First(&agentKey, id).Error; err != nil {
+	if err := db.FromContext(r.Context()).First(&agentKey, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			WriteError(w, http.StatusNotFound, "ไม่พบ API Key ที่ระบุ")
 		} else {
@@ -104,7 +104,7 @@ func DeleteAgentKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.DB.Delete(&agentKey).Error; err != nil {
+	if err := db.FromContext(r.Context()).Delete(&agentKey).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to delete agent key: "+err.Error())
 		return
 	}
@@ -130,7 +130,7 @@ func ToggleAgentKey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var agentKey models.AgentKey
-	if err := db.DB.First(&agentKey, id).Error; err != nil {
+	if err := db.FromContext(r.Context()).First(&agentKey, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			WriteError(w, http.StatusNotFound, "ไม่พบ API Key ที่ระบุ")
 		} else {
@@ -140,7 +140,7 @@ func ToggleAgentKey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	agentKey.IsActive = !agentKey.IsActive
-	if err := db.DB.Save(&agentKey).Error; err != nil {
+	if err := db.FromContext(r.Context()).Save(&agentKey).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to update agent key: "+err.Error())
 		return
 	}
@@ -176,7 +176,7 @@ func UpdateAgentKey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var agentKey models.AgentKey
-	if err := db.DB.First(&agentKey, id).Error; err != nil {
+	if err := db.FromContext(r.Context()).First(&agentKey, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			WriteError(w, http.StatusNotFound, "ไม่พบ API Key ที่ระบุ")
 		} else {
@@ -189,7 +189,7 @@ func UpdateAgentKey(w http.ResponseWriter, r *http.Request) {
 	agentKey.Description = strings.TrimSpace(req.Description)
 	agentKey.AuthorName = strings.TrimSpace(req.AuthorName)
 
-	if err := db.DB.Save(&agentKey).Error; err != nil {
+	if err := db.FromContext(r.Context()).Save(&agentKey).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "ไม่สามารถอัปเดต API Key ได้: "+err.Error())
 		return
 	}

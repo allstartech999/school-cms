@@ -8,6 +8,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"school-cms/tenant"
 	"strings"
 	"time"
 )
@@ -80,8 +81,14 @@ func (p *FiloStorageProvider) Save(ctx context.Context, uniqueName string, r io.
 		if pathPrefix == "" {
 			pathPrefix = "school-cms"
 		}
-		_ = writer.WriteField("owner_id", "school-admin")
-		_ = writer.WriteField("path", pathPrefix+"/media")
+		ownerID := "school-admin"
+		uploadPath := pathPrefix + "/media"
+		if t := tenant.FromContext(ctx); t != nil && t.Slug != "" {
+			ownerID = t.Slug
+			uploadPath = pathPrefix + "/" + t.Slug + "/media"
+		}
+		_ = writer.WriteField("owner_id", ownerID)
+		_ = writer.WriteField("path", uploadPath)
 
 		part, err := writer.CreateFormFile("file", uniqueName)
 		if err != nil {

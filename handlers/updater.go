@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"school-cms/db"
 	"school-cms/models"
+	"school-cms/tenant"
 	"strconv"
 	"strings"
 	"sync"
@@ -383,6 +384,9 @@ var triggerWatchtowerUpdateFunc = func(updateURL, token string) {
 }
 
 func selfUpdateDisabled() bool {
+	if tenant.IsMultiTenantMode() {
+		return true
+	}
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("DISABLE_SELF_UPDATE"))) {
 	case "1", "true", "yes":
 		return true
@@ -503,7 +507,7 @@ func CheckSystemUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if selfUpdateDisabled() {
+	if selfUpdateDisabled() || tenant.FromContext(r.Context()) != nil {
 		WriteError(w, http.StatusForbidden, "ระบบนี้ได้รับการอัปเดตโดยผู้ดูแลแพลตฟอร์มโดยอัตโนมัติ")
 		return
 	}
@@ -530,7 +534,7 @@ func GetSystemUpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if selfUpdateDisabled() {
+	if selfUpdateDisabled() || tenant.FromContext(r.Context()) != nil {
 		WriteError(w, http.StatusForbidden, "ระบบนี้ได้รับการอัปเดตโดยผู้ดูแลแพลตฟอร์มโดยอัตโนมัติ")
 		return
 	}
@@ -758,7 +762,7 @@ func ApplySystemUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if selfUpdateDisabled() {
+	if selfUpdateDisabled() || tenant.FromContext(r.Context()) != nil {
 		WriteError(w, http.StatusForbidden, "ระบบนี้ได้รับการอัปเดตโดยผู้ดูแลแพลตฟอร์มโดยอัตโนมัติ")
 		return
 	}

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -76,7 +77,13 @@ var siteSettingKeys = []string{
 }
 
 // GetSiteSettingsInternal retrieves current site identity, theme, contact, and SEO settings with fallback to generic defaults.
+// GetSiteSettingsInternal fetches site settings from DB with defaults.
 func GetSiteSettingsInternal() models.SiteSettings {
+	return GetSiteSettingsInternalWithContext(context.Background())
+}
+
+// GetSiteSettingsInternalWithContext is the tenant-aware variant of GetSiteSettingsInternal.
+func GetSiteSettingsInternalWithContext(ctx context.Context) models.SiteSettings {
 	cfg := models.SiteSettings{
 		SchoolName:             DefaultSchoolName,
 		SchoolNameEn:           DefaultSchoolNameEn,
@@ -95,12 +102,13 @@ func GetSiteSettingsInternal() models.SiteSettings {
 		GoogleSiteVerification: "",
 	}
 
-	if db.DB == nil {
+	database := db.FromContext(ctx)
+	if database == nil {
 		return cfg
 	}
 
 	var settings []models.Setting
-	if err := db.DB.Where("key IN ?", siteSettingKeys).Find(&settings).Error; err != nil {
+	if err := database.Where("key IN ?", siteSettingKeys).Find(&settings).Error; err != nil {
 		return cfg
 	}
 
@@ -251,7 +259,13 @@ func validateUpdateSiteSettingsRequest(req models.UpdateSiteSettingsRequest) err
 }
 
 // SaveSiteSettingsInternal validates and saves site settings keys into the settings table.
+// SaveSiteSettingsInternal validates and persists site settings.
 func SaveSiteSettingsInternal(req models.UpdateSiteSettingsRequest) (models.SiteSettings, error) {
+	return SaveSiteSettingsInternalWithContext(context.Background(), req)
+}
+
+// SaveSiteSettingsInternalWithContext is the tenant-aware variant of SaveSiteSettingsInternal.
+func SaveSiteSettingsInternalWithContext(ctx context.Context, req models.UpdateSiteSettingsRequest) (models.SiteSettings, error) {
 	if err := validateUpdateSiteSettingsRequest(req); err != nil {
 		return GetSiteSettingsInternal(), err
 	}
@@ -307,18 +321,18 @@ func SaveSiteSettingsInternal(req models.UpdateSiteSettingsRequest) (models.Site
 				Key:   key,
 				Value: trimmed,
 			}
-			if err := db.DB.Save(&setting).Error; err != nil {
-				return GetSiteSettingsInternal(), err
+			if err := db.FromContext(ctx).Save(&setting).Error; err != nil {
+				return GetSiteSettingsInternalWithContext(ctx), err
 			}
 		}
 	}
 
-	return GetSiteSettingsInternal(), nil
+	return GetSiteSettingsInternalWithContext(ctx), nil
 }
 
 // GetSiteSettings handles GET /api/v1/settings
 func GetSiteSettings(w http.ResponseWriter, r *http.Request) {
-	settings := GetSiteSettingsInternal()
+	settings := GetSiteSettingsInternalWithContext(r.Context())
 	WriteJSON(w, http.StatusOK, settings)
 }
 
@@ -330,7 +344,7 @@ func UpdateSiteSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, err := SaveSiteSettingsInternal(req)
+	updated, err := SaveSiteSettingsInternalWithContext(r.Context(), req)
 	if err != nil {
 		var valErr ErrValidation
 		if errors.As(err, &valErr) {

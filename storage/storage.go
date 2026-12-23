@@ -9,8 +9,11 @@ import (
 	"os"
 	"school-cms/db"
 	"school-cms/models"
+	"school-cms/tenant"
 	"strings"
 	"sync"
+
+	"gorm.io/gorm"
 )
 
 // Provider defines the interface for media file storage engines
@@ -23,15 +26,47 @@ type Provider interface {
 }
 
 var (
-	activeProviderLock sync.RWMutex
-	cachedProvider     Provider
+	activeProviderLock   sync.RWMutex
+	cachedProvider       Provider
+	cachedTenantProvider = make(map[string]Provider)
 )
 
-// InvalidateProviderCache clears the cached storage provider
+// InvalidateProviderCache clears the cached storage provider(s)
 func InvalidateProviderCache() {
 	activeProviderLock.Lock()
 	defer activeProviderLock.Unlock()
 	cachedProvider = nil
+	cachedTenantProvider = make(map[string]Provider)
+}
+
+// GetActiveProviderForContext returns the active storage provider scoped to the request tenant.
+// When FORCE_FILO_STORAGE=true, a single shared FiloStorageProvider is reused safely because
+// FiloStorageProvider.Save scopes owner_id and path by tenant.Slug from ctx.
+func GetActiveProviderForContext(ctx context.Context) Provider {
+	t := tenant.FromContext(ctx)
+	if t == nil || t.Slug == "" {
+		return GetActiveProvider()
+	}
+
+	if IsFiloStorageForced() {
+		return GetActiveProvider()
+	}
+
+	activeProviderLock.RLock()
+	if p, ok := cachedTenantProvider[t.Slug]; ok && p != nil {
+		activeProviderLock.RUnlock()
+		return p
+	}
+	activeProviderLock.RUnlock()
+
+	activeProviderLock.Lock()
+	defer activeProviderLock.Unlock()
+	if p, ok := cachedTenantProvider[t.Slug]; ok && p != nil {
+		return p
+	}
+	p := resolveActiveProviderForDB(db.FromContext(ctx))
+	cachedTenantProvider[t.Slug] = p
+	return p
 }
 
 // GetActiveProvider returns the currently active storage provider.
@@ -83,6 +118,10 @@ func ForcedFiloConfig() map[string]interface{} {
 }
 
 func resolveActiveProvider() Provider {
+	return resolveActiveProviderForDB(db.DB)
+}
+
+func resolveActiveProviderForDB(database *gorm.DB) Provider {
 	if IsFiloStorageForced() {
 		cfg := ForcedFiloConfig()
 		endpoint, _ := cfg["filo_endpoint"].(string)
@@ -99,14 +138,14 @@ func resolveActiveProvider() Provider {
 		}
 	}
 
-	if db.DB == nil {
+	if database == nil {
 		return NewLocalStorage()
 	}
 
 	// 1. Check setting "active_storage_extension"
 	var setting models.Setting
 	activeExtID := "storage-local"
-	if err := db.DB.Where("key = ?", "active_storage_extension").First(&setting).Error; err == nil && setting.Value != "" {
+	if err := database.Where("key = ?", "active_storage_extension").First(&setting).Error; err == nil && setting.Value != "" {
 		activeExtID = setting.Value
 	}
 
@@ -116,7 +155,7 @@ func resolveActiveProvider() Provider {
 
 	// 2. Fetch the extension configuration
 	var ext models.Extension
-	if err := db.DB.Where("id = ? AND installed = true AND enabled = true", activeExtID).First(&ext).Error; err != nil {
+	if err := database.Where("id = ? AND installed = true AND enabled = true", activeExtID).First(&ext).Error; err != nil {
 		// Fallback to local storage if extension not found or disabled
 		return NewLocalStorage()
 	}

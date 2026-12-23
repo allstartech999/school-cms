@@ -139,6 +139,7 @@ export default function AdminSvgMapEditor({
   const [panelOpen, setPanelOpen] = useState(true);
   const [panelTab, setPanelTab] = useState('add'); // 'add' | 'edit' | 'align' | 'plan'
   const [exporting, setExporting] = useState(false);
+  const [exportIncludeDetails, setExportIncludeDetails] = useState(true);
 
   // Modals
   const [newPlanOpen, setNewPlanOpen] = useState(false);
@@ -1072,8 +1073,22 @@ export default function AdminSvgMapEditor({
   const handleDownloadPng = async () => {
     try {
       setExporting(true);
-      await exportSvgPlanToPng(items, activePlan?.name || settings.schoolName || 'แผนผังโรงเรียน');
-      notify('ดาวน์โหลดภาพ PNG เรียบร้อยแล้ว');
+      const baseName = activePlan?.name || settings.schoolName || 'แผนผังโรงเรียน';
+      await exportSvgPlanToPng(
+        items,
+        exportIncludeDetails ? `${baseName}-รายละเอียด` : baseName,
+        {
+          includeDetails: exportIncludeDetails,
+          plan: activePlan,
+          fallbackLogoUrl: defaultHeader.logoUrl || '',
+          dpi: 300,
+        }
+      );
+      notify(
+        exportIncludeDetails
+          ? 'ดาวน์โหลดภาพ PNG พร้อมรายละเอียด (300 DPI) เรียบร้อยแล้ว'
+          : 'ดาวน์โหลดภาพ PNG เฉพาะแผนที่ (300 DPI) เรียบร้อยแล้ว'
+      );
     } catch (err) {
       notify(err.message || 'สร้างภาพ PNG ไม่สำเร็จ', 'error');
     } finally {
@@ -1199,24 +1214,45 @@ export default function AdminSvgMapEditor({
           <span>ทำซ้ำ</span>
         </button>
 
-        <button
-          type="button"
-          onClick={handleDownloadPng}
-          disabled={exporting}
-          className="px-3 py-1.5 rounded-xl bg-white border border-neutral-200 text-sm font-medium text-neutral-700 hover:bg-neutral-50 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-        >
-          <Download className="w-4 h-4" />
-          <span>PNG</span>
-        </button>
+        <div className="flex items-center gap-1.5 bg-neutral-50 border border-neutral-200 rounded-xl px-2 py-1">
+          <label
+            htmlFor="admin-svg-export-details"
+            title="ติ๊กเพื่อรวมหัวแผนที่ ตราโรงเรียน ทิศ รายละเอียด และสัญลักษณ์ • ไม่ติ๊กเพื่อส่งออกเฉพาะแผนที่"
+            className="flex items-center gap-1.5 text-sm text-neutral-700 cursor-pointer select-none pr-1.5 border-r border-neutral-200"
+          >
+            <input
+              id="admin-svg-export-details"
+              type="checkbox"
+              checked={exportIncludeDetails}
+              onChange={(e) => setExportIncludeDetails(e.target.checked)}
+              className="w-4 h-4 rounded border-neutral-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+            />
+            <span>รวมรายละเอียด</span>
+          </label>
+          <button
+            type="button"
+            onClick={handleDownloadPng}
+            disabled={exporting}
+            title="ดาวน์โหลดภาพ PNG ความละเอียดสูง 300 DPI"
+            className="px-2.5 py-1 rounded-lg bg-white border border-neutral-200 text-sm font-medium text-neutral-700 hover:bg-neutral-50 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-4 h-4" />
+            <span>{exporting ? 'กำลังสร้าง...' : 'PNG'}</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => printSvgPlanA4(activePlan, defaultHeader.logoUrl || '')}
-          className="px-3 py-1.5 rounded-xl bg-white border border-neutral-200 text-sm font-medium text-neutral-700 hover:bg-neutral-50 flex items-center gap-1.5 cursor-pointer"
-        >
-          <Printer className="w-4 h-4" />
-          <span>พิมพ์ / PDF</span>
-        </button>
+          <button
+            type="button"
+            onClick={() =>
+              printSvgPlanA4(activePlan, defaultHeader.logoUrl || '', {
+                includeDetails: exportIncludeDetails,
+              })
+            }
+            className="px-2.5 py-1 rounded-lg bg-white border border-neutral-200 text-sm font-medium text-neutral-700 hover:bg-neutral-50 flex items-center gap-1.5 cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            <span>พิมพ์ / PDF</span>
+          </button>
+        </div>
 
         {/* Zoom Controls */}
         <div className="flex items-center gap-1 ml-auto bg-neutral-50 border border-neutral-200 rounded-xl p-1">

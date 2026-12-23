@@ -45,6 +45,7 @@ export default function SvgCampusMapView({
   const [view, setView] = useState(() => getFitBox(items));
   const [panning, setPanning] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [includeDetails, setIncludeDetails] = useState(true);
 
   const isoScene = useMemo(
     () => (projection === 'iso' ? buildIsoScene(plan, selectedId, isoAngle) : null),
@@ -215,11 +216,24 @@ export default function SvgCampusMapView({
     try {
       setExporting(true);
       const baseName = plan?.name || settings.schoolName || 'แผนผังโรงเรียน';
+      const fileLabel = includeDetails ? `${baseName}-รายละเอียด` : baseName;
       if (projection === 'iso') {
         const cleanIso = buildIsoScene(plan, null, isoAngle);
-        await exportSvgPlanToPng(items, `${baseName}-2.5D`, { isoScene: cleanIso });
+        await exportSvgPlanToPng(items, `${fileLabel}-2.5D`, {
+          isoScene: cleanIso,
+          isoAngle,
+          includeDetails,
+          plan,
+          fallbackLogoUrl,
+          dpi: 300,
+        });
       } else {
-        await exportSvgPlanToPng(items, baseName);
+        await exportSvgPlanToPng(items, fileLabel, {
+          includeDetails,
+          plan,
+          fallbackLogoUrl,
+          dpi: 300,
+        });
       }
     } catch (err) {
       console.error(err);
@@ -231,9 +245,13 @@ export default function SvgCampusMapView({
   const handlePrint = () => {
     if (projection === 'iso') {
       const cleanIso = buildIsoScene(plan, null, isoAngle);
-      printSvgPlanA4(plan, fallbackLogoUrl, { isoScene: cleanIso, isoAngle });
+      printSvgPlanA4(plan, fallbackLogoUrl, {
+        isoScene: cleanIso,
+        isoAngle,
+        includeDetails,
+      });
     } else {
-      printSvgPlanA4(plan, fallbackLogoUrl);
+      printSvgPlanA4(plan, fallbackLogoUrl, { includeDetails });
     }
   };
 
@@ -339,11 +357,26 @@ export default function SvgCampusMapView({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label
+            htmlFor="public-svg-export-details"
+            title="ติ๊กเพื่อรวมหัวแผนที่ ตราโรงเรียน ทิศ รายละเอียด และสัญลักษณ์ • ไม่ติ๊กเพื่อส่งออกเฉพาะแผนที่"
+            className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer select-none"
+          >
+            <input
+              id="public-svg-export-details"
+              type="checkbox"
+              checked={includeDetails}
+              onChange={(e) => setIncludeDetails(e.target.checked)}
+              className="w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+            />
+            <span>รวมรายละเอียด</span>
+          </label>
           <button
             type="button"
             onClick={handleDownloadPng}
             disabled={exporting}
+            title="ดาวน์โหลดภาพ PNG ความละเอียดสูง 300 DPI"
             className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />

@@ -869,89 +869,499 @@ export function getCompassAngle(items, fallbackAngle = 0) {
   return Number(fallbackAngle) || 0;
 }
 
-export function buildCleanSvgString(items, viewBox) {
-  const vb = viewBox || getFitBox(items);
-  const itemsMarkup = (items || []).map((it) => {
-    const tr = `translate(${it.x} ${it.y})${it.rot ? ` rotate(${it.rot} ${it.w / 2} ${it.h / 2})` : ''}`;
-    return `<g transform="${tr}">${getItemShapeSvg(it)}</g>`;
-  }).join('');
-  const labelsMarkup = (items || []).map((it) => getItemLabelSvg(it)).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${SVG_MAP_BASE.w * 2}" height="${SVG_MAP_BASE.h * 2}">` +
-    `<defs>${getSvgDefsMarkup()}</defs>${itemsMarkup}${labelsMarkup}</svg>`;
+export const SVG_EXPORT_DPI = 300;
+const A4_LANDSCAPE_MM = { w: 297, h: 210 };
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let j = 0; j < 8; j++) {
+      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    c = CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
 }
 
-export function exportSvgPlanToPng(items, fileName = 'แผนผังโรงเรียน', options = {}) {
+/**
+ * Inject a PNG pHYs chunk right after IHDR so image editors / print tools
+ * report the exact DPI (e.g. 300 DPI = 11811 pixels/meter).
+ */
+function injectPngDpi(arrayBuffer, dpi = SVG_EXPORT_DPI) {
+  const data = new Uint8Array(arrayBuffer);
+  // PNG signature (8) + IHDR chunk (4 len + 4 type + 13 data + 4 crc) = 33 bytes
+  if (data.length < 33 || data[0] !== 0x89 || data[1] !== 0x50 || data[2] !== 0x4e || data[3] !== 0x47) {
+    return new Blob([data], { type: 'image/png' });
+  }
+  const ppm = Math.round(dpi / 0.0254);
+  const chunk = new Uint8Array(21); // 4 len + 4 'pHYs' + 9 data + 4 crc
+  const view = new DataView(chunk.buffer);
+  view.setUint32(0, 9, false); // data length
+  chunk[4] = 0x70; // 'p'
+  chunk[5] = 0x48; // 'H'
+  chunk[6] = 0x59; // 'Y'
+  chunk[7] = 0x73; // 's'
+  view.setUint32(8, ppm, false); // pixels per unit, X
+  view.setUint32(12, ppm, false); // pixels per unit, Y
+  chunk[16] = 1; // unit specifier: meter
+  const crc = crc32(chunk.subarray(4, 17));
+  view.setUint32(17, crc, false);
+
+  const out = new Uint8Array(data.length + chunk.length);
+  out.set(data.subarray(0, 33), 0);
+  out.set(chunk, 33);
+  out.set(data.subarray(33), 33 + chunk.length);
+  return new Blob([out], { type: 'image/png' });
+}
+
+function loadSvgImage(xml) {
   return new Promise((resolve, reject) => {
-    const isoScene = options?.isoScene || null;
-    let xml;
-    let outW = SVG_MAP_BASE.w * 2;
-    let outH = SVG_MAP_BASE.h * 2;
-
-    if (isoScene && isoScene.viewBox && isoScene.bodyMarkup != null) {
-      const vb = isoScene.viewBox;
-      const ratio = vb.h > 0 ? vb.w / vb.h : 1.5;
-      const maxDim = 1800;
-      if (ratio >= 1) {
-        outW = maxDim;
-        outH = Math.max(1, Math.round(maxDim / ratio));
-      } else {
-        outH = maxDim;
-        outW = Math.max(1, Math.round(maxDim * ratio));
-      }
-      xml =
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${outW}" height="${outH}">` +
-        `<defs>${getSvgDefsMarkup()}</defs>${isoScene.bodyMarkup}</svg>`;
-    } else {
-      xml = buildCleanSvgString(items, getFitBox(items));
-    }
-
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const cv = document.createElement('canvas');
-      cv.width = outW;
-      cv.height = outH;
-      const ctx = cv.getContext('2d');
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.drawImage(img, 0, 0, outW, outH);
-      const a = document.createElement('a');
-      a.download = `${String(fileName || 'แผนผังโรงเรียน').replace(/[\\/:*?"<>|]/g, '_')}.png`;
-      a.href = cv.toDataURL('image/png');
-      a.click();
-      resolve(true);
-    };
+    img.onload = () => resolve(img);
     img.onerror = () => reject(new Error('สร้างภาพ PNG ไม่สำเร็จ กรุณาลองใช้ปุ่มพิมพ์ / PDF แทน'));
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
   });
 }
 
-export function printSvgPlanA4(plan, fallbackLogoUrl = '', options = {}) {
-  const settings = plan?.settings || {};
-  const items = plan?.items || [];
+function loadLogoImageSafe(src) {
+  return new Promise((resolve) => {
+    if (!src) {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function wrapThaiCanvasText(ctx, text, maxWidth) {
+  const raw = String(text || '').trim();
+  if (!raw) return [''];
+  if (ctx.measureText(raw).width <= maxWidth) return [raw];
+
+  const segments = [];
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    const seg = new Intl.Segmenter('th', { granularity: 'word' });
+    for (const part of seg.segment(raw)) {
+      segments.push(part.segment);
+    }
+  } else {
+    segments.push(...raw.split(/(\s+)/).filter(Boolean));
+  }
+
+  const lines = [];
+  let line = '';
+  for (const part of segments) {
+    const test = line + part;
+    if (line && ctx.measureText(test).width > maxWidth) {
+      lines.push(line.trimEnd());
+      line = part.trimStart();
+      // Hard-break single very long token if needed
+      while (line && ctx.measureText(line).width > maxWidth && line.length > 1) {
+        let cut = line.length - 1;
+        while (cut > 1 && ctx.measureText(line.slice(0, cut)).width > maxWidth) {
+          cut--;
+        }
+        lines.push(line.slice(0, cut));
+        line = line.slice(cut);
+      }
+    } else {
+      line = test;
+    }
+  }
+  if (line.trim()) lines.push(line.trimEnd());
+  return lines.length ? lines : [''];
+}
+
+function triggerPngBlobDownload(canvas, fileName, dpi) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(async (blob) => {
+      try {
+        if (!blob) {
+          reject(new Error('สร้างภาพ PNG ไม่สำเร็จ กรุณาลองใช้ปุ่มพิมพ์ / PDF แทน'));
+          return;
+        }
+        const buf = await blob.arrayBuffer();
+        const dpiBlob = injectPngDpi(buf, dpi);
+        const url = URL.createObjectURL(dpiBlob);
+        const a = document.createElement('a');
+        a.download = `${String(fileName || 'แผนผังโรงเรียน').replace(/[\\/:*?"<>|]/g, '_')}.png`;
+        a.href = url;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        resolve(true);
+      } catch (err) {
+        reject(err);
+      }
+    }, 'image/png');
+  });
+}
+
+function drawCompassOnCanvas(ctx, cx, cy, sizePx, angleDeg) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((angleDeg * Math.PI) / 180);
+  const s = sizePx / 110;
+  ctx.scale(s, s);
+  ctx.beginPath();
+  ctx.moveTo(0, -50);
+  ctx.lineTo(34, -10);
+  ctx.lineTo(12, -10);
+  ctx.lineTo(12, 46);
+  ctx.lineTo(-12, 46);
+  ctx.lineTo(-12, -10);
+  ctx.lineTo(-34, -10);
+  ctx.closePath();
+  ctx.fillStyle = '#111111';
+  ctx.fill();
+  ctx.restore();
+}
+
+export function buildCleanSvgString(items, viewBox, targetWidth, targetHeight) {
+  const vb = viewBox || getFitBox(items);
+  const w = targetWidth || SVG_MAP_BASE.w * 2;
+  const h = targetHeight || SVG_MAP_BASE.h * 2;
+  const itemsMarkup = (items || []).map((it) => {
+    const tr = `translate(${it.x} ${it.y})${it.rot ? ` rotate(${it.rot} ${it.w / 2} ${it.h / 2})` : ''}`;
+    return `<g transform="${tr}">${getItemShapeSvg(it)}</g>`;
+  }).join('');
+  const labelsMarkup = (items || []).map((it) => getItemLabelSvg(it)).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${w}" height="${h}">` +
+    `<defs>${getSvgDefsMarkup()}</defs>${itemsMarkup}${labelsMarkup}</svg>`;
+}
+
+export async function exportSvgPlanToPng(items, fileName = 'แผนผังโรงเรียน', options = {}) {
+  const dpi = Number(options?.dpi) >= 72 ? Number(options.dpi) : SVG_EXPORT_DPI;
+  const includeDetails = Boolean(options?.includeDetails);
+  const isoScene = options?.isoScene || null;
+  const isoAngle = Number(options?.isoAngle) || 0;
+  const plan = options?.plan || null;
+  const settings = plan?.settings || options?.settings || {};
+  const fallbackLogoUrl = options?.fallbackLogoUrl || '';
+
+  const mmToPx = (mm) => (mm / 25.4) * dpi;
+  const ptToPx = (pt) => (pt / 72) * dpi;
+  const a4W = Math.round(mmToPx(A4_LANDSCAPE_MM.w)); // 3508 @ 300 DPI
+  const a4H = Math.round(mmToPx(A4_LANDSCAPE_MM.h)); // 2480 @ 300 DPI
+
+  // Ensure fonts are loaded before rasterizing text
+  try {
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+  } catch { /* ignore */ }
+
+  const buildMapSvg = (targetW, targetH, tight = true) => {
+    const vb = isoScene && isoScene.viewBox
+      ? isoScene.viewBox
+      : (tight ? getTightBox(items) : getFitBox(items));
+    if (isoScene && isoScene.viewBox && isoScene.bodyMarkup != null) {
+      return {
+        vb,
+        xml:
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${targetW}" height="${targetH}">` +
+          `<defs>${getSvgDefsMarkup()}</defs>${isoScene.bodyMarkup}</svg>`,
+      };
+    }
+    return {
+      vb,
+      xml: buildCleanSvgString(items, vb, targetW, targetH),
+    };
+  };
+
+  // --- Mode 1: Map only (high-resolution 300 DPI) ---
+  if (!includeDetails) {
+    const vb = isoScene && isoScene.viewBox ? isoScene.viewBox : getTightBox(items);
+    const ratio = vb.h > 0 ? vb.w / vb.h : 1.4;
+    const maxEdge = a4W; // 3508 px at 300 DPI (~A4 width)
+    const outW = ratio >= 1 ? maxEdge : Math.max(1, Math.round(maxEdge * ratio));
+    const outH = ratio >= 1 ? Math.max(1, Math.round(maxEdge / ratio)) : maxEdge;
+
+    const { xml } = buildMapSvg(outW, outH, true);
+    const img = await loadSvgImage(xml);
+
+    const cv = document.createElement('canvas');
+    cv.width = outW;
+    cv.height = outH;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, outW, outH);
+    ctx.drawImage(img, 0, 0, outW, outH);
+
+    await triggerPngBlobDownload(cv, fileName, dpi);
+    return true;
+  }
+
+  // --- Mode 2: Full A4 Landscape sheet with details (300 DPI: 3508 x 2480 px) ---
+  const cv = document.createElement('canvas');
+  cv.width = a4W;
+  cv.height = a4H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, a4W, a4H);
+
+  const fontFamily = 'Sarabun, Prompt, Anuphan, sans-serif';
+  const padX = mmToPx(9);
+  const padTop = mmToPx(7);
+  const padBottom = mmToPx(6);
+  const gap = mmToPx(4);
+
+  const contentX = padX;
+  const contentW = a4W - padX * 2;
+  const headerH = mmToPx(26);
+
+  // Header grid: 30mm | flex | 42mm
+  const logoColW = mmToPx(30);
+  const northColW = mmToPx(42);
+  const titleColX = contentX + logoColW + gap;
+  const titleColW = contentW - logoColW - northColW - gap * 2;
+
+  // 1. Logo
+  const logoSize = mmToPx(24);
+  const logoX = contentX + (logoColW - logoSize) / 2;
+  const logoY = padTop + (headerH - logoSize) / 2;
+  const logoSrc = driveImgUrl(settings.logoUrl || fallbackLogoUrl || '');
+  const logoImg = await loadLogoImageSafe(logoSrc);
+  if (logoImg && logoImg.naturalWidth > 0) {
+    const lr = logoImg.naturalWidth / logoImg.naturalHeight;
+    let dw = logoSize;
+    let dh = logoSize;
+    if (lr >= 1) dh = logoSize / lr;
+    else dw = logoSize * lr;
+    try {
+      ctx.drawImage(logoImg, logoX + (logoSize - dw) / 2, logoY + (logoSize - dh) / 2, dw, dh);
+    } catch {
+      // Fallback if tainted
+    }
+  } else {
+    ctx.fillStyle = '#FFD27A';
+    ctx.strokeStyle = '#E0A33D';
+    ctx.lineWidth = mmToPx(0.4);
+    ctx.fillRect(logoX, logoY, logoSize, logoSize);
+    ctx.strokeRect(logoX, logoY, logoSize, logoSize);
+    ctx.fillStyle = '#3A2A10';
+    ctx.font = `700 ${ptToPx(9)}px ${fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ตราโรงเรียน', logoX + logoSize / 2, logoY + logoSize / 2);
+  }
+
+  // 2. Title lines
+  const titleLines = [
+    { text: settings.heading || 'แผนผัง', size: 17, color: '#1B1F24' },
+    { text: settings.schoolName || '', size: 15.5, color: '#1B1F24' },
+    { text: settings.office || '', size: 12.5, color: '#1B1F24' },
+  ].filter((l) => String(l.text).trim());
+
+  const titleLineHeights = titleLines.map((l) => ptToPx(l.size) * 1.32);
+  const totalTitleH = titleLineHeights.reduce((a, b) => a + b, 0);
+  let ty = padTop + (headerH - totalTitleH) / 2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  titleLines.forEach((l, idx) => {
+    ctx.fillStyle = l.color;
+    ctx.font = `700 ${ptToPx(l.size)}px ${fontFamily}`;
+    ctx.fillText(String(l.text), titleColX + titleColW / 2, ty, titleColW);
+    ty += titleLineHeights[idx];
+  });
+
+  // 3. Compass (North arrow + rotated note)
+  const compassAngle = getCompassAngle(items, settings.compassAngle) + (isoScene ? isoAngle : 0);
+  const compassSize = mmToPx(19);
+  const northX = contentX + contentW - northColW;
+  const northCx = northX + northColW * 0.42;
+  const northCy = padTop + headerH / 2;
+  drawCompassOnCanvas(ctx, northCx, northCy, compassSize, compassAngle);
+  ctx.save();
+  ctx.translate(northCx + compassSize * 0.68, northCy);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#1B1F24';
+  ctx.font = `700 ${ptToPx(12.5)}px ${fontFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(settings.compassNote || 'ทิศเหนือ', 0, 0);
+  ctx.restore();
+
+  // Body area
+  const bodyY = padTop + headerH + mmToPx(2.5);
+  const bodyH = a4H - bodyY - padBottom;
+  const leftW = mmToPx(72);
+  const rightW = mmToPx(44);
+  const mapColX = contentX + leftW + gap;
+  const mapColW = contentW - leftW - rightW - gap * 2;
+  const rightX = mapColX + mapColW + gap;
+
+  // 4. Left column: Legend (รายละเอียด)
   const legend = buildLegendGroups(items);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#1B1F24';
+  ctx.font = `700 ${ptToPx(10)}px ${fontFamily}`;
+  ctx.fillText('รายละเอียด', contentX, bodyY);
+
+  const legendStartY = bodyY + ptToPx(10) * 1.45;
+  const legendFontSize = legend.length > 26 ? 7.4 : legend.length > 16 ? 7.8 : 8.2;
+  const legendLineH = ptToPx(legendFontSize) * 1.42;
+  ctx.font = `400 ${ptToPx(legendFontSize)}px ${fontFamily}`;
+
+  const useTwoCols = legend.length > 16;
+  const colGap = mmToPx(4);
+  const singleColW = useTwoCols ? (leftW - colGap) / 2 : leftW;
+  const numColW = mmToPx(5.2);
+
+  if (!legend.length) {
+    ctx.fillStyle = '#64748B';
+    ctx.fillText('ยังไม่มีรายการที่ใส่หมายเลข', contentX, legendStartY, leftW);
+  } else {
+    const splitIdx = useTwoCols ? Math.ceil(legend.length / 2) : legend.length;
+    let legY0 = legendStartY;
+    let legY1 = legendStartY;
+    legend.forEach((g, idx) => {
+      const col = useTwoCols && idx >= splitIdx ? 1 : 0;
+      const curY = col === 0 ? legY0 : legY1;
+      if (curY + legendLineH > bodyY + bodyH) return;
+      const cx = contentX + col * (singleColW + colGap);
+      ctx.fillStyle = '#1B1F24';
+      ctx.font = `700 ${ptToPx(legendFontSize)}px ${fontFamily}`;
+      ctx.fillText(`${g.no}.`, cx, curY);
+      ctx.font = `400 ${ptToPx(legendFontSize)}px ${fontFamily}`;
+      const wrapped = wrapThaiCanvasText(ctx, g.text, singleColW - numColW);
+      wrapped.forEach((line, li) => {
+        if (curY + li * legendLineH + legendLineH <= bodyY + bodyH) {
+          ctx.fillText(line, cx + numColW, curY + li * legendLineH);
+        }
+      });
+      const nextY = curY + wrapped.length * legendLineH + mmToPx(0.35);
+      if (col === 0) legY0 = nextY;
+      else legY1 = nextY;
+    });
+  }
+
+  // 5. Right column: Symbols (สัญลักษณ์)
   const used = {};
   items.forEach((it) => { used[it.type] = true; });
   const symbols = SYMBOL_LEGEND_ROWS.filter((r) => used[r[0]] || r[0] === 'gable' || r[0] === 'roof');
+
+  ctx.fillStyle = '#1B1F24';
+  ctx.font = `700 ${ptToPx(10)}px ${fontFamily}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('สัญลักษณ์', rightX, bodyY);
+
+  let symY = bodyY + ptToPx(10) * 1.45;
+  const symFontPx = ptToPx(8);
+  const symScale = dpi / 96; // keep icon physical size consistent in mm/pt
+  for (const r of symbols) {
+    const iconW = r[2];
+    const iconH = r[3];
+    const drawW = iconW * symScale * 0.92;
+    const drawH = iconH * symScale * 0.92;
+    const rowH = Math.max(drawH, symFontPx * 1.35);
+    if (symY + rowH > bodyY + bodyH) break;
+
+    const iconSvg =
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${iconW + 4} ${iconH + 4}" width="${Math.round(drawW)}" height="${Math.round(drawH)}">` +
+      `<defs>${getSvgDefsMarkup()}</defs>${getItemShapeSvg({ type: r[0], w: iconW, h: iconH, color: r[1] })}</svg>`;
+    try {
+      const iconImg = await loadSvgImage(iconSvg);
+      ctx.drawImage(iconImg, rightX, symY + (rowH - drawH) / 2, drawW, drawH);
+    } catch { /* ignore individual icon failure */ }
+
+    ctx.fillStyle = '#1B1F24';
+    ctx.font = `400 ${symFontPx}px ${fontFamily}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(r[4] || ''), rightX + drawW + mmToPx(2), symY + rowH / 2, rightW - drawW - mmToPx(2));
+    ctx.textBaseline = 'top';
+    symY += rowH + mmToPx(1.4);
+  }
+
+  // 6. Center column: High-resolution map SVG fitted proportionally
+  const mapVb = isoScene && isoScene.viewBox ? isoScene.viewBox : getTightBox(items);
+  const mapAspect = mapVb.h > 0 ? mapVb.w / mapVb.h : 1;
+  const boxAspect = mapColW / bodyH;
+  let drawMapW = mapColW;
+  let drawMapH = bodyH;
+  if (mapAspect > boxAspect) {
+    drawMapH = mapColW / mapAspect;
+  } else {
+    drawMapW = bodyH * mapAspect;
+  }
+  const rasterW = Math.max(1, Math.round(drawMapW));
+  const rasterH = Math.max(1, Math.round(drawMapH));
+  const { xml: mapXml } = buildMapSvg(rasterW, rasterH, true);
+  const mapImg = await loadSvgImage(mapXml);
+  const mapDrawX = mapColX + (mapColW - drawMapW) / 2;
+  const mapDrawY = bodyY + (bodyH - drawMapH) / 2;
+  ctx.drawImage(mapImg, mapDrawX, mapDrawY, drawMapW, drawMapH);
+
+  await triggerPngBlobDownload(cv, fileName, dpi);
+  return true;
+}
+
+export function printSvgPlanA4(plan, fallbackLogoUrl = '', options = {}) {
+  const settings = plan?.settings || {};
+  const items = plan?.items || [];
+  const includeDetails = options?.includeDetails !== false;
   const isoScene = options?.isoScene || null;
   const isoAngle = Number(options?.isoAngle) || 0;
-  const compassAngle = getCompassAngle(items, settings.compassAngle) + (isoScene ? isoAngle : 0);
-  const logoSrc = driveImgUrl(settings.logoUrl || fallbackLogoUrl || '');
   const svgMarkup = isoScene && isoScene.viewBox && isoScene.bodyMarkup != null
     ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${isoScene.viewBox.x} ${isoScene.viewBox.y} ${isoScene.viewBox.w} ${isoScene.viewBox.h}" style="width:100%;height:100%;display:block"><defs>${getSvgDefsMarkup()}</defs>${isoScene.bodyMarkup}</svg>`
     : buildCleanSvgString(items, getTightBox(items))
         .replace(`width="${SVG_MAP_BASE.w * 2}" height="${SVG_MAP_BASE.h * 2}"`, 'style="width:100%;height:100%;display:block"');
 
-  const html = `<!DOCTYPE html>
+  let html = '';
+  if (!includeDetails) {
+    html = `<!DOCTYPE html>
 <html lang="th">
 <head>
 <meta charset="utf-8">
 <title>${escXml((settings.heading || 'แผนผัง') + ' ' + (settings.schoolName || ''))}</title>
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   @page { size: A4 landscape; margin: 0; }
-  html, body { width: 297mm; height: 210mm; margin: 0; padding: 0; background: #fff; font-family: Sarabun, sans-serif; color: #1B1F24; overflow: hidden; }
+  html, body { width: 297mm; height: 210mm; margin: 0; padding: 0; background: #fff; overflow: hidden; }
+  .paper-only { width: 297mm; height: 209mm; padding: 6mm; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+  <div class="paper-only">${svgMarkup}</div>
+  <script>window.onload=function(){setTimeout(function(){window.print();},350);};</script>
+</body>
+</html>`;
+  } else {
+    const legend = buildLegendGroups(items);
+    const used = {};
+    items.forEach((it) => { used[it.type] = true; });
+    const symbols = SYMBOL_LEGEND_ROWS.filter((r) => used[r[0]] || r[0] === 'gable' || r[0] === 'roof');
+    const compassAngle = getCompassAngle(items, settings.compassAngle) + (isoScene ? isoAngle : 0);
+    const logoSrc = driveImgUrl(settings.logoUrl || fallbackLogoUrl || '');
+
+    html = `<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>${escXml((settings.heading || 'แผนผัง') + ' ' + (settings.schoolName || ''))}</title>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { size: A4 landscape; margin: 0; }
+  html, body { width: 297mm; height: 210mm; margin: 0; padding: 0; background: #fff; font-family: Sarabun, Prompt, sans-serif; color: #1B1F24; overflow: hidden; }
   .paper { width: 297mm; height: 209mm; padding: 7mm 9mm 6mm; display: flex; flex-direction: column; overflow: hidden; }
   .phead { display: grid; grid-template-columns: 30mm minmax(0, 1fr) 42mm; gap: 4mm; align-items: center; }
   .logo { width: 24mm; height: 24mm; display: flex; align-items: center; justify-content: center; overflow: hidden; }
@@ -1009,6 +1419,7 @@ export function printSvgPlanA4(plan, fallbackLogoUrl = '', options = {}) {
   <script>window.onload=function(){setTimeout(function(){window.print();},350);};</script>
 </body>
 </html>`;
+  }
 
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';

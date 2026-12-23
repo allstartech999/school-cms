@@ -1081,13 +1081,13 @@ export default function AdminSvgMapEditor({
           includeDetails: exportIncludeDetails,
           plan: activePlan,
           fallbackLogoUrl: defaultHeader.logoUrl || '',
-          dpi: 300,
+          dpi: 600,
         }
       );
       notify(
         exportIncludeDetails
-          ? 'ดาวน์โหลดภาพ PNG พร้อมรายละเอียด (300 DPI) เรียบร้อยแล้ว'
-          : 'ดาวน์โหลดภาพ PNG เฉพาะแผนที่ (300 DPI) เรียบร้อยแล้ว'
+          ? 'ดาวน์โหลดภาพ PNG พร้อมรายละเอียด (600 DPI) เรียบร้อยแล้ว'
+          : 'ดาวน์โหลดภาพ PNG เฉพาะแผนที่ (600 DPI) เรียบร้อยแล้ว'
       );
     } catch (err) {
       notify(err.message || 'สร้างภาพ PNG ไม่สำเร็จ', 'error');
@@ -1233,7 +1233,7 @@ export default function AdminSvgMapEditor({
             type="button"
             onClick={handleDownloadPng}
             disabled={exporting}
-            title="ดาวน์โหลดภาพ PNG ความละเอียดสูง 300 DPI"
+            title="ดาวน์โหลดภาพ PNG ความละเอียดสูง 600 DPI"
             className="px-2.5 py-1 rounded-lg bg-white border border-neutral-200 text-sm font-medium text-neutral-700 hover:bg-neutral-50 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Download className="w-4 h-4" />

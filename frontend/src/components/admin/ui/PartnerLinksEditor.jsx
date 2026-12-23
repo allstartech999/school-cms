@@ -9,6 +9,7 @@ import {
   Link2,
 } from 'lucide-react';
 import ColorPicker from './ColorPicker';
+import AdminImagePickerField from '../AdminImagePickerField';
 
 const DEFAULT_COLORS = [
   '#047857',
@@ -63,7 +64,14 @@ function PartnerBadgePreview({ item }) {
   );
 }
 
-export default function PartnerLinksEditor({ value, onChange }) {
+export default function PartnerLinksEditor({
+  value,
+  onChange,
+  token,
+  mediaList = [],
+  onMediaUploaded,
+  showNotification,
+}) {
   const items = useMemo(() => parseLinks(value), [value]);
   const [expandedIndex, setExpandedIndex] = useState(null);
 
@@ -315,35 +323,32 @@ export default function PartnerLinksEditor({ value, onChange }) {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                      <div className="sm:col-span-2 space-y-1">
-                        <label
-                          htmlFor={`${idPrefix}-logo`}
-                          className="block text-sm font-medium text-neutral-700"
-                        >
-                          ลิงก์รูปโลโก้ <span className="text-xs text-neutral-400 font-normal">(ไม่บังคับ)</span>
-                        </label>
-                        <input
-                          id={`${idPrefix}-logo`}
-                          type="url"
-                          value={item.logo_url}
-                          placeholder="เว้นว่างไว้เพื่อใช้ป้ายตัวย่อและสีพื้นหลัง"
-                          onChange={(e) =>
-                            handleFieldChange(idx, 'logo_url', e.target.value)
+                    <div className="space-y-3">
+                      <AdminImagePickerField
+                        label="รูปโลโก้หน่วยงาน (อัปโหลด / เลือกจากคลังสื่อ / วางลิงก์ — ไม่บังคับ)"
+                        value={item.logo_url}
+                        placeholder="เว้นว่างไว้เพื่อใช้ป้ายตัวย่อและสีพื้นหลัง"
+                        onChange={(url) =>
+                          handleFieldChange(idx, 'logo_url', url)
+                        }
+                        token={token}
+                        mediaList={mediaList}
+                        onMediaUploaded={onMediaUploaded}
+                        showNotification={showNotification}
+                        previewShape="square"
+                      />
+
+                      <div className="max-w-[220px]">
+                        <ColorPicker
+                          id={`${idPrefix}-color`}
+                          label="สีป้ายตัวย่อ"
+                          value={item.color || '#047857'}
+                          fallback="#047857"
+                          onChange={(hex) =>
+                            handleFieldChange(idx, 'color', hex)
                           }
-                          className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 outline-none"
                         />
                       </div>
-
-                      <ColorPicker
-                        id={`${idPrefix}-color`}
-                        label="สีป้ายตัวย่อ"
-                        value={item.color || '#047857'}
-                        fallback="#047857"
-                        onChange={(hex) =>
-                          handleFieldChange(idx, 'color', hex)
-                        }
-                      />
                     </div>
                   </div>
                 )}

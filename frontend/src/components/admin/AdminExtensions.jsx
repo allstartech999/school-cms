@@ -90,7 +90,12 @@ function renderExtensionIcon(iconName, className = "w-6 h-6") {
   }
 }
 
-export default function AdminExtensions({ token, showNotification }) {
+export default function AdminExtensions({
+  token,
+  mediaList = [],
+  onMediaUploaded,
+  showNotification,
+}) {
   const { confirm, confirmDialog } = useConfirmDialog();
   const [extensions, setExtensions] = useState([]);
   const [activeStorageEngine, setActiveStorageEngine] = useState('storage-local');
@@ -985,6 +990,10 @@ export default function AdminExtensions({ token, showNotification }) {
                             onChange={(nextJson) =>
                               setConfigForm((prev) => ({ ...prev, [field.key]: nextJson }))
                             }
+                            token={token}
+                            mediaList={mediaList}
+                            onMediaUploaded={onMediaUploaded}
+                            showNotification={showNotification}
                           />
                         </div>
                       );

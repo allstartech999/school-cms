@@ -1969,7 +1969,12 @@ export default function AdminDashboard({
 
         {/* ================= TAB: EXTENSIONS & STORAGE PLUGINS ================= */}
         {activeTab === 'extensions' && (
-          <AdminExtensions token={token} showNotification={showNotification} />
+          <AdminExtensions
+            token={token}
+            mediaList={mediaList}
+            onMediaUploaded={handleMediaUploadedFromField}
+            showNotification={showNotification}
+          />
         )}
 
         {/* ================= TAB 7: SETTINGS (SPLIT INTO FOCUSED SECTIONS) ================= */}

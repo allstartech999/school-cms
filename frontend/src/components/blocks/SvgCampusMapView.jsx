@@ -225,14 +225,14 @@ export default function SvgCampusMapView({
           includeDetails,
           plan,
           fallbackLogoUrl,
-          dpi: 300,
+          dpi: 600,
         });
       } else {
         await exportSvgPlanToPng(items, fileLabel, {
           includeDetails,
           plan,
           fallbackLogoUrl,
-          dpi: 300,
+          dpi: 600,
         });
       }
     } catch (err) {
@@ -376,7 +376,7 @@ export default function SvgCampusMapView({
             type="button"
             onClick={handleDownloadPng}
             disabled={exporting}
-            title="ดาวน์โหลดภาพ PNG ความละเอียดสูง 300 DPI"
+            title="ดาวน์โหลดภาพ PNG ความละเอียดสูง 600 DPI"
             className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />

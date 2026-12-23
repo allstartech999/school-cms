@@ -869,7 +869,7 @@ export function getCompassAngle(items, fallbackAngle = 0) {
   return Number(fallbackAngle) || 0;
 }
 
-export const SVG_EXPORT_DPI = 300;
+export const SVG_EXPORT_DPI = 600;
 const A4_LANDSCAPE_MM = { w: 297, h: 210 };
 
 const CRC32_TABLE = (() => {

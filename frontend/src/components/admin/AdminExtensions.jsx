@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Puzzle,
   HardDrive,
@@ -98,6 +98,9 @@ export default function AdminExtensions({
 }) {
   const { confirm, confirmDialog } = useConfirmDialog();
   const [extensions, setExtensions] = useState([]);
+  const [orderedIds, setOrderedIds] = useState([]);
+  const [highlightedId, setHighlightedId] = useState(null);
+  const highlightTimerRef = useRef(null);
   const [activeStorageEngine, setActiveStorageEngine] = useState('storage-local');
   const [loading, setLoading] = useState(true);
 
@@ -126,32 +129,69 @@ export default function AdminExtensions({
     setActionLoading((prev) => ({ ...prev, [id]: isLoading }));
   };
 
+  const getSortPriority = (ext) => {
+    if (ext.is_active_storage) return 0;
+    if (ext.installed && ext.enabled) return 1;
+    if (ext.installed) return 2;
+    return 3;
+  };
+
+  const flashHighlight = (id) => {
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+    }
+    setHighlightedId(id);
+    highlightTimerRef.current = setTimeout(() => {
+      setHighlightedId((prev) => (prev === id ? null : prev));
+    }, 2200);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
   // Load extensions
-  const loadExtensions = async () => {
+  const loadExtensions = async ({ silent = false, reorder = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       const data = await fetchExtensions(token);
-      setExtensions(data.extensions || []);
+      const nextList = data.extensions || [];
+      setExtensions(nextList);
       setActiveStorageEngine(data.active_storage_engine || 'storage-local');
+      setOrderedIds((prev) => {
+        if (reorder || prev.length === 0) {
+          return [...nextList]
+            .sort((a, b) => getSortPriority(a) - getSortPriority(b))
+            .map((item) => item.id);
+        }
+        const existingSet = new Set(prev);
+        const added = nextList
+          .map((item) => item.id)
+          .filter((id) => !existingSet.has(id));
+        return added.length > 0 ? [...prev, ...added] : prev;
+      });
     } catch (err) {
       showNotification('ไม่สามารถโหลดรายการส่วนเสริมได้: ' + err.message, 'error');
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    loadExtensions();
+    loadExtensions({ reorder: true });
   }, []);
 
-  // Filter and sort extensions (active first)
+  // Filter extensions while preserving snapshot order so cards don't jump after actions
   const filteredExtensions = useMemo(() => {
-    const getSortPriority = (ext) => {
-      if (ext.is_active_storage) return 0;
-      if (ext.installed && ext.enabled) return 1;
-      if (ext.installed) return 2;
-      return 3;
-    };
+    const orderIndex = new Map(orderedIds.map((id, idx) => [id, idx]));
 
     return extensions
       .filter((ext) => {
@@ -179,8 +219,12 @@ export default function AdminExtensions({
 
         return true;
       })
-      .sort((a, b) => getSortPriority(a) - getSortPriority(b));
-  }, [extensions, selectedCategory, selectedStatus, searchQuery]);
+      .sort((a, b) => {
+        const idxA = orderIndex.has(a.id) ? orderIndex.get(a.id) : Number.MAX_SAFE_INTEGER;
+        const idxB = orderIndex.has(b.id) ? orderIndex.get(b.id) : Number.MAX_SAFE_INTEGER;
+        return idxA - idxB;
+      });
+  }, [extensions, orderedIds, selectedCategory, selectedStatus, searchQuery]);
 
   // Handle Install
   const handleInstall = async (ext) => {
@@ -188,7 +232,8 @@ export default function AdminExtensions({
       setItemLoading(ext.id, true);
       await installExtension({ id: ext.id }, token);
       showNotification(`ติดตั้งส่วนเสริม "${ext.name}" เรียบร้อยแล้ว`);
-      await loadExtensions();
+      await loadExtensions({ silent: true });
+      flashHighlight(ext.id);
     } catch (err) {
       showNotification(err.message || 'เกิดข้อผิดพลาดในการติดตั้ง', 'error');
     } finally {
@@ -215,7 +260,8 @@ export default function AdminExtensions({
       setItemLoading(ext.id, true);
       await uninstallExtension(ext.id, token);
       showNotification(`ถอนการติดตั้งส่วนเสริม "${ext.name}" เรียบร้อยแล้ว`);
-      await loadExtensions();
+      await loadExtensions({ silent: true });
+      flashHighlight(ext.id);
     } catch (err) {
       showNotification(err.message || 'เกิดข้อผิดพลาดในการถอนการติดตั้ง', 'error');
     } finally {
@@ -229,7 +275,8 @@ export default function AdminExtensions({
       setItemLoading(ext.id, true);
       const res = await toggleExtension(ext.id, token);
       showNotification(res.message || 'อัปเดตสถานะส่วนเสริมสำเร็จ');
-      await loadExtensions();
+      await loadExtensions({ silent: true });
+      flashHighlight(ext.id);
     } catch (err) {
       showNotification(err.message || 'ไม่สามารถเปลี่ยนสถานะส่วนเสริมได้', 'error');
     } finally {
@@ -262,8 +309,10 @@ export default function AdminExtensions({
       setSavingConfig(true);
       await updateExtensionConfig(configModalExt.id, configForm, undefined, token);
       showNotification(`บันทึกการตั้งค่า "${configModalExt.name}" เรียบร้อยแล้ว`);
+      const savedId = configModalExt.id;
       setConfigModalExt(null);
-      await loadExtensions();
+      await loadExtensions({ silent: true });
+      flashHighlight(savedId);
     } catch (err) {
       showNotification(err.message || 'บันทึกการตั้งค่าไม่สำเร็จ', 'error');
     } finally {
@@ -363,7 +412,7 @@ export default function AdminExtensions({
       setDisconnectingGoogle(true);
       const res = await disconnectGoogleDrive(targetExtId, token);
       showNotification(res.message || 'ยกเลิกการเชื่อมต่อ Google Drive เรียบร้อยแล้ว');
-      await loadExtensions();
+      await loadExtensions({ silent: true });
       setConfigForm((prev) => ({
         ...prev,
         connected_email: '',
@@ -412,7 +461,7 @@ export default function AdminExtensions({
       showNotification('ติดตั้งส่วนเสริมภายนอกเรียบร้อยแล้ว');
       setShowCustomModal(false);
       setCustomManifestJSON('');
-      await loadExtensions();
+      await loadExtensions({ silent: true });
     } catch (err) {
       showNotification('ติดตั้งไม่สำเร็จ: ' + err.message, 'error');
     } finally {
@@ -521,7 +570,7 @@ export default function AdminExtensions({
               <span>ติดตั้งส่วนเสริมภายนอก</span>
             </button>
             <button
-              onClick={loadExtensions}
+              onClick={() => loadExtensions({ reorder: true })}
               disabled={loading}
               title="รีเฟรชข้อมูล"
               className="p-2 rounded-xl text-xs font-medium bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border border-neutral-700 transition cursor-pointer"
@@ -625,16 +674,19 @@ export default function AdminExtensions({
             const isEnabled = ext.enabled;
             const isActiveStorage = ext.is_active_storage;
             const isLoading = actionLoading[ext.id];
+            const isHighlighted = highlightedId === ext.id;
 
             return (
               <div
                 key={ext.id}
-                className={`bg-white rounded-2xl p-5 border transition-all flex flex-col justify-between ${
-                  isActiveStorage
-                    ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-sm'
+                className={`rounded-2xl p-5 border transition-all duration-300 flex flex-col justify-between ${
+                  isHighlighted
+                    ? 'bg-emerald-50/40 border-emerald-500 ring-2 ring-emerald-500/35 shadow-md'
+                    : isActiveStorage
+                    ? 'bg-white border-emerald-500 ring-2 ring-emerald-500/20 shadow-sm'
                     : isInstalled && isEnabled
-                    ? 'border-neutral-300 shadow-xs'
-                    : 'border-neutral-200/80 hover:border-neutral-300'
+                    ? 'bg-white border-neutral-300 shadow-xs'
+                    : 'bg-white border-neutral-200/80 hover:border-neutral-300'
                 }`}
               >
                 <div>

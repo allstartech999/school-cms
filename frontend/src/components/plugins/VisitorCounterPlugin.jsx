@@ -144,34 +144,42 @@ export default function VisitorCounterPlugin({ config = {}, slot = 'footer' }) {
 
   const cardBody = (
     <div
-      className={`rounded-2xl p-5 sm:p-6 ${
+      className={`rounded-2xl ${
         isFooter
-          ? 'bg-white/10 border border-white/15 text-white'
-          : 'bg-white border border-emerald-100 shadow-sm'
+          ? 'w-full px-5 py-4 bg-white/10 border border-white/15 text-white flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4'
+          : 'p-5 sm:p-6 bg-white border border-emerald-100 shadow-sm'
       }`}
     >
-      <div className="flex items-center gap-2 mb-4">
+      <div className={`flex items-center gap-2 ${isFooter ? 'shrink-0' : 'mb-4'}`}>
         <BarChart3 className={`w-4 h-4 ${isFooter ? 'text-emerald-300' : 'text-emerald-600'}`} />
         <h4 className={`text-sm font-bold ${isFooter ? 'text-white' : 'text-slate-900'}`}>{title}</h4>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div
+        className={`grid gap-2.5 ${
+          isFooter
+            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 lg:flex-1 lg:max-w-3xl'
+            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3'
+        }`}
+      >
         {items.map((item) => {
           const Icon = item.icon;
           return (
             <div
               key={item.label}
-              className={`rounded-xl p-3 border text-center ${
+              className={`rounded-xl border ${
                 isFooter
-                  ? 'bg-black/15 border-white/10'
-                  : 'bg-emerald-50/60 border-emerald-100'
+                  ? 'px-3 py-2 bg-black/15 border-white/10 flex items-center justify-center gap-2.5 sm:flex-col sm:gap-0.5 text-center'
+                  : 'p-3 bg-emerald-50/60 border-emerald-100 text-center'
               }`}
             >
-              <Icon className={`w-4 h-4 mx-auto mb-1 ${isFooter ? 'text-emerald-300' : 'text-emerald-600'}`} />
-              <div className={`text-lg font-bold tabular-nums ${isFooter ? 'text-white' : 'text-emerald-800'}`}>
-                {formatNumber(item.value)}
-              </div>
-              <div className={`text-[11px] ${isFooter ? 'text-emerald-100/80' : 'text-slate-500'}`}>
-                {item.label}
+              <Icon className={`w-4 h-4 shrink-0 ${isFooter ? 'text-emerald-300 sm:mx-auto' : 'text-emerald-600 mx-auto mb-1'}`} />
+              <div className={isFooter ? 'text-left sm:text-center' : ''}>
+                <div className={`font-bold tabular-nums leading-tight ${isFooter ? 'text-base text-white' : 'text-lg text-emerald-800'}`}>
+                  {formatNumber(item.value)}
+                </div>
+                <div className={`text-[11px] leading-tight ${isFooter ? 'text-emerald-100/80' : 'text-slate-500'}`}>
+                  {item.label}
+                </div>
               </div>
             </div>
           );

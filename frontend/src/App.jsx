@@ -2534,12 +2534,12 @@ export default function App() {
       )}
 
       {/* 7. Footer (Dynamic Theme Gradient with Colorful Top Accent) */}
-      <footer className={`relative bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 py-14 px-4 sm:px-6 text-emerald-50/80 text-xs mt-auto ${isMobile && !isForcedDesktop ? 'pb-24' : ''}`}>
+      <footer className="relative bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 pt-12 pb-24 sm:pb-28 px-4 sm:px-6 text-emerald-50/80 text-xs mt-auto">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-400 via-sky-400 to-amber-400" />
-        <div className={`max-w-6xl mx-auto space-y-10 ${isForcedDesktop ? 'w-[1200px] min-w-[1200px]' : ''}`}>
+        <div className={`max-w-6xl mx-auto space-y-8 ${isForcedDesktop ? 'w-[1200px] min-w-[1200px]' : ''}`}>
           
-          <div className="flex flex-col sm:flex-row items-start justify-between gap-8">
-            <div className="flex items-center gap-3.5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="flex items-center gap-3.5 min-w-0 max-w-md">
               <div className="w-11 h-11 rounded-2xl bg-white p-1 flex items-center justify-center shrink-0 shadow-md overflow-hidden">
                 <img 
                   src={siteSettings?.logo_url || '/images/placeholder-logo.svg'} 
@@ -2551,47 +2551,48 @@ export default function App() {
                   }}
                 />
               </div>
-              <div>
-                <p className="text-white font-bold text-base">
+              <div className="min-w-0">
+                <p className="text-white font-bold text-base leading-snug">
                   {siteSettings?.school_name || 'School CMS'}
                 </p>
                 {siteSettings?.school_subtitle && (
-                  <p className="text-emerald-200 text-xs mt-0.5">
+                  <p className="text-emerald-200 text-xs mt-0.5 leading-relaxed text-balance">
                     {siteSettings.school_subtitle}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 text-xs text-emerald-50/80 font-medium">
-              <button onClick={() => navigateTo('home')} className="hover:text-[#34D399] transition cursor-pointer">หน้าแรก</button>
-              <button onClick={() => navigateTo('/page/history')} className="hover:text-[#34D399] transition cursor-pointer">ประวัติและวิสัยทัศน์</button>
-              <button onClick={() => navigateTo('/page/basic-info')} className="hover:text-[#34D399] transition cursor-pointer">ข้อมูลพื้นฐาน</button>
-              <button onClick={() => navigateTo('/page/personnel')} className="hover:text-[#34D399] transition cursor-pointer">โครงสร้างและบุคลากร</button>
-              <button onClick={() => navigateTo('eservice')} className="hover:text-[#34D399] transition cursor-pointer">ระบบ E-Service</button>
-              <button onClick={() => navigateTo('news')} className="hover:text-[#34D399] transition cursor-pointer">บทความ & ข่าวสาร</button>
-              <button onClick={() => navigateTo('contact')} className="hover:text-[#34D399] transition cursor-pointer">ติดต่อเรา</button>
+            <nav className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-emerald-50/85 font-medium lg:justify-end">
+              <button onClick={() => navigateTo('home')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">หน้าแรก</button>
+              <button onClick={() => navigateTo('/page/history')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">ประวัติและวิสัยทัศน์</button>
+              <button onClick={() => navigateTo('/page/basic-info')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">ข้อมูลพื้นฐาน</button>
+              <button onClick={() => navigateTo('/page/personnel')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">โครงสร้างและบุคลากร</button>
+              <button onClick={() => navigateTo('eservice')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">ระบบ E-Service</button>
+              <button onClick={() => navigateTo('news')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">บทความ & ข่าวสาร</button>
+              <button onClick={() => navigateTo('contact')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">ติดต่อเรา</button>
+            </nav>
+          </div>
+
+          {/* Footer Plugin Slot (Visitor Counter) */}
+          <div className="w-full">
+            <PluginHost extensions={publicExtensions} slot="footer" />
+          </div>
+
+          <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between text-emerald-50/60 gap-4 text-xs">
+            <p className="text-center sm:text-left">
+              Copyright © {new Date().getFullYear()} {siteSettings?.school_name || 'School CMS'}
+              {siteSettings?.school_short_name ? ` (${siteSettings.school_short_name})` : ''}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
               <button 
                 onClick={() => navigateTo('admin')} 
-                className="hover:text-[#34D399] text-emerald-400 font-semibold transition cursor-pointer flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-900/60 border border-emerald-700/50"
+                className="hover:text-[#34D399] text-emerald-300 font-semibold transition cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-900/60 border border-emerald-700/50"
               >
                 <Lock className="w-3 h-3" />
                 <span>{isAdminLoggedIn ? 'ระบบหลังบ้าน (Admin)' : 'เข้าสู่ระบบแอดมิน'}</span>
               </button>
-            </div>
-          </div>
-
-          {/* Footer Plugin Slot (Visitor Counter) */}
-          <div className="flex justify-center sm:justify-start">
-            <PluginHost extensions={publicExtensions} slot="footer" />
-          </div>
-
-          <div className="pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between text-emerald-50/50 gap-4 text-xs">
-            <p>
-              Copyright © {new Date().getFullYear()} {siteSettings?.school_name || 'School CMS'}
-              {siteSettings?.school_short_name ? ` (${siteSettings.school_short_name})` : ''}
-            </p>
-            <div className="flex items-center gap-4">
+              <span>•</span>
               <span>Powered by School CMS</span>
               {siteSettings?.school_website && (
                 <>

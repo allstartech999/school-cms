@@ -2,13 +2,19 @@ package handlers
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"school-cms/auth"
 	"school-cms/db"
 	"school-cms/models"
 	"school-cms/storage"
@@ -1439,12 +1445,12 @@ func GetGoogleDriveOAuthURL(w http.ResponseWriter, r *http.Request) {
 		redirectURI = fmt.Sprintf("%s://%s/api/v1/extensions/google-drive/oauth/callback", scheme, r.Host)
 	}
 
-	// State preserves redirect URI and extension ID
-	stateJSON, _ := json.Marshal(map[string]string{
-		"redirect_uri": redirectURI,
-		"ext_id":       extID,
-	})
-	state := base64.URLEncoding.EncodeToString(stateJSON)
+	// Signed state preserves redirect URI and extension ID while preventing OAuth CSRF forgery
+	state, err := signOAuthState(redirectURI, extID)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "ไม่สามารถสร้าง OAuth state ได้")
+		return
+	}
 
 	scope := "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile"
 	authURL := fmt.Sprintf(
@@ -1472,19 +1478,13 @@ func HandleGoogleDriveOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rawState := r.URL.Query().Get("state")
-	redirectURI := ""
-	extID := "storage-filo"
-
-	if stateBytes, err := base64.URLEncoding.DecodeString(rawState); err == nil {
-		var stateObj map[string]string
-		if err := json.Unmarshal(stateBytes, &stateObj); err == nil {
-			redirectURI = stateObj["redirect_uri"]
-			if stateObj["ext_id"] != "" {
-				extID = stateObj["ext_id"]
-			}
-		} else {
-			redirectURI = string(stateBytes)
-		}
+	redirectURI, extID, err := verifyOAuthState(rawState)
+	if err != nil {
+		renderOAuthResult(w, false, "คำขอเชื่อมต่อ Google Drive ไม่ถูกต้องหรือหมดอายุ กรุณาลองใหม่อีกครั้ง", "")
+		return
+	}
+	if extID == "" {
+		extID = "storage-filo"
 	}
 	if redirectURI == "" {
 		scheme := "http"
@@ -1751,8 +1751,82 @@ func GetGoogleDriveStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+type oauthStatePayload struct {
+	RedirectURI string `json:"redirect_uri"`
+	ExtID       string `json:"ext_id"`
+	Nonce       string `json:"nonce"`
+	Exp         int64  `json:"exp"`
+}
+
+func signOAuthState(redirectURI, extID string) (string, error) {
+	nonceBuf := make([]byte, 16)
+	if _, err := rand.Read(nonceBuf); err != nil {
+		return "", err
+	}
+	payload := oauthStatePayload{
+		RedirectURI: redirectURI,
+		ExtID:       extID,
+		Nonce:       hex.EncodeToString(nonceBuf),
+		Exp:         time.Now().Add(15 * time.Minute).Unix(),
+	}
+	payloadJSON, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	payloadB64 := base64.RawURLEncoding.EncodeToString(payloadJSON)
+	mac := hmac.New(sha256.New, auth.GetJWTSecret())
+	mac.Write([]byte(payloadB64))
+	sigB64 := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	return payloadB64 + "." + sigB64, nil
+}
+
+func verifyOAuthState(state string) (string, string, error) {
+	parts := strings.Split(strings.TrimSpace(state), ".")
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return "", "", fmt.Errorf("invalid state format")
+	}
+	sig, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return "", "", fmt.Errorf("invalid state signature encoding")
+	}
+	mac := hmac.New(sha256.New, auth.GetJWTSecret())
+	mac.Write([]byte(parts[0]))
+	if !hmac.Equal(sig, mac.Sum(nil)) {
+		return "", "", fmt.Errorf("invalid state signature")
+	}
+	payloadJSON, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		return "", "", fmt.Errorf("invalid state payload encoding")
+	}
+	var payload oauthStatePayload
+	if err := json.Unmarshal(payloadJSON, &payload); err != nil {
+		return "", "", fmt.Errorf("invalid state payload")
+	}
+	if payload.Exp < time.Now().Unix() {
+		return "", "", fmt.Errorf("state expired")
+	}
+	if payload.RedirectURI != "" {
+		parsed, err := url.Parse(payload.RedirectURI)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return "", "", fmt.Errorf("invalid redirect_uri in state")
+		}
+	}
+	return payload.RedirectURI, payload.ExtID, nil
+}
+
+// marshalSafeJSString encodes a Go string as a JSON string literal safe for inline <script>.
+func marshalSafeJSString(s string) string {
+	b, _ := json.Marshal(s)
+	out := string(b)
+	out = strings.ReplaceAll(out, "<", `\u003c`)
+	out = strings.ReplaceAll(out, ">", `\u003e`)
+	out = strings.ReplaceAll(out, "&", `\u0026`)
+	return out
+}
+
 func renderOAuthResult(w http.ResponseWriter, success bool, message, email string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	statusColor := "#10b981"
 	statusTitle := "เชื่อมต่อ Google Drive สำเร็จ!"
 	if !success {
@@ -1760,7 +1834,15 @@ func renderOAuthResult(w http.ResponseWriter, success bool, message, email strin
 		statusTitle = "การเชื่อมต่อล้มเหลว"
 	}
 
-	html := fmt.Sprintf(`<!DOCTYPE html>
+	safeTitle := html.EscapeString(statusTitle)
+	safeEmailHTML := html.EscapeString(email)
+	safeMessageHTML := html.EscapeString(message)
+	emailBadge := ""
+	if email != "" {
+		emailBadge = fmt.Sprintf(`<div class="email-badge">บัญชี: %s</div>`, safeEmailHTML)
+	}
+
+	pageHTML := fmt.Sprintf(`<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="UTF-8">
@@ -1821,11 +1903,11 @@ func renderOAuthResult(w http.ResponseWriter, success bool, message, email strin
   <script>
     if (window.opener) {
       window.opener.postMessage({
-        type: '%s',
+        type: 'GOOGLE_DRIVE_OAUTH_SUCCESS',
         success: %t,
-        email: '%s',
-        message: '%s'
-      }, '*');
+        email: %s,
+        message: %s
+      }, window.location.origin);
     }
     setTimeout(function() {
       window.close();
@@ -1833,21 +1915,15 @@ func renderOAuthResult(w http.ResponseWriter, success bool, message, email strin
   </script>
 </body>
 </html>`,
-		statusTitle,
+		safeTitle,
 		statusColor,
-		statusTitle,
-		func() string {
-			if email != "" {
-				return fmt.Sprintf(`<div class="email-badge">บัญชี: %s</div>`, email)
-			}
-			return ""
-		}(),
-		message,
-		"GOOGLE_DRIVE_OAUTH_SUCCESS",
+		safeTitle,
+		emailBadge,
+		safeMessageHTML,
 		success,
-		email,
-		message,
+		marshalSafeJSString(email),
+		marshalSafeJSString(message),
 	)
 
-	_, _ = w.Write([]byte(html))
+	_, _ = w.Write([]byte(pageHTML))
 }

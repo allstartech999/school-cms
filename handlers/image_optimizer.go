@@ -138,7 +138,8 @@ func resolveImagePath(uploadBaseDir, rawPath string) (string, error) {
 	return "", fmt.Errorf("file not found: %s", rawPath)
 }
 
-// Normalize width parameter
+// Normalize width parameter by snapping to the nearest allowed device width
+// to prevent disk/CPU exhaustion from arbitrary cache variants.
 func normalizeWidth(rawW string) int {
 	if rawW == "" {
 		return 0
@@ -147,17 +148,18 @@ func normalizeWidth(rawW string) int {
 	if err != nil || w <= 0 {
 		return 0
 	}
-	// Clamp width between 16 and 3840
-	if w > 3840 {
-		w = 3840
+	if w <= allowedDeviceWidths[0] {
+		return allowedDeviceWidths[0]
 	}
-	if w < 16 {
-		w = 16
+	for _, allowed := range allowedDeviceWidths {
+		if w <= allowed {
+			return allowed
+		}
 	}
-	return w
+	return allowedDeviceWidths[len(allowedDeviceWidths)-1]
 }
 
-// Normalize quality parameter (10 - 100, default 75)
+// Normalize quality parameter (10 - 100, default 75, bucketed to multiples of 5).
 func normalizeQuality(rawQ string) int {
 	if rawQ == "" {
 		return 75
@@ -169,7 +171,28 @@ func normalizeQuality(rawQ string) int {
 	if q > 100 {
 		return 100
 	}
-	return q
+	return ((q + 2) / 5) * 5
+}
+
+type noDirListingFS struct {
+	fs http.FileSystem
+}
+
+func (n noDirListingFS) Open(name string) (http.File, error) {
+	f, err := n.fs.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	stat, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	if stat.IsDir() {
+		_ = f.Close()
+		return nil, os.ErrNotExist
+	}
+	return f, nil
 }
 
 // Determine best output format
@@ -219,7 +242,7 @@ func ServeOptimizedUpload(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "public, max-age=86400")
 		}
 		uploadBaseDir := tenant.UploadDirFromContext(r.Context())
-		fileServer := http.StripPrefix("/uploads/", http.FileServer(http.Dir(uploadBaseDir)))
+		fileServer := http.StripPrefix("/uploads/", http.FileServer(noDirListingFS{fs: http.Dir(uploadBaseDir)}))
 		fileServer.ServeHTTP(w, r)
 		return
 	}

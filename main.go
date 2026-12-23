@@ -161,33 +161,33 @@ func main() {
 	mux.HandleFunc("POST /api/v1/media/upload", middleware.AdminAuth(handlers.UploadMedia))
 	mux.HandleFunc("DELETE /api/v1/media/{id}", middleware.AdminAuth(handlers.DeleteMedia))
 
-	// --- User Management APIs (Protected by AdminAuth) ---
-	mux.HandleFunc("GET /api/v1/users", middleware.AdminAuth(handlers.ListUsers))
-	mux.HandleFunc("POST /api/v1/users", middleware.AdminAuth(handlers.CreateUser))
+	// --- User Management APIs (Protected by AdminAuth / RequireAdminRole) ---
+	mux.HandleFunc("GET /api/v1/users", middleware.RequireAdminRole(handlers.ListUsers))
+	mux.HandleFunc("POST /api/v1/users", middleware.RequireAdminRole(handlers.CreateUser))
 	mux.HandleFunc("PUT /api/v1/users/{id}", middleware.AdminAuth(handlers.UpdateUser))
-	mux.HandleFunc("DELETE /api/v1/users/{id}", middleware.AdminAuth(handlers.DeleteUser))
+	mux.HandleFunc("DELETE /api/v1/users/{id}", middleware.RequireAdminRole(handlers.DeleteUser))
 
-	// --- AI Agent API Key Management APIs (Protected by AdminAuth) ---
-	mux.HandleFunc("GET /api/v1/agent-keys", middleware.AdminAuth(handlers.ListAgentKeys))
-	mux.HandleFunc("POST /api/v1/agent-keys", middleware.AdminAuth(handlers.CreateAgentKey))
-	mux.HandleFunc("PUT /api/v1/agent-keys/{id}", middleware.AdminAuth(handlers.UpdateAgentKey))
-	mux.HandleFunc("DELETE /api/v1/agent-keys/{id}", middleware.AdminAuth(handlers.DeleteAgentKey))
-	mux.HandleFunc("PUT /api/v1/agent-keys/{id}/toggle", middleware.AdminAuth(handlers.ToggleAgentKey))
+	// --- AI Agent API Key Management APIs (Protected by RequireAdminRole) ---
+	mux.HandleFunc("GET /api/v1/agent-keys", middleware.RequireAdminRole(handlers.ListAgentKeys))
+	mux.HandleFunc("POST /api/v1/agent-keys", middleware.RequireAdminRole(handlers.CreateAgentKey))
+	mux.HandleFunc("PUT /api/v1/agent-keys/{id}", middleware.RequireAdminRole(handlers.UpdateAgentKey))
+	mux.HandleFunc("DELETE /api/v1/agent-keys/{id}", middleware.RequireAdminRole(handlers.DeleteAgentKey))
+	mux.HandleFunc("PUT /api/v1/agent-keys/{id}/toggle", middleware.RequireAdminRole(handlers.ToggleAgentKey))
 
-	// --- Extension & Plugin Management APIs (Protected by AdminAuth) ---
+	// --- Extension & Plugin Management APIs (Protected by RequireAdminRole) ---
 	// Extensions support Filo Storage, Google Drive OAuth, R2/S3/MinIO, analytics, SEO plugins
-	mux.HandleFunc("GET /api/v1/extensions", middleware.AdminAuth(handlers.ListExtensions))
-	mux.HandleFunc("POST /api/v1/extensions/install", middleware.AdminAuth(handlers.InstallExtension))
-	mux.HandleFunc("POST /api/v1/extensions/{id}/uninstall", middleware.AdminAuth(handlers.UninstallExtension))
-	mux.HandleFunc("PUT /api/v1/extensions/{id}/toggle", middleware.AdminAuth(handlers.ToggleExtension))
-	mux.HandleFunc("PUT /api/v1/extensions/{id}/config", middleware.AdminAuth(handlers.UpdateExtensionConfig))
-	mux.HandleFunc("POST /api/v1/extensions/{id}/test", middleware.AdminAuth(handlers.TestExtension))
+	mux.HandleFunc("GET /api/v1/extensions", middleware.RequireAdminRole(handlers.ListExtensions))
+	mux.HandleFunc("POST /api/v1/extensions/install", middleware.RequireAdminRole(handlers.InstallExtension))
+	mux.HandleFunc("POST /api/v1/extensions/{id}/uninstall", middleware.RequireAdminRole(handlers.UninstallExtension))
+	mux.HandleFunc("PUT /api/v1/extensions/{id}/toggle", middleware.RequireAdminRole(handlers.ToggleExtension))
+	mux.HandleFunc("PUT /api/v1/extensions/{id}/config", middleware.RequireAdminRole(handlers.UpdateExtensionConfig))
+	mux.HandleFunc("POST /api/v1/extensions/{id}/test", middleware.RequireAdminRole(handlers.TestExtension))
 
 	// Google Drive OAuth 2.0 flow & status
-	mux.HandleFunc("GET /api/v1/extensions/google-drive/status", middleware.AdminAuth(handlers.GetGoogleDriveStatus))
-	mux.HandleFunc("GET /api/v1/extensions/google-drive/oauth/url", middleware.AdminAuth(handlers.GetGoogleDriveOAuthURL))
+	mux.HandleFunc("GET /api/v1/extensions/google-drive/status", middleware.RequireAdminRole(handlers.GetGoogleDriveStatus))
+	mux.HandleFunc("GET /api/v1/extensions/google-drive/oauth/url", middleware.RequireAdminRole(handlers.GetGoogleDriveOAuthURL))
 	mux.HandleFunc("GET /api/v1/extensions/google-drive/oauth/callback", handlers.HandleGoogleDriveOAuthCallback)
-	mux.HandleFunc("POST /api/v1/extensions/google-drive/disconnect", middleware.AdminAuth(handlers.DisconnectGoogleDrive))
+	mux.HandleFunc("POST /api/v1/extensions/google-drive/disconnect", middleware.RequireAdminRole(handlers.DisconnectGoogleDrive))
 
 	// --- AI Agent APIs (Protected by AgentAuth: X-Agent-Key) ---
 	mux.HandleFunc("GET /api/v1/agent/posts", middleware.AgentAuth(handlers.AgentListPosts))

@@ -78,6 +78,10 @@ func CheckTenantDiskQuota(ctx context.Context, incomingBytes int64) error {
 	return nil
 }
 
+func isBlockedIP(ip net.IP) bool {
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()
+}
+
 // isSafeURL validates a URL to prevent SSRF attacks targeting localhost, private LAN, or cloud metadata services
 func isSafeURL(rawURL string) (*url.URL, error) {
 	parsed, err := url.Parse(strings.TrimSpace(rawURL))
@@ -108,12 +112,43 @@ func isSafeURL(rawURL string) (*url.URL, error) {
 	}
 
 	for _, ip := range ips {
-		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+		if isBlockedIP(ip) {
 			return nil, fmt.Errorf("access to internal/private IP address (%s) is prohibited", ip.String())
 		}
 	}
 
 	return parsed, nil
+}
+
+// safeDialContext resolves the destination host, rejects any private/loopback/link-local IP,
+// and dials the validated IP literal directly to prevent DNS rebinding (TOCTOU SSRF).
+func safeDialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, fmt.Errorf("invalid dial address: %w", err)
+	}
+
+	lowerHost := strings.ToLower(host)
+	if lowerHost == "localhost" || strings.HasSuffix(lowerHost, ".localhost") || strings.HasSuffix(lowerHost, ".local") || strings.HasSuffix(lowerHost, ".internal") {
+		return nil, fmt.Errorf("requests to internal host (%s) are blocked", host)
+	}
+
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve host %s: %w", host, err)
+	}
+	if len(ips) == 0 {
+		return nil, fmt.Errorf("no IP addresses resolved for host %s", host)
+	}
+
+	for _, ipAddr := range ips {
+		if isBlockedIP(ipAddr.IP) {
+			return nil, fmt.Errorf("access to internal/private IP address (%s) is prohibited", ipAddr.IP.String())
+		}
+	}
+
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 15 * time.Second}
+	return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
 }
 
 // optimizeImageToWebP resizes oversized raster images (width > MaxUploadImageWidth)
@@ -206,8 +241,14 @@ func saveMediaBytes(ctx context.Context, rawBytes []byte, originalName, ext, con
 	return &media, nil
 }
 
-// SaveMediaFromURL downloads a file from external URL and stores it permanently with SSRF protection
+// SaveMediaFromURL downloads a file from external URL and stores it permanently with SSRF protection.
 func SaveMediaFromURL(sourceURL, altText, agentName string) (*models.Media, error) {
+	return SaveMediaFromURLWithContext(context.Background(), sourceURL, altText, agentName)
+}
+
+// SaveMediaFromURLWithContext is the tenant-aware variant of SaveMediaFromURL.
+// It uses a DNS-pinning DialContext to mitigate DNS rebinding SSRF and stores media in the caller's tenant context.
+func SaveMediaFromURLWithContext(ctx context.Context, sourceURL, altText, agentName string) (*models.Media, error) {
 	if strings.TrimSpace(sourceURL) == "" {
 		return nil, fmt.Errorf("source_url is required")
 	}
@@ -217,8 +258,15 @@ func SaveMediaFromURL(sourceURL, altText, agentName string) (*models.Media, erro
 		return nil, fmt.Errorf("security policy rejected URL: %w", err)
 	}
 
+	transport := &http.Transport{
+		DialContext:           safeDialContext,
+		DisableKeepAlives:     true,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 15 * time.Second,
+	}
 	client := &http.Client{
-		Timeout: 20 * time.Second,
+		Timeout:   20 * time.Second,
+		Transport: transport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 5 {
 				return fmt.Errorf("too many redirects")
@@ -230,7 +278,11 @@ func SaveMediaFromURL(sourceURL, altText, agentName string) (*models.Media, erro
 		},
 	}
 
-	resp, err := client.Get(sourceURL)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sourceURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to build fetch request: %w", err)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch image from URL: %w", err)
 	}
@@ -274,7 +326,7 @@ func SaveMediaFromURL(sourceURL, altText, agentName string) (*models.Media, erro
 		return nil, fmt.Errorf("failed to read remote media: %w", err)
 	}
 
-	return saveMediaBytes(context.Background(), rawBytes, filepath.Base(sourceURL), ext, contentType, altText, agentName, true)
+	return saveMediaBytes(ctx, rawBytes, filepath.Base(sourceURL), ext, contentType, altText, agentName, true)
 }
 
 // SaveMediaFromBase64 decodes a base64-encoded file (or data URI) and stores it permanently.
@@ -293,6 +345,10 @@ func SaveMediaFromBase64(ctx context.Context, filename, contentBase64, mimeType,
 			}
 			rawB64 = rawB64[comma+1:]
 		}
+	}
+
+	if base64.StdEncoding.DecodedLen(len(rawB64)) > MaxFileSize+3 {
+		return nil, fmt.Errorf("file exceeds maximum allowed size (25MB)")
 	}
 
 	rawBytes, err := base64.StdEncoding.DecodeString(rawB64)
@@ -370,7 +426,7 @@ func SaveMediaBatch(ctx context.Context, items []models.BatchMediaItem, agentNam
 					results[idx] = res
 					continue
 				}
-				media, err := SaveMediaFromURL(item.SourceURL, item.AltText, agentName)
+				media, err := SaveMediaFromURLWithContext(ctx, item.SourceURL, item.AltText, agentName)
 				if err != nil {
 					res.Error = err.Error()
 				} else {
@@ -510,6 +566,9 @@ func AgentUploadMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Limit JSON base64 request body to ~35MB (covers 25MB binary + base64 expansion + JSON fields)
+	r.Body = http.MaxBytesReader(w, r.Body, 35<<20)
+
 	var req models.AgentBase64MediaRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		WriteError(w, http.StatusBadRequest, "Invalid JSON payload")
@@ -537,7 +596,7 @@ func AgentFetchMedia(w http.ResponseWriter, r *http.Request) {
 		req.AgentName = "AI Media Assistant"
 	}
 
-	media, err := SaveMediaFromURL(req.SourceURL, req.AltText, req.AgentName)
+	media, err := SaveMediaFromURLWithContext(r.Context(), req.SourceURL, req.AltText, req.AgentName)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, err.Error())
 		return

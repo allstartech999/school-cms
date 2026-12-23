@@ -58,28 +58,32 @@ func NoWriteDeadline(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func validateUserToken(r *http.Request) bool {
+func lookupAuthenticatedUser(r *http.Request) *models.User {
 	token := auth.ExtractUserToken(r)
 	if token == "" {
-		return false
+		return nil
 	}
 
 	claims, err := auth.ValidateToken(token)
 	if err != nil {
-		return false
+		return nil
 	}
 
 	if tc := tenant.FromContext(r.Context()); tc != nil {
 		if claims.TenantSlug == "" || claims.TenantSlug != tc.Slug {
-			return false
+			return nil
 		}
 	}
 
 	var user models.User
 	if err := db.FromContext(r.Context()).Where("id = ? AND LOWER(username) = LOWER(?)", claims.UserID, claims.Username).First(&user).Error; err == nil {
-		return true
+		return &user
 	}
-	return false
+	return nil
+}
+
+func validateUserToken(r *http.Request) bool {
+	return lookupAuthenticatedUser(r) != nil
 }
 
 // AdminAuth middleware verifies that the user is an authorized user in the database
@@ -91,6 +95,22 @@ func AdminAuth(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		http.Error(w, `{"error": "Unauthorized: Admin access required"}`, http.StatusUnauthorized)
+	}
+}
+
+// RequireAdminRole middleware verifies that the authenticated user has the "admin" role.
+func RequireAdminRole(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user := lookupAuthenticatedUser(r)
+		if user == nil {
+			http.Error(w, `{"error": "Unauthorized: Admin access required"}`, http.StatusUnauthorized)
+			return
+		}
+		if user.Role != "admin" {
+			http.Error(w, `{"error": "Forbidden: Admin role required"}`, http.StatusForbidden)
+			return
+		}
+		next(w, r)
 	}
 }
 

@@ -36,6 +36,12 @@ func toUserSafeResponse(u models.User) UserSafeResponse {
 
 // ListUsers handles GET /api/v1/users (AdminAuth)
 func ListUsers(w http.ResponseWriter, r *http.Request) {
+	requester := GetAuthenticatedUser(r)
+	if requester == nil || requester.Role != "admin" {
+		WriteError(w, http.StatusForbidden, "สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น")
+		return
+	}
+
 	var users []models.User
 	if err := db.FromContext(r.Context()).Order("id asc").Find(&users).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to fetch users: "+err.Error())

@@ -304,9 +304,9 @@ func GetStats(w http.ResponseWriter, r *http.Request) {
 	var activeKeyCount int64
 	database.Model(&models.AgentKey{}).Where("is_active = ?", true).Count(&activeKeyCount)
 
-	// Check if requester is authenticated user
+	// Check if requester is authenticated admin user
 	user := GetAuthenticatedUser(r)
-	isAdmin := user != nil
+	isAdmin := user != nil && user.Role == "admin"
 
 	previewKey := ""
 	fullKey := ""

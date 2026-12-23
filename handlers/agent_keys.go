@@ -25,6 +25,12 @@ func GenerateSecureKey() (string, error) {
 
 // ListAgentKeys handles GET /api/v1/agent-keys (AdminAuth)
 func ListAgentKeys(w http.ResponseWriter, r *http.Request) {
+	requester := GetAuthenticatedUser(r)
+	if requester == nil || requester.Role != "admin" {
+		WriteError(w, http.StatusForbidden, "สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น")
+		return
+	}
+
 	var keys []models.AgentKey
 	if err := db.FromContext(r.Context()).Order("created_at desc").Find(&keys).Error; err != nil {
 		WriteError(w, http.StatusInternalServerError, "Failed to fetch agent keys: "+err.Error())

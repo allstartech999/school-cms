@@ -633,7 +633,7 @@ func handleUploadMedia(ctx context.Context, request mcp.CallToolRequest) (*mcp.C
 	altText := request.GetString("alt_text", "ภาพประกอบจาก AI Agent")
 	agentName := request.GetString("agent_name", "School AI Assistant")
 
-	media, err := handlers.SaveMediaFromURL(sourceURL, altText, agentName)
+	media, err := handlers.SaveMediaFromURLWithContext(ctx, sourceURL, altText, agentName)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to fetch and store media: %v", err)), nil
 	}

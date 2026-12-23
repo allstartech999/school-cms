@@ -40,6 +40,7 @@ export default function Modal({
   children,
   footer = null,
   ariaLabel,
+  zIndexClass = 'z-50',
 }) {
   const containerRef = useRef(null);
   const previousFocusRef = useRef(null);
@@ -122,7 +123,7 @@ export default function Modal({
   if (fullScreen) {
     return (
       <div
-        className="fixed inset-0 z-50 bg-neutral-100 flex flex-col"
+        className={`fixed inset-0 ${zIndexClass} bg-neutral-100 flex flex-col`}
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel || title || 'หน้าต่างแก้ไข'}
@@ -181,7 +182,7 @@ export default function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      className={`fixed inset-0 ${zIndexClass} bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto`}
       onClick={() => {
         if (closeOnBackdrop && onClose) onClose();
       }}

@@ -531,11 +531,10 @@ type PublicExtensionItem struct {
 
 // SetupStatusResponse reports whether the instance requires the first-run setup wizard.
 type SetupStatusResponse struct {
-	SetupCompleted     bool   `json:"setup_completed"`
-	NeedsSetup         bool   `json:"needs_setup"`
-	RequiresSetupToken bool   `json:"requires_setup_token"`
-	DBDriver           string `json:"db_driver"`
-	HasUsers           bool   `json:"has_users"`
+	SetupCompleted bool   `json:"setup_completed"`
+	NeedsSetup     bool   `json:"needs_setup"`
+	DBDriver       string `json:"db_driver"`
+	HasUsers       bool   `json:"has_users"`
 }
 
 // SetupCompleteRequest holds the initial configuration submitted by the /setup wizard.

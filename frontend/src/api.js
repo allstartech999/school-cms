@@ -705,14 +705,11 @@ export async function fetchSetupStatus() {
   return res.json();
 }
 
-export async function uploadSetupLogo(file, setupToken = '') {
+export async function uploadSetupLogo(file) {
   const formData = new FormData();
   formData.append('file', file);
-  const headers = {};
-  if (setupToken) headers['X-Setup-Token'] = setupToken;
   const res = await fetch(`${API_BASE}/setup/upload-logo`, {
     method: 'POST',
-    headers,
     body: formData,
   });
   if (!res.ok) {
@@ -722,12 +719,10 @@ export async function uploadSetupLogo(file, setupToken = '') {
   return res.json();
 }
 
-export async function completeSetup(payload, setupToken = '') {
-  const headers = { 'Content-Type': 'application/json' };
-  if (setupToken) headers['X-Setup-Token'] = setupToken;
+export async function completeSetup(payload) {
   const res = await fetch(`${API_BASE}/setup/complete`, {
     method: 'POST',
-    headers,
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
   if (!res.ok) {

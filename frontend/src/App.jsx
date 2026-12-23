@@ -185,6 +185,7 @@ export default function App() {
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [initialLoading, setInitialLoading] = useState(true);
   const [siteSettings, setSiteSettings] = useState(DEFAULT_SITE_SETTINGS);
+  const [siteSettingsLoaded, setSiteSettingsLoaded] = useState(false);
   const [stats, setStats] = useState({
     ...DEFAULT_SITE_SETTINGS,
     total_posts: 0,
@@ -587,14 +588,17 @@ export default function App() {
     return Array.isArray(parsed) ? parsed : [];
   })();
 
-  // Apply school color theme whenever theme settings change
+  // Apply school color theme only after real settings have loaded (or been updated).
+  // Calling applySchoolTheme on mount with DEFAULT_SITE_SETTINGS ('emerald') would
+  // remove the SSR <style id="school-theme-vars"> tag and flash green before API responds.
   useEffect(() => {
+    if (!siteSettingsLoaded) return;
     applySchoolTheme({
       preset: siteSettings?.theme_preset || 'emerald',
       primaryColor: siteSettings?.theme_primary_color || '#059669',
       secondaryColor: siteSettings?.theme_secondary_color || '#0D9488',
     });
-  }, [siteSettings?.theme_preset, siteSettings?.theme_primary_color, siteSettings?.theme_secondary_color]);
+  }, [siteSettingsLoaded, siteSettings?.theme_preset, siteSettings?.theme_primary_color, siteSettings?.theme_secondary_color]);
 
   // Load initial data from backend if available
   useEffect(() => {
@@ -630,6 +634,7 @@ export default function App() {
         }
         if (settingsData) {
           setSiteSettings(prev => ({ ...prev, ...settingsData }));
+          setSiteSettingsLoaded(true);
         }
         if (hpCfg) {
           setHomepageConfig(prev => ({ ...prev, ...hpCfg }));
@@ -822,6 +827,7 @@ export default function App() {
     }
     if (res?.settings) {
       setSiteSettings(prev => ({ ...prev, ...res.settings }));
+      setSiteSettingsLoaded(true);
     }
     setSetupState(prev => ({ ...prev, checked: true, needsSetup: false }));
 
@@ -876,11 +882,14 @@ export default function App() {
       <div className={`flex flex-col flex-1 ${isForcedDesktop ? 'w-[1200px] min-w-[1200px] mx-auto' : 'w-full'}`}>
         <AdminDashboard
           onLogout={handleAdminLogout}
-          onSiteSettingsUpdated={(saved) => setSiteSettings(prev => ({ ...prev, ...saved }))}
+          onSiteSettingsUpdated={(saved) => {
+            setSiteSettings(prev => ({ ...prev, ...saved }));
+            setSiteSettingsLoaded(true);
+          }}
           onViewSite={() => {
             setLoadingPosts(true);
             fetchCategories().then(c => { if (Array.isArray(c) && c.length > 0) setCategoryList(c.map(x => x.name)); }).catch(() => {});
-            fetchSiteSettings().then(s => { if (s) setSiteSettings(prev => ({ ...prev, ...s })); }).catch(() => {});
+            fetchSiteSettings().then(s => { if (s) { setSiteSettings(prev => ({ ...prev, ...s })); setSiteSettingsLoaded(true); } }).catch(() => {});
             fetchStats().then(st => { if (st) setStats(st); }).catch(() => {});
             fetchHomepageConfig().then(cfg => { if (cfg) setHomepageConfig(prev => ({ ...prev, ...cfg })); }).catch(() => {});
             fetchPublicExtensions().then(res => { if (res && Array.isArray(res.extensions)) setPublicExtensions(res.extensions); }).catch(() => {});

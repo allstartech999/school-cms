@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ShieldCheck,
   Building2,
@@ -16,7 +16,7 @@ import {
   Sparkles,
   FilePlus2,
 } from 'lucide-react';
-import { fetchSetupStatus, uploadSetupLogo, completeSetup } from '../../api';
+import { uploadSetupLogo, completeSetup } from '../../api';
 import { THEME_PRESETS, applySchoolTheme } from '../../utils/theme';
 
 const STEPS = [
@@ -35,26 +35,7 @@ export default function SetupWizard({ dbDriver = '', onSetupComplete }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [completedResult, setCompletedResult] = useState(null);
-  const [initialToken] = useState(() =>
-    typeof window !== 'undefined'
-      ? (new URLSearchParams(window.location.search).get('token') || '').trim()
-      : ''
-  );
-  const [setupToken, setSetupToken] = useState(initialToken);
-  const [requiresSetupToken, setRequiresSetupToken] = useState(false);
   const fileInputRef = useRef(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchSetupStatus()
-      .then((st) => {
-        if (!cancelled) setRequiresSetupToken(Boolean(st?.requires_setup_token));
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const [form, setForm] = useState({
     // Step 1
@@ -115,7 +96,7 @@ export default function SetupWizard({ dbDriver = '', onSetupComplete }) {
     setUploadingLogo(true);
     setError('');
     try {
-      const res = await uploadSetupLogo(file, setupToken.trim());
+      const res = await uploadSetupLogo(file);
       if (res?.url) {
         setForm((prev) => ({
           ...prev,
@@ -132,10 +113,6 @@ export default function SetupWizard({ dbDriver = '', onSetupComplete }) {
 
   const validateStep = (targetStep) => {
     if (targetStep === 1) {
-      if (requiresSetupToken && !setupToken.trim()) {
-        setError('กรุณากรอกรหัสตั้งค่าเริ่มต้นที่ได้รับจากผู้ดูแลระบบ');
-        return false;
-      }
       const u = form.admin_username.trim();
       if (!/^[a-zA-Z0-9._-]{3,32}$/.test(u)) {
         setError('ชื่อผู้ใช้ต้องมีความยาว 3–32 ตัวอักษร (a-z, A-Z, 0-9, ., _, -)');
@@ -210,7 +187,7 @@ export default function SetupWizard({ dbDriver = '', onSetupComplete }) {
         school_map_query: form.school_map_query.trim(),
         seed_sample_content: !!form.seed_sample_content,
       };
-      const res = await completeSetup(payload, setupToken.trim());
+      const res = await completeSetup(payload);
       applySchoolTheme(
         {
           preset: payload.theme_preset,
@@ -341,23 +318,6 @@ export default function SetupWizard({ dbDriver = '', onSetupComplete }) {
                 <h2 className="text-base font-bold text-slate-900">1. สร้างบัญชีผู้ดูแลระบบสูงสุด (Super Admin)</h2>
                 <p className="text-slate-500 mt-0.5">ตั้งชื่อผู้ใช้และรหัสผ่านของคุณเอง เพื่อความปลอดภัยระบบจะไม่ใช้รหัสผ่านเริ่มต้น admin123</p>
               </div>
-
-              {requiresSetupToken && !initialToken && (
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">รหัสตั้งค่าเริ่มต้น *</label>
-                  <input
-                    type="text"
-                    value={setupToken}
-                    onChange={(e) => {
-                      setSetupToken(e.target.value);
-                      if (error) setError('');
-                    }}
-                    placeholder="กรอกรหัสตั้งค่าเริ่มต้นที่ได้รับจากผู้ดูแลระบบ"
-                    className="w-full py-2.5 px-3 bg-amber-50 rounded-xl border border-amber-200 focus:bg-white focus:border-emerald-500 outline-none font-mono"
-                  />
-                  <p className="text-[11px] text-slate-500 mt-1">หากเปิดจากลิงก์ตั้งค่าที่ได้รับ ระบบจะกรอกรหัสนี้ให้อัตโนมัติ</p>
-                </div>
-              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>

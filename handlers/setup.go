@@ -1,11 +1,9 @@
 package handlers
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"io"
 	"net/http"
-	"os"
 	"path/filepath"
 	"regexp"
 	"school-cms/auth"
@@ -65,19 +63,6 @@ var allowedSetupLogoExtensions = map[string]string{
 	".gif":  "image/gif",
 }
 
-func requiredSetupToken() string {
-	return strings.TrimSpace(os.Getenv("SETUP_TOKEN"))
-}
-
-func checkSetupToken(r *http.Request) bool {
-	want := requiredSetupToken()
-	if want == "" {
-		return true
-	}
-	got := strings.TrimSpace(r.Header.Get("X-Setup-Token"))
-	return got != "" && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
-}
-
 // GetSetupStatus handles GET /api/v1/setup/status
 func GetSetupStatus(w http.ResponseWriter, r *http.Request) {
 	completed := db.IsSetupCompleted(db.FromContext(r.Context()))
@@ -91,11 +76,10 @@ func GetSetupStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	WriteJSON(w, http.StatusOK, models.SetupStatusResponse{
-		SetupCompleted:     completed,
-		NeedsSetup:         !completed,
-		RequiresSetupToken: requiredSetupToken() != "",
-		DBDriver:           driver,
-		HasUsers:           userCount > 0,
+		SetupCompleted: completed,
+		NeedsSetup:     !completed,
+		DBDriver:       driver,
+		HasUsers:       userCount > 0,
 	})
 }
 
@@ -104,10 +88,6 @@ func GetSetupStatus(w http.ResponseWriter, r *http.Request) {
 func SetupUploadLogo(w http.ResponseWriter, r *http.Request) {
 	if db.IsSetupCompleted(db.FromContext(r.Context())) {
 		WriteError(w, http.StatusForbidden, "ระบบตั้งค่าเริ่มต้นเสร็จสมบูรณ์แล้ว")
-		return
-	}
-	if !checkSetupToken(r) {
-		WriteError(w, http.StatusForbidden, "ต้องใช้รหัสตั้งค่าเริ่มต้นจากผู้ดูแลระบบ กรุณาเปิดลิงก์ตั้งค่าที่ได้รับ")
 		return
 	}
 
@@ -160,10 +140,6 @@ func CompleteSetup(w http.ResponseWriter, r *http.Request) {
 
 	if db.IsSetupCompleted(db.FromContext(r.Context())) {
 		WriteError(w, http.StatusForbidden, "ระบบตั้งค่าเริ่มต้นเสร็จสมบูรณ์แล้ว")
-		return
-	}
-	if !checkSetupToken(r) {
-		WriteError(w, http.StatusForbidden, "ต้องใช้รหัสตั้งค่าเริ่มต้นจากผู้ดูแลระบบ กรุณาเปิดลิงก์ตั้งค่าที่ได้รับ")
 		return
 	}
 

@@ -23,6 +23,7 @@ export function ConfirmDialog({
       maxWidthClass="max-w-md"
       closeOnBackdrop={true}
       ariaLabel={title}
+      zIndexClass="z-[70]"
     >
       <div className="flex items-start gap-3.5">
         <div

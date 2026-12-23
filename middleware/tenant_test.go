@@ -104,51 +104,23 @@ func TestTenantResolverIsolationAndLRU(t *testing.T) {
 		t.Fatalf("expected 404 for unknown host, got %d", w404.Code)
 	}
 
-	// Suspended tenant -> 403 (JSON when no text/html Accept)
+	// Suspended tenant -> 403 with neutral X-Tenant-Status header for reverse-proxy handling
 	if err := reg.UpdateStatus("school-b", tenant.StatusSuspended); err != nil {
 		t.Fatalf("failed to suspend school-b: %v", err)
 	}
 	req403 := httptest.NewRequest(http.MethodGet, "/", nil)
 	req403.Host = "school-b.krufame.work"
+	req403.Header.Set("Accept", "text/html,application/xhtml+xml")
 	w403 := httptest.NewRecorder()
 	handler.ServeHTTP(w403, req403)
 	if w403.Code != http.StatusForbidden {
 		t.Fatalf("expected 403 for suspended tenant, got %d", w403.Code)
 	}
+	if got := w403.Header().Get("X-Tenant-Status"); got != "suspended" {
+		t.Fatalf("expected X-Tenant-Status=suspended header, got %q", got)
+	}
 	if !strings.Contains(w403.Body.String(), "School website is suspended") {
-		t.Fatalf("expected JSON error body for non-HTML request, got %q", w403.Body.String())
-	}
-
-	// Suspended tenant -> 403 (styled HTML page for browser requests)
-	req403HTML := httptest.NewRequest(http.MethodGet, "/", nil)
-	req403HTML.Host = "school-b.krufame.work"
-	req403HTML.Header.Set("Accept", "text/html,application/xhtml+xml")
-	w403HTML := httptest.NewRecorder()
-	handler.ServeHTTP(w403HTML, req403HTML)
-	if w403HTML.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 for suspended tenant HTML, got %d", w403HTML.Code)
-	}
-	if ct := w403HTML.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
-		t.Fatalf("expected text/html content type, got %q", ct)
-	}
-	bodyHTML := w403HTML.Body.String()
-	for _, want := range []string{"School CMS Manager", "เว็บไซต์หยุดให้บริการชั่วคราว", "school-b.krufame.work"} {
-		if !strings.Contains(bodyHTML, want) {
-			t.Fatalf("expected suspended HTML page to contain %q", want)
-		}
-	}
-
-	// Suspended tenant -> API route always returns JSON even if Accept includes text/html
-	req403API := httptest.NewRequest(http.MethodGet, "/api/v1/posts", nil)
-	req403API.Host = "school-b.krufame.work"
-	req403API.Header.Set("Accept", "text/html,application/json")
-	w403API := httptest.NewRecorder()
-	handler.ServeHTTP(w403API, req403API)
-	if w403API.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 for suspended tenant API, got %d", w403API.Code)
-	}
-	if strings.Contains(w403API.Body.String(), "<!doctype html>") {
-		t.Fatalf("expected JSON response for /api/ path, got HTML")
+		t.Fatalf("expected clean JSON error body, got %q", w403.Body.String())
 	}
 
 	// Idle eviction closes entries older than IdleTimeout
@@ -170,20 +142,5 @@ func TestTenantResolverIsolationAndLRU(t *testing.T) {
 	pass.ServeHTTP(wPass, httptest.NewRequest(http.MethodGet, "/", nil))
 	if wPass.Code != http.StatusOK {
 		t.Fatalf("expected 200 for pass-through, got %d", wPass.Code)
-	}
-}
-
-func TestWriteSuspendedPageEscapesHost(t *testing.T) {
-	w := httptest.NewRecorder()
-	writeSuspendedPage(w, `<script>alert("x")</script>.example.com`)
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("expected 403, got %d", w.Code)
-	}
-	body := w.Body.String()
-	if strings.Contains(body, "<script>") {
-		t.Fatalf("expected host header to be HTML-escaped, got unescaped script tag")
-	}
-	if !strings.Contains(body, "&lt;script&gt;") {
-		t.Fatalf("expected escaped host string in body")
 	}
 }

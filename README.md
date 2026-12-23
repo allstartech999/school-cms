@@ -1,55 +1,105 @@
-# 🏫 School CMS (White-Label Self-Hosted School Website + AI Agent)
+# 🏫 School CMS
 
-ระบบเว็บไซต์และ CMS สำหรับสถานศึกษาแบบ **White-Label Self-Hosted** ที่โรงเรียนใดก็สามารถนำไปติดตั้งและใช้งานได้เองทันที ขับเคลื่อนด้วย **Go 1.26 Single Binary (`//go:embed`)**, **SQLite / PostgreSQL 16 (GORM)** และ **React 19 (Vite + Tailwind CSS v4)** พร้อม **First-Run Setup Wizard (`/setup`)**, **ระบบเปลี่ยนสีประจำโรงเรียน**, **ตัวจัดการข้อมูลโรงเรียนแบบ UI** และ **MCP Server สำหรับ AI Agent**
+ระบบเว็บไซต์และ CMS สำหรับโรงเรียนแบบ **Self-Hosted / Zero-Config** — รันจบใน **Single Binary** เดียว (Go 1.26 + React 19 + `//go:embed`) ไม่ต้องมี `.env` ก็เปิดใช้งานได้ทันที พร้อมหน้าตั้งค่าครั้งแรก (`/setup`), ระบบธีมสีประจำโรงเรียน, สำรองข้อมูล JSON และ MCP Server สำหรับ AI Agent
 
-> 📖 คู่มือการติดตั้งและดูแลรักษาฉบับภาษาไทย: [docs/SELF_HOSTING_TH.md](docs/SELF_HOSTING_TH.md)
-
----
-
-## ✨ คุณสมบัติเด่น (Key Features)
-
-- **White-Label พร้อมติดตั้งทันที (First-Run Setup Wizard `/setup`):**
-  - เปิดเว็บครั้งแรกจะพาเข้าวิซาร์ด 4 ขั้นตอน: สร้างบัญชี Super Admin (ไม่ใช้ `admin123`) → กรอกข้อมูลโรงเรียนและอัปโหลดโลโก้ → เลือกสีประจำโรงเรียนพร้อม Live Preview → กรอกข้อมูลติดต่อและเลือกว่าจะสร้างข้อมูลตัวอย่างหรือไม่
-- **ระบบสีประจำโรงเรียน (School Theme Engine):**
-  - ชุดสีมาตรฐาน 8 แบบ (`emerald`, `royal-blue`, `crimson`, `purple`, `amber`, `sky`, `rose`, `indigo`) และ `custom` Hex color พร้อม SSR CSS injection ป้องกันหน้าจอกระพริบ (FOUC)
-- **ตัวจัดการข้อมูลโรงเรียนแบบ UI (ไม่ต้องแก้โค้ดหรือ JSON):**
-  - จัดการระบบ **E-Service** (พร้อมแม่แบบ สพฐ. SGS/DMC/ITA), **โครงสร้างและทำเนียบบุคลากร**, **ประวัติความเป็นมา วิสัยทัศน์ พันธกิจ เอกลักษณ์ และโซเชียลมีเดีย**
-  - รองรับการอัปโหลดรูปภาพตรงและเลือกจากคลังสื่อได้ทุกฟอร์ม
-- **รองรับ 2 โหมดฐานข้อมูล (SQLite & PostgreSQL):**
-  - **SQLite (ค่าเริ่มต้น):** รันจบใน 1 Container หรือ 1 Binary เก็บไฟล์ที่ `./data/school-cms.db` (เปิด WAL mode อัตโนมัติ)
-  - **PostgreSQL 16:** พร้อม `docker-compose.postgres.yml` และ Caddy Auto-HTTPS profile
-- **สำรองและนำเข้าข้อมูล (JSON Backup Export/Import):**
-  - ดาวน์โหลดไฟล์ `.json` (การตั้งค่า, ธีม, บุคลากร, E-Service, หน้าเพจ, ข่าวสาร) และนำเข้าแบบ `merge` หรือ `replace` ได้จากหน้าแอดมิน (ตัดรหัสผ่าน, `jwt_secret` และ API Keys ออกอัตโนมัติ)
-- **Auto-Persisted `JWT_SECRET`:**
-  - หากไม่กำหนด `JWT_SECRET` ใน `.env` ระบบจะสุ่มคีย์ปลอดภัยและเก็บไว้ในฐานข้อมูลอัตโนมัติ รีสตาร์ตเครื่องแล้วเซสชันไม่หลุด
-- **AI Agent-Ready & MCP Server:**
-  - รองรับ REST API (`/api/v1/agent/*`) และ MCP (Streamable HTTP `/mcp`, Legacy SSE `/mcp/sse`, และ `--mcp-stdio`)
-- **Plugins & Storage Extensions:**
-  - รองรับ Local Disk, Cloudflare R2, Amazon S3, Google Drive OAuth, ตัวนับผู้เข้าชม, ป้ายประกาศ, ริบบิ้น และแถบลิงก์หน่วยงาน
+> 📖 คู่มือการติดตั้งและดูแลรักษาฉบับเต็ม: [docs/SELF_HOSTING_TH.md](docs/SELF_HOSTING_TH.md)
 
 ---
 
-## 🚀 ติดตั้งด่วน (Quick Start)
+## ⚡ เริ่มต้นใช้งาน (Quick Start)
 
-### แบบที่ 1: SQLite (1 Container — ง่ายที่สุด)
+เมื่อเปิดเว็บครั้งแรก ระบบจะสร้างฐานข้อมูล **SQLite** ที่ `./data/school-cms.db`, สุ่ม `JWT_SECRET` เก็บไว้ให้อัตโนมัติ และพาไปหน้า **Setup Wizard (`/setup`)**
+
+### 1. Linux Server (แนะนำ — ไม่ต้องใช้ `.env`)
+
+#### รันไฟล์ Binary ตรง ๆ
+```bash
+# ดาวน์โหลดให้ตรงกับสถาปัตยกรรม (amd64 หรือ arm64) จากหน้า GitHub Releases
+chmod +x school-cms-linux-amd64
+./school-cms-linux-amd64
+```
+ระบบเปิดที่ `http://localhost:8080` (ถ้าพอร์ต `8080` ไม่ว่างและไม่ได้ตั้ง `PORT` จะขยับไปพอร์ตถัดไปให้อัตโนมัติ) จากนั้นสามารถทำ Reverse Proxy (Caddy / Nginx / Cloudflare Tunnel) ชี้มาที่พอร์ตนี้ได้เลย
+
+<details>
+<summary>ตัวอย่าง <code>systemd</code> service (ให้รันอัตโนมัติและรองรับ Self-Update)</summary>
+
+```ini
+# /etc/systemd/system/school-cms.service
+[Unit]
+Description=School CMS
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/school-cms
+ExecStart=/opt/school-cms/school-cms-linux-amd64 --no-open
+Environment=PORT=8080
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+```
+</details>
+
+<details>
+<summary>ตัวอย่าง Reverse Proxy (Caddy / Nginx)</summary>
+
+**Caddy**
+```caddyfile
+school.example.ac.th {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+**Nginx**
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+</details>
+
+#### หรือรันด้วย Docker (SQLite)
 ```bash
 git clone https://github.com/allstartech999/school-cms.git
 cd school-cms
 docker compose -f docker-compose.sqlite.yml up -d --build
 ```
-เปิดเบราว์เซอร์ไปที่ `http://localhost:8080` เพื่อเริ่ม **Setup Wizard (`/setup`)**
 
-### แบบที่ 2: PostgreSQL 16 (+ ตัวเลือก Auto-HTTPS ด้วย Caddy)
+---
+
+### 2. ทดลองใช้ / รันบน Desktop (Windows / macOS / Ubuntu)
+
+ดาวน์โหลดแพ็กเกจจากหน้า **GitHub Releases** — แตกไฟล์แล้วเปิดใช้งานได้ทันที (เปิดเบราว์เซอร์ให้อัตโนมัติ):
+
+| ระบบ | ไฟล์ที่แนะนำ | วิธีเปิด |
+| :--- | :--- | :--- |
+| **Windows** | `SchoolCMS-windows-amd64.zip` | แตกไฟล์แล้วดับเบิลคลิก `เริ่มใช้งาน.bat` หรือ `school-cms.exe` |
+| **macOS (Apple Silicon)** | `SchoolCMS-darwin-arm64.zip` | แตกไฟล์แล้วเปิด `SchoolCMS.app` |
+| **macOS (Intel)** | `SchoolCMS-darwin-amd64.zip` | แตกไฟล์แล้วเปิด `SchoolCMS.app` |
+| **Ubuntu / Linux Desktop** | `SchoolCMS-linux-amd64.tar.gz` | แตกไฟล์แล้วรัน `./school-cms` หรือ `./install-desktop.sh` |
+
+> macOS: หากขึ้นแจ้งเตือนความปลอดภัยครั้งแรก (ยังไม่ได้ code-sign) ให้รัน `xattr -dr com.apple.quarantine SchoolCMS.app`  
+> Flag เสริม: `--no-open` (ไม่เปิดเบราว์เซอร์อัตโนมัติ) · `--open` (บังคับเปิดเบราว์เซอร์)
+
+---
+
+### 3. Production ด้วย PostgreSQL (ตัวเลือก)
 ```bash
 cp .env.example .env   # แก้ DB_PASSWORD และ JWT_SECRET
 docker compose -f docker-compose.postgres.yml up -d --build
 
-# หรือเปิด HTTPS อัตโนมัติด้วย Caddy:
+# เปิด HTTPS อัตโนมัติด้วย Caddy
 cp Caddyfile.example Caddyfile   # แก้เป็นโดเมนของโรงเรียน
 docker compose -f docker-compose.postgres.yml --profile https up -d --build
 ```
 
-### แบบที่ 3: โหมดพัฒนา (Development Mode)
+### 4. โหมดพัฒนา (Development)
 ```bash
 # Terminal 1 — Backend (Go + Air hot reload)
 air
@@ -60,25 +110,43 @@ cd frontend && npm install && npm run dev
 
 ---
 
-## 📡 API หลัก
+## ⚙️ การตั้งค่า (`.env` เป็นตัวเลือกทั้งหมด)
 
-### Setup & Public APIs
-- `GET /api/v1/setup/status` — สถานะการตั้งค่าเริ่มต้น
-- `POST /api/v1/setup/upload-logo` — อัปโหลดโลโก้ (เปิดเฉพาะก่อนตั้งค่าเสร็จ)
-- `POST /api/v1/setup/complete` — บันทึกการตั้งค่าเริ่มต้นและสร้าง Super Admin
-- `GET /api/v1/settings` / `PUT /api/v1/settings` — ข้อมูลอัตลักษณ์ ธีมสี การติดต่อ SEO และ JSON data
-- `GET /api/v1/posts`, `/api/v1/pages`, `/api/v1/categories`, `/api/v1/homepage`, `/api/v1/menu`, `/api/v1/media`
-- `GET /api/v1/images` และ `GET /uploads/{path}?w=...&q=...` — On-demand Image Optimizer (WebP)
+ค่าส่วนใหญ่ (ชื่อโรงเรียน, โลโก้, ธีมสี, บุคลากร, E-Service, SEO, Google Drive / R2 / S3, Agent Key) **ตั้งค่าทีหลังผ่านหน้าแอดมินได้เลย**  
+หากต้องการปรับค่าระดับระบบ ให้สร้างไฟล์ `.env` วางข้างไฟล์โปรแกรมแล้วรีสตาร์ต:
 
-### Admin APIs (`X-Admin-Token` / `Authorization: Bearer`)
-- `POST /api/v1/admin/login`, `POST /api/v1/admin/verify`, `POST /api/v1/admin/change-password`
-- `GET /api/v1/admin/backup/export` — ส่งออกไฟล์สำรอง `.json` (Admin only, ไม่รวม secrets)
-- `POST /api/v1/admin/backup/import?mode=merge|replace` — นำเข้าไฟล์สำรอง `.json` (Admin only)
-- CRUD: `/api/v1/posts`, `/api/v1/pages`, `/api/v1/categories`, `/api/v1/media/upload`, `/api/v1/users`, `/api/v1/agent-keys`, `/api/v1/extensions`
+| ตัวแปร | ค่าเริ่มต้น | ใช้ทำอะไร |
+| :--- | :--- | :--- |
+| `PORT` | `8080` | กำหนดพอร์ต (ถ้าไม่ตั้งและชน จะ fallback ไป `8081–8099`) |
+| `APP_ENV` | `production` (release) | โหมดการทำงาน (`production` / `development`) |
+| `SITE_URL` | — | โดเมนหลักสำหรับ SEO, `sitemap.xml`, `robots.txt` |
+| `DB_DRIVER` / `DATABASE_URL` | `sqlite` | เปลี่ยนเป็น `postgres` หากไม่ใช้ SQLite |
+| `SQLITE_PATH` | `./data/school-cms.db` | ตำแหน่งไฟล์ SQLite |
+| `JWT_SECRET` | สุ่มและเก็บใน DB | กำหนด secret สำหรับ JWT เอง |
+| `DISABLE_SELF_UPDATE` | `false` | ปิดระบบอัปเดตในหน้าแอดมิน |
 
-### AI Agent & MCP (`X-Agent-Key`)
-- REST: `GET/POST /api/v1/agent/posts`, `GET/POST /api/v1/agent/pages`, `POST /api/v1/agent/media/fetch|batch|upload`
-- MCP: `/mcp` (Streamable HTTP), `/mcp/sse` (legacy SSE), หรือ `./school-cms --mcp-stdio`
+ดูรายการตัวอย่างครบชุดได้ที่ [.env.example](.env.example)
+
+---
+
+## ✨ ความสามารถหลัก
+
+- **First-Run Setup Wizard (`/setup`):** ตั้งชื่อโรงเรียน โลโก้ สีประจำโรงเรียน และสร้าง Super Admin ใน 4 ขั้นตอน (ไม่มีรหัสผ่าน default)
+- **Theme & UI Manager:** ชุดสี 8 แบบ + Custom Hex, จัดการข่าวสาร หน้าเพจ เมนู E-Service และทำเนียบบุคลากรผ่าน UI ทั้งหมด
+- **Media & Extensions:** ย่อ/แปลงรูปเป็น WebP อัตโนมัติ รองรับ Local Disk, Cloudflare R2, S3, Google Drive OAuth, ตัวนับผู้เข้าชม และป้ายประกาศ
+- **Backup & Self-Update:** ส่งออก/นำเข้าข้อมูล `.json` (ตัด secrets ออกอัตโนมัติ) และอัปเดตระบบจากหน้าแอดมิน
+- **AI Agent & MCP:** รองรับ REST API (`/api/v1/agent/*`) และ MCP (`/mcp`, `/mcp/sse`, `--mcp-stdio`)
+
+---
+
+## 📡 สรุป API หลัก
+
+| กลุ่ม | Endpoint |
+| :--- | :--- |
+| **Setup** | `GET /api/v1/setup/status`, `POST /api/v1/setup/upload-logo`, `POST /api/v1/setup/complete` |
+| **Public** | `GET /api/v1/settings`, `/posts`, `/pages`, `/categories`, `/homepage`, `/menu`, `/media`, `/images`, `/uploads/{path}` |
+| **Admin** (`Authorization: Bearer` / `X-Admin-Token`) | `/api/v1/admin/login`, `/verify`, `/change-password`, `/backup/export`, `/backup/import`, CRUD `/posts`, `/pages`, `/categories`, `/media/upload`, `/users`, `/agent-keys`, `/extensions` |
+| **AI Agent & MCP** (`X-Agent-Key`) | `/api/v1/agent/posts`, `/pages`, `/media/fetch\|batch\|upload`, `/mcp`, `/mcp/sse`, `--mcp-stdio` |
 
 ---
 

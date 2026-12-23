@@ -43,6 +43,24 @@ func GetBuildVersion() string {
 	return buildVersion
 }
 
+// IsReleaseBuild reports whether the running binary was compiled with a release version (non-dev).
+func IsReleaseBuild() bool {
+	return !isDevVersion(buildVersion)
+}
+
+// IsProductionMode reports whether the server should use production behavior (caching, optimization).
+// Explicit APP_ENV or ENV takes precedence; otherwise release binaries default to production.
+func IsProductionMode() bool {
+	env := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	if env == "" {
+		env = strings.ToLower(strings.TrimSpace(os.Getenv("ENV")))
+	}
+	if env != "" {
+		return env == "production"
+	}
+	return IsReleaseBuild()
+}
+
 // Override points for unit tests.
 var (
 	githubAPIBaseURL  = "https://api.github.com"

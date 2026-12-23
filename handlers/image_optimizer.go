@@ -41,11 +41,7 @@ func getLockForKey(key string) *sync.Mutex {
 }
 
 func isDevMode() bool {
-	env := strings.ToLower(os.Getenv("APP_ENV"))
-	if env == "" {
-		env = strings.ToLower(os.Getenv("ENV"))
-	}
-	return env != "production"
+	return !IsProductionMode()
 }
 
 func getCacheDir() string {

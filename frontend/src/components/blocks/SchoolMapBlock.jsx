@@ -1,44 +1,44 @@
-import React, { Suspense, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   MapPin,
-  Box,
+  PenTool,
   List,
   Search,
   Building2,
   ExternalLink,
   X,
   Image as ImageIcon,
-  Layers,
   ZoomIn,
   ZoomOut,
   RotateCcw,
 } from 'lucide-react';
+import SvgCampusMapView from './SvgCampusMapView';
 import {
   BUILDING_CATEGORIES,
   getCategoryMeta,
+  getSvgCategoryMeta,
   normalizeCampusMap,
 } from '../../utils/campusMap';
-
-const CampusMap3DScene = React.lazy(() => import('./CampusMap3DScene'));
+import { SVG_ITEM_CATEGORIES, SVG_ITEM_TYPES } from '../../utils/svgMapEngine';
 
 function parseCampusMap(props, siteSettings) {
   if (props?.campusMap && typeof props.campusMap === 'object') {
-    return normalizeCampusMap(props.campusMap);
+    return normalizeCampusMap(props.campusMap, siteSettings);
   }
   if (Array.isArray(props?.buildings)) {
-    return normalizeCampusMap(props);
+    return normalizeCampusMap(props, siteSettings);
   }
   if (siteSettings?.school_profile_json) {
     try {
       const profile = JSON.parse(siteSettings.school_profile_json);
       if (profile?.campusMap) {
-        return normalizeCampusMap(profile.campusMap);
+        return normalizeCampusMap(profile.campusMap, siteSettings);
       }
     } catch {
       // ignore invalid json
     }
   }
-  return normalizeCampusMap(null);
+  return normalizeCampusMap(null, siteSettings);
 }
 
 function ImageHotspotMap({ mapImageUrl, buildings, selectedId, onSelect }) {
@@ -52,7 +52,7 @@ function ImageHotspotMap({ mapImageUrl, buildings, selectedId, onSelect }) {
         </div>
         <p className="text-sm font-semibold text-slate-700">ยังไม่ได้อัปโหลดภาพแผนที่โรงเรียน</p>
         <p className="text-xs text-slate-500 max-w-sm">
-          ผู้ดูแลระบบสามารถอัปโหลดภาพถ่ายมุมสูงหรือภาพวาด Isometric ได้ที่เมนู ข้อมูลโรงเรียน → แผนที่โรงเรียน 3D
+          ผู้ดูแลระบบสามารถอัปโหลดภาพถ่ายมุมสูงหรือภาพวาดได้ทีเมนู ข้อมูลโรงเรียน → แผนที่โรงเรียน
         </p>
       </div>
     );
@@ -60,7 +60,6 @@ function ImageHotspotMap({ mapImageUrl, buildings, selectedId, onSelect }) {
 
   return (
     <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
-      {/* Zoom controls */}
       <div className="absolute top-3 right-3 z-20 flex items-center gap-1 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-xl p-1 shadow-sm">
         <button
           type="button"
@@ -150,11 +149,45 @@ export default function SchoolMapBlock(props) {
   const subtitle = props.subtitle || campusMap.subtitle || '';
 
   const [viewMode, setViewMode] = useState(
-    campusMap.mode === 'image_hotspot' ? 'image_hotspot' : 'builder_3d'
+    campusMap.mode === 'image_hotspot' ? 'image_hotspot' : 'svg_plan'
   );
-  const [selectedId, setSelectedId] = useState(campusMap.buildings[0]?.id || null);
+  const [activePlanId, setActivePlanId] = useState(
+    campusMap.activePlanId || campusMap.svgPlans?.[0]?.id || null
+  );
+  const [selectedId, setSelectedId] = useState(null);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+
+  const activePlan = useMemo(
+    () =>
+      (campusMap.svgPlans || []).find((p) => p.id === activePlanId) ||
+      campusMap.svgPlans?.[0] ||
+      null,
+    [campusMap.svgPlans, activePlanId]
+  );
+
+  // Build unified items list for search & list view depending on active mode
+  const isSvgMode = viewMode === 'svg_plan';
+  const namedSvgItems = useMemo(() => {
+    const raw = activePlan?.items || [];
+    return raw.filter((it) => {
+      if (it.type === 'tree' || it.type === 'palm' || it.type === 'compass') return false;
+      return Boolean(String(it.no || '').trim() || String(it.name || '').trim());
+    });
+  }, [activePlan]);
+
+  const filteredSvgItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return namedSvgItems.filter((it) => {
+      if (categoryFilter !== 'all' && it.category !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        String(it.no || '').toLowerCase().includes(q) ||
+        String(it.name || '').toLowerCase().includes(q) ||
+        String(it.detail || '').toLowerCase().includes(q)
+      );
+    });
+  }, [namedSvgItems, search, categoryFilter]);
 
   const filteredBuildings = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -170,6 +203,10 @@ export default function SchoolMapBlock(props) {
     });
   }, [campusMap.buildings, search, categoryFilter]);
 
+  const selectedSvgItem = useMemo(
+    () => (activePlan?.items || []).find((it) => it.id === selectedId) || null,
+    [activePlan, selectedId]
+  );
   const selectedBuilding = useMemo(
     () => campusMap.buildings.find((b) => b.id === selectedId) || null,
     [campusMap.buildings, selectedId]
@@ -192,44 +229,73 @@ export default function SchoolMapBlock(props) {
           )}
         </div>
 
-        {/* View Mode Switcher */}
-        <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/80 self-start">
-          <button
-            type="button"
-            onClick={() => setViewMode('builder_3d')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-              viewMode === 'builder_3d'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Box className="w-3.5 h-3.5" />
-            <span>3D</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('image_hotspot')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-              viewMode === 'image_hotspot'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>แผนที่ภาพ</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('list')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-              viewMode === 'list'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <List className="w-3.5 h-3.5" />
-            <span>รายการอาคาร</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          {/* Multi-map selector when in SVG mode */}
+          {isSvgMode && (campusMap.svgPlans || []).length > 1 && (
+            <select
+              value={activePlan?.id || ''}
+              onChange={(e) => {
+                setActivePlanId(e.target.value);
+                setSelectedId(null);
+              }}
+              aria-label="เลือกผังโรงเรียน"
+              className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800"
+            >
+              {campusMap.svgPlans.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          )}
+
+          {/* View Mode Switcher */}
+          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/80">
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('svg_plan');
+                setCategoryFilter('all');
+                setSelectedId(null);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                viewMode === 'svg_plan'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <PenTool className="w-3.5 h-3.5" />
+              <span>แผนผัง</span>
+            </button>
+            {campusMap.mapImageUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('image_hotspot');
+                  setCategoryFilter('all');
+                  setSelectedId(null);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                  viewMode === 'image_hotspot'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>แผนที่ภาพ</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              <span>รายการ</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -245,27 +311,48 @@ export default function SchoolMapBlock(props) {
                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
             }`}
           >
-            ทั้งหมด ({campusMap.buildings.length})
+            ทั้งหมด ({isSvgMode || (viewMode === 'list' && campusMap.mode === 'svg_plan') ? namedSvgItems.length : campusMap.buildings.length})
           </button>
-          {BUILDING_CATEGORIES.map((cat) => {
-            const count = campusMap.buildings.filter((b) => b.category === cat.id).length;
-            if (count === 0) return null;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setCategoryFilter(cat.id)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition cursor-pointer ${
-                  categoryFilter === cat.id
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
-                <span>{cat.label}</span>
-              </button>
-            );
-          })}
+          {isSvgMode || (viewMode === 'list' && campusMap.mode === 'svg_plan')
+            ? Object.keys(SVG_ITEM_CATEGORIES).map((catId) => {
+                const count = namedSvgItems.filter((it) => it.category === catId).length;
+                if (!count) return null;
+                const cat = SVG_ITEM_CATEGORIES[catId];
+                return (
+                  <button
+                    key={catId}
+                    type="button"
+                    onClick={() => setCategoryFilter(catId)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition cursor-pointer ${
+                      categoryFilter === catId
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
+                    <span>{cat.name}</span>
+                  </button>
+                );
+              })
+            : BUILDING_CATEGORIES.map((cat) => {
+                const count = campusMap.buildings.filter((b) => b.category === cat.id).length;
+                if (count === 0) return null;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCategoryFilter(cat.id)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition cursor-pointer ${
+                      categoryFilter === cat.id
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
+                    <span>{cat.label}</span>
+                  </button>
+                );
+              })}
         </div>
 
         <div className="relative w-full sm:w-64">
@@ -274,7 +361,7 @@ export default function SchoolMapBlock(props) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="ค้นหาอาคารหรือห้อง..."
+            placeholder="ค้นหาอาคารหรือหมายเลข..."
             className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
           />
         </div>
@@ -282,77 +369,137 @@ export default function SchoolMapBlock(props) {
 
       {/* Main Content */}
       {viewMode === 'list' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredBuildings.map((b) => {
-            const cat = getCategoryMeta(b.category);
-            return (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => setSelectedId(b.id)}
-                className={`text-left bg-white rounded-2xl p-4 border transition cursor-pointer hover:shadow-sm ${
-                  selectedId === b.id ? 'border-emerald-500 ring-2 ring-emerald-500/15' : 'border-slate-200'
-                }`}
+        campusMap.mode === 'svg_plan' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredSvgItems.map((it) => {
+              const cat = getSvgCategoryMeta(it.category);
+              return (
+                <button
+                  key={it.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedId(it.id);
+                    setViewMode('svg_plan');
+                  }}
+                  className="text-left bg-white rounded-2xl p-4 border border-slate-200 hover:border-emerald-500 hover:shadow-sm transition cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${cat.badgeClass}`}>
+                      {cat.name}
+                    </span>
+                    {it.no && <span className="text-xs font-bold text-slate-700">#{it.no}</span>}
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {String(it.name || SVG_ITEM_TYPES[it.type]).replace(/\|/g, ' ')}
+                  </h3>
+                  {it.detail && (
+                    <p className="text-xs text-slate-600 mt-1 line-clamp-2">{it.detail}</p>
+                  )}
+                </button>
+              );
+            })}
+            {filteredSvgItems.length === 0 && (
+              <div className="col-span-full py-12 text-center text-sm text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                ไม่พบอาคารที่ตรงกับคำค้นหา
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredBuildings.map((b) => {
+              const cat = getCategoryMeta(b.category);
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedId(b.id);
+                    setViewMode('image_hotspot');
+                  }}
+                  className="text-left bg-white rounded-2xl p-4 border border-slate-200 hover:border-emerald-500 hover:shadow-sm transition cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${cat.badgeClass}`}>
+                      {cat.label}
+                    </span>
+                    <span className="text-xs font-bold text-slate-500">{b.code}</span>
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900">{b.name}</h3>
+                  {b.description && (
+                    <p className="text-xs text-slate-600 mt-1 line-clamp-2">{b.description}</p>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )
+      ) : isSvgMode ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className={selectedSvgItem ? 'lg:col-span-9' : 'lg:col-span-12'}>
+            <SvgCampusMapView
+              plan={activePlan}
+              selectedId={selectedId}
+              onSelectItem={(it) => setSelectedId(it.id)}
+            />
+          </div>
+
+          {selectedSvgItem && (
+            <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div
+                className="h-16 relative flex items-end p-3.5"
+                style={{ backgroundColor: selectedSvgItem.color || getSvgCategoryMeta(selectedSvgItem.category).color }}
               >
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${cat.badgeClass}`}>
-                    {cat.label}
-                  </span>
-                  <span className="text-xs font-bold text-slate-500">{b.code}</span>
-                </div>
-                <h3 className="text-sm font-bold text-slate-900">{b.name}</h3>
-                {b.description && (
-                  <p className="text-xs text-slate-600 mt-1 line-clamp-2">{b.description}</p>
+                <span className="px-2.5 py-0.5 rounded-full bg-white/95 text-slate-900 text-xs font-bold shadow-sm">
+                  {selectedSvgItem.no ? `หมายเลข ${selectedSvgItem.no}` : SVG_ITEM_TYPES[selectedSvgItem.type]}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(null)}
+                  className="absolute top-2 right-2 p-1 rounded-full bg-black/30 text-white hover:bg-black/50 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="p-4 space-y-3">
+                <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getSvgCategoryMeta(selectedSvgItem.category).badgeClass}`}>
+                  {getSvgCategoryMeta(selectedSvgItem.category).name}
+                </span>
+                <h2 className="text-base font-bold text-slate-900">
+                  {String(selectedSvgItem.name || SVG_ITEM_TYPES[selectedSvgItem.type]).replace(/\|/g, ' ')}
+                </h2>
+                {selectedSvgItem.detail && (
+                  <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                    {selectedSvgItem.detail}
+                  </p>
                 )}
-              </button>
-            );
-          })}
-          {filteredBuildings.length === 0 && (
-            <div className="col-span-full py-12 text-center text-sm text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-              ไม่พบอาคารที่ตรงกับคำค้นหา
+                {selectedSvgItem.img && (
+                  <img
+                    src={selectedSvgItem.img}
+                    alt={selectedSvgItem.name}
+                    className="w-full h-32 object-contain rounded-xl border border-slate-100 bg-slate-50 p-2"
+                  />
+                )}
+              </div>
             </div>
           )}
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-          {/* Map Area */}
           <div className="lg:col-span-2">
-            {viewMode === 'builder_3d' ? (
-              <Suspense
-                fallback={
-                  <div className="h-[420px] sm:h-[500px] rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-sm text-slate-500">
-                    กำลังโหลดแผนที่ 3D...
-                  </div>
-                }
-              >
-                <CampusMap3DScene
-                  buildings={filteredBuildings}
-                  gridSize={campusMap.gridSize}
-                  selectedId={selectedId}
-                  onSelectBuilding={(b) => setSelectedId(b.id)}
-                />
-              </Suspense>
-            ) : (
-              <ImageHotspotMap
-                mapImageUrl={campusMap.mapImageUrl}
-                buildings={filteredBuildings}
-                selectedId={selectedId}
-                onSelect={(b) => setSelectedId(b.id)}
-              />
-            )}
+            <ImageHotspotMap
+              mapImageUrl={campusMap.mapImageUrl}
+              buildings={filteredBuildings}
+              selectedId={selectedId}
+              onSelect={(b) => setSelectedId(b.id)}
+            />
           </div>
 
-          {/* Detail Panel */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
             {selectedBuilding ? (
               <div>
                 {selectedBuilding.imageUrl ? (
                   <div className="relative h-44 bg-slate-100">
-                    <img
-                      src={selectedBuilding.imageUrl}
-                      alt={selectedBuilding.name}
-                      className="w-full h-full object-cover"
-                    />
+                    <img src={selectedBuilding.imageUrl} alt={selectedBuilding.name} className="w-full h-full object-cover" />
                     <button
                       type="button"
                       onClick={() => setSelectedId(null)}
@@ -383,44 +530,23 @@ export default function SchoolMapBlock(props) {
 
                 <div className="p-5 space-y-4">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                          getCategoryMeta(selectedBuilding.category).badgeClass
-                        }`}
-                      >
-                        {getCategoryMeta(selectedBuilding.category).label}
-                      </span>
-                      {selectedBuilding.mesh3d?.floors > 0 && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                          <Layers className="w-3 h-3" />
-                          {selectedBuilding.mesh3d.floors} ชั้น
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="text-lg font-bold text-slate-900">
-                      {selectedBuilding.name}
-                    </h2>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getCategoryMeta(selectedBuilding.category).badgeClass}`}>
+                      {getCategoryMeta(selectedBuilding.category).label}
+                    </span>
+                    <h2 className="text-lg font-bold text-slate-900">{selectedBuilding.name}</h2>
                   </div>
-
                   {selectedBuilding.description && (
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                      {selectedBuilding.description}
-                    </p>
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{selectedBuilding.description}</p>
                   )}
-
                   {selectedBuilding.rooms && (
                     <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-1">
                       <div className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
                         <Building2 className="w-3.5 h-3.5 text-emerald-600" />
                         <span>ห้อง / พื้นที่สำคัญ</span>
                       </div>
-                      <p className="text-xs text-slate-600 whitespace-pre-line leading-relaxed">
-                        {selectedBuilding.rooms}
-                      </p>
+                      <p className="text-xs text-slate-600 whitespace-pre-line leading-relaxed">{selectedBuilding.rooms}</p>
                     </div>
                   )}
-
                   {selectedBuilding.linkUrl && (
                     <a
                       href={selectedBuilding.linkUrl}
@@ -440,37 +566,7 @@ export default function SchoolMapBlock(props) {
                   <MapPin className="w-5 h-5" />
                 </div>
                 <p className="text-sm font-semibold text-slate-700">เลือกอาคารบนแผนที่</p>
-                <p className="text-xs text-slate-500">
-                  คลิกที่อาคารหรือหมุดเพื่อดูรายละเอียดและห้องสำคัญภายในอาคาร
-                </p>
-              </div>
-            )}
-
-            {/* Quick switcher */}
-            {filteredBuildings.length > 0 && (
-              <div className="border-t border-slate-100 p-3 max-h-44 overflow-y-auto space-y-1">
-                {filteredBuildings.map((b) => {
-                  const cat = getCategoryMeta(b.category);
-                  const active = selectedId === b.id;
-                  return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      onClick={() => setSelectedId(b.id)}
-                      className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center gap-2 transition cursor-pointer ${
-                        active
-                          ? 'bg-emerald-50 text-emerald-900 font-semibold'
-                          : 'text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: cat.color }}
-                      />
-                      <span className="truncate">{b.code} — {b.name}</span>
-                    </button>
-                  );
-                })}
+                <p className="text-xs text-slate-500">คลิกที่หมุดเพื่อดูรายละเอียดและห้องสำคัญภายในอาคาร</p>
               </div>
             )}
           </div>

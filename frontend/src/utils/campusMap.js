@@ -1,21 +1,21 @@
+import {
+  DEFAULT_SVG_TEMPLATE_ITEMS,
+  SVG_ITEM_CATEGORIES,
+  createEmptySvgPlan,
+} from './svgMapEngine';
+
 export const MAP_MODES = [
+  {
+    id: 'svg_plan',
+    label: 'แผนผังโรงเรียน (SVG Editor)',
+    shortLabel: 'แผนผัง SVG',
+    description: 'ลากวาง ย่อขยาย หมุน จัดแนว ไอคอนโรงเรียนไทย 22 แบบ ส่งออก PNG และพิมพ์ A4 แนวนอนได้',
+  },
   {
     id: 'image_hotspot',
     label: 'แผนที่ภาพ + ปักหมุด',
     shortLabel: 'แผนที่ภาพ',
     description: 'อัปโหลดภาพถ่ายโดรนหรือภาพวาดมุมสูง แล้วคลิกปักหมุดอาคารได้ทันที',
-  },
-  {
-    id: 'builder_3d',
-    label: 'บล็อก 3D (Isometric)',
-    shortLabel: '3D Isometric',
-    description: 'ต่อบล็อกอาคารสำเร็จรูปบนตาราง หมุนมุมมอง 360° ได้โดยไม่ใช้ไฟล์ 3D',
-  },
-  {
-    id: 'glb_model',
-    label: 'โมเดล 3D (.glb)',
-    shortLabel: 'โมเดล .glb',
-    description: 'สำหรับโรงเรียนที่มีไฟล์โมเดล 3D จาก Blender/SketchUp (เก็บลิงก์ไว้รองรับอนาคต)',
   },
 ];
 
@@ -39,12 +39,31 @@ export const MESH_TYPES = [
 ];
 
 export const DEFAULT_CAMPUS_MAP = {
-  mode: 'builder_3d',
+  mode: 'svg_plan',
   title: 'แผนผังอาคารและสถานที่ภายในโรงเรียน',
   subtitle: 'สำรวจตำแหน่งอาคารเรียน ห้องสำคัญ และสิ่งอำนวยความสะดวกภายในสถานศึกษา',
   mapImageUrl: '',
   glbUrl: '',
   gridSize: { width: 640, height: 460 },
+  activePlanId: 'plan-default',
+  presets: [],
+  svgPlans: [
+    {
+      id: 'plan-default',
+      name: 'ผังโรงเรียนหลัก',
+      settings: {
+        heading: 'แผนผัง',
+        schoolName: '',
+        office: '',
+        director: '',
+        logoUrl: '',
+        compassAngle: 0,
+        compassNote: 'ทิศเหนือ',
+        showSign: true,
+      },
+      items: DEFAULT_SVG_TEMPLATE_ITEMS.map((it) => ({ ...it })),
+    },
+  ],
   buildings: [
     {
       id: 'bld-office',
@@ -128,11 +147,65 @@ export function getCategoryMeta(categoryId) {
   );
 }
 
-export function normalizeCampusMap(raw) {
+export function getSvgCategoryMeta(catId) {
+  return SVG_ITEM_CATEGORIES[catId] || SVG_ITEM_CATEGORIES.other;
+}
+
+function normalizeSvgItem(it, idx) {
+  return {
+    id: it?.id || `svg-${idx + 1}`,
+    no: it?.no == null ? '' : String(it.no),
+    name: it?.name == null ? '' : String(it.name),
+    detail: it?.detail == null ? '' : String(it.detail),
+    trot: it?.trot == null ? '' : String(it.trot),
+    type: it?.type || 'gable',
+    category: SVG_ITEM_CATEGORIES[it?.category] ? it.category : 'other',
+    img: it?.img || '',
+    x: Number.isFinite(Number(it?.x)) ? Number(it.x) : 100,
+    y: Number.isFinite(Number(it?.y)) ? Number(it.y) : 100,
+    w: Math.max(6, Number.isFinite(Number(it?.w)) ? Number(it.w) : 80),
+    h: Math.max(6, Number.isFinite(Number(it?.h)) ? Number(it.h) : 50),
+    rot: Number.isFinite(Number(it?.rot)) ? Number(it.rot) : 0,
+    color: it?.color || '#EE8A3C',
+  };
+}
+
+function normalizeSvgPlan(plan, idx) {
+  const s = plan?.settings || {};
+  return {
+    id: plan?.id || `plan-${idx + 1}`,
+    name: plan?.name || `ผังโรงเรียน ${idx + 1}`,
+    settings: {
+      heading: s.heading || 'แผนผัง',
+      schoolName: s.schoolName || '',
+      office: s.office || '',
+      director: s.director || '',
+      logoUrl: s.logoUrl || '',
+      compassAngle: Number.isFinite(Number(s.compassAngle)) ? Number(s.compassAngle) : 0,
+      compassNote: s.compassNote || 'ทิศเหนือ',
+      showSign: s.showSign !== false,
+    },
+    items: Array.isArray(plan?.items) ? plan.items.map(normalizeSvgItem) : [],
+  };
+}
+
+export function normalizeCampusMap(raw, siteSettings = null) {
+  const defaultHeader = {
+    schoolName: siteSettings?.school_name || '',
+    office: siteSettings?.school_affiliation || '',
+    logoUrl: siteSettings?.school_logo || '',
+    director: '',
+  };
+
   if (!raw || typeof raw !== 'object') {
+    const plan = createEmptySvgPlan('ผังโรงเรียนหลัก', defaultHeader, true);
+    plan.id = 'plan-default';
     return {
       ...DEFAULT_CAMPUS_MAP,
       gridSize: { ...DEFAULT_CAMPUS_MAP.gridSize },
+      activePlanId: plan.id,
+      presets: [],
+      svgPlans: [plan],
       buildings: DEFAULT_CAMPUS_MAP.buildings.map((b) => ({
         ...b,
         pin2d: { ...b.pin2d },
@@ -141,7 +214,8 @@ export function normalizeCampusMap(raw) {
     };
   }
 
-  const validMode = MAP_MODES.some((m) => m.id === raw.mode) ? raw.mode : 'builder_3d';
+  // Migrate legacy builder_3d / glb_model to svg_plan
+  const validMode = raw.mode === 'image_hotspot' ? 'image_hotspot' : 'svg_plan';
   const buildings = Array.isArray(raw.buildings)
     ? raw.buildings.map((b, idx) => {
         const cat = getCategoryMeta(b?.category);
@@ -173,6 +247,33 @@ export function normalizeCampusMap(raw) {
       })
     : [];
 
+  let svgPlans = Array.isArray(raw.svgPlans) && raw.svgPlans.length > 0
+    ? raw.svgPlans.map(normalizeSvgPlan)
+    : [];
+
+  if (svgPlans.length === 0) {
+    const starter = createEmptySvgPlan('ผังโรงเรียนหลัก', defaultHeader, true);
+    starter.id = 'plan-default';
+    svgPlans = [starter];
+  }
+
+  const activePlanId = svgPlans.some((p) => p.id === raw.activePlanId)
+    ? raw.activePlanId
+    : svgPlans[0].id;
+
+  const presets = Array.isArray(raw.presets)
+    ? raw.presets.map((p, idx) => ({
+        id: p?.id || `preset-${idx + 1}`,
+        name: String(p?.name || 'รายการของฉัน'),
+        type: p?.type || 'gable',
+        color: p?.color || '#EE8A3C',
+        w: Math.max(6, Number(p?.w) || 60),
+        h: Math.max(6, Number(p?.h) || 60),
+        cat: SVG_ITEM_CATEGORIES[p?.cat] ? p.cat : 'other',
+        img: p?.img || '',
+      }))
+    : [];
+
   return {
     mode: validMode,
     title: raw.title || DEFAULT_CAMPUS_MAP.title,
@@ -183,6 +284,9 @@ export function normalizeCampusMap(raw) {
       width: Math.max(320, Number(raw.gridSize?.width) || 640),
       height: Math.max(240, Number(raw.gridSize?.height) || 460),
     },
+    activePlanId,
+    presets,
+    svgPlans,
     buildings,
   };
 }

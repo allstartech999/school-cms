@@ -1,0 +1,390 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Download,
+  Printer,
+} from 'lucide-react';
+import {
+  SVG_MAP_BASE,
+  buildLegendGroups,
+  driveImgUrl,
+  exportSvgPlanToPng,
+  getCompassAngle,
+  getContentAspect,
+  getFitBox,
+  getItemLabelSvg,
+  getItemShapeSvg,
+  getSvgDefsMarkup,
+  printSvgPlanA4,
+  SYMBOL_LEGEND_ROWS,
+} from '../../utils/svgMapEngine';
+
+export default function SvgCampusMapView({
+  plan,
+  selectedId = null,
+  onSelectItem,
+  showPaperHeader = true,
+  heightClass = 'min-h-[420px]',
+}) {
+  const items = useMemo(() => plan?.items || [], [plan?.items]);
+  const settings = plan?.settings || {};
+  const svgRef = useRef(null);
+  const pointersRef = useRef({});
+  const dragRef = useRef(null);
+  const pinchRef = useRef(null);
+
+  const [view, setView] = useState(() => getFitBox(items));
+  const [panning, setPanning] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const fitBox = useMemo(() => getFitBox(items), [items]);
+  const aspect = useMemo(() => getContentAspect(items), [items]);
+  const legend = useMemo(() => buildLegendGroups(items), [items]);
+  const compassAngle = useMemo(
+    () => getCompassAngle(items, settings.compassAngle),
+    [items, settings.compassAngle]
+  );
+
+  const symbolsUsed = useMemo(() => {
+    const used = {};
+    items.forEach((it) => { used[it.type] = true; });
+    return SYMBOL_LEGEND_ROWS.filter((r) => used[r[0]] || r[0] === 'gable' || r[0] === 'roof');
+  }, [items]);
+
+  // Refit whenever switching plans
+  useEffect(() => {
+    setView(getFitBox(plan?.items || []));
+  }, [plan?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const zoomPct = Math.round((fitBox.w / (view.w || fitBox.w)) * 100);
+
+  const svgPt = useCallback((clientX, clientY) => {
+    const svg = svgRef.current;
+    if (!svg || !svg.getScreenCTM()) return { x: 0, y: 0 };
+    const p = svg.createSVGPoint();
+    p.x = clientX;
+    p.y = clientY;
+    return p.matrixTransform(svg.getScreenCTM().inverse());
+  }, []);
+
+  const unitsPerPx = useCallback(() => {
+    const svg = svgRef.current;
+    if (!svg) return 1;
+    const rect = svg.getBoundingClientRect();
+    return rect.width ? view.w / rect.width : 1;
+  }, [view.w]);
+
+  const zoomAt = useCallback((px, py, factor) => {
+    setView((prev) => {
+      const minW = SVG_MAP_BASE.w / 8;
+      const maxW = Math.max(SVG_MAP_BASE.w * 1.5, fitBox.w * 1.5);
+      const nw = Math.max(minW, Math.min(maxW, prev.w / factor));
+      const r = nw / prev.w;
+      const ratio = prev.h / prev.w;
+      return {
+        x: px - (px - prev.x) * r,
+        y: py - (py - prev.y) * r,
+        w: nw,
+        h: nw * ratio,
+      };
+    });
+  }, [fitBox.w]);
+
+  const zoomCenter = useCallback((factor) => {
+    zoomAt(view.x + view.w / 2, view.y + view.h / 2, factor);
+  }, [view, zoomAt]);
+
+  const fitView = useCallback(() => {
+    setView(getFitBox(items));
+  }, [items]);
+
+  const handleWheel = (e) => {
+    e.preventDefault();
+    const p = svgPt(e.clientX, e.clientY);
+    zoomAt(p.x, p.y, Math.pow(1.0015, -e.deltaY));
+  };
+
+  const handlePointerDown = (e) => {
+    pointersRef.current[e.pointerId] = { x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const ids = Object.keys(pointersRef.current);
+    if (ids.length === 2) {
+      const a = pointersRef.current[ids[0]];
+      const b = pointersRef.current[ids[1]];
+      dragRef.current = null;
+      pinchRef.current = {
+        d: Math.hypot(a.x - b.x, a.y - b.y),
+        mx: (a.x + b.x) / 2,
+        my: (a.y + b.y) / 2,
+      };
+      return;
+    }
+    const targetItem = e.target.closest('[data-svg-item-id]');
+    dragRef.current = {
+      cx: e.clientX,
+      cy: e.clientY,
+      moved: false,
+      itemId: targetItem ? targetItem.getAttribute('data-svg-item-id') : null,
+    };
+    setPanning(true);
+  };
+
+  const handlePointerMove = (e) => {
+    const prev = pointersRef.current[e.pointerId];
+    if (!prev) return;
+    pointersRef.current[e.pointerId] = { x: e.clientX, y: e.clientY };
+    const ids = Object.keys(pointersRef.current);
+    if (pinchRef.current && ids.length >= 2) {
+      const a = pointersRef.current[ids[0]];
+      const b = pointersRef.current[ids[1]];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      const u = unitsPerPx();
+      setView((v) => ({
+        ...v,
+        x: v.x - (mx - pinchRef.current.mx) * u,
+        y: v.y - (my - pinchRef.current.my) * u,
+      }));
+      const c = svgPt(mx, my);
+      const ratio = pinchRef.current.d > 0 ? d / pinchRef.current.d : 1;
+      pinchRef.current = { d, mx, my };
+      if (ratio !== 1) zoomAt(c.x, c.y, ratio);
+      return;
+    }
+    const D = dragRef.current;
+    if (!D) return;
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    if (Math.abs(e.clientX - D.cx) + Math.abs(e.clientY - D.cy) > 5) D.moved = true;
+    const u = unitsPerPx();
+    setView((v) => ({ ...v, x: v.x - dx * u, y: v.y - dy * u }));
+  };
+
+  const handlePointerUp = (e) => {
+    delete pointersRef.current[e.pointerId];
+    if (Object.keys(pointersRef.current).length < 2) pinchRef.current = null;
+    const D = dragRef.current;
+    dragRef.current = null;
+    setPanning(false);
+    if (D && !D.moved && D.itemId && onSelectItem) {
+      const found = items.find((it) => it.id === D.itemId);
+      if (found) onSelectItem(found);
+    }
+  };
+
+  const handleDownloadPng = async () => {
+    try {
+      setExporting(true);
+      await exportSvgPlanToPng(items, plan?.name || settings.schoolName || 'แผนผังโรงเรียน');
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handlePrint = () => {
+    printSvgPlanA4(plan);
+  };
+
+  const itemsMarkup = useMemo(
+    () =>
+      items
+        .map((it) => {
+          const tr = `translate(${it.x} ${it.y})${it.rot ? ` rotate(${it.rot} ${it.w / 2} ${it.h / 2})` : ''}`;
+          const active = selectedId === it.id;
+          return `<g data-svg-item-id="${it.id}" transform="${tr}" style="cursor:pointer">` +
+            getItemShapeSvg(it) +
+            (active
+              ? `<rect x="-3" y="-3" width="${it.w + 6}" height="${it.h + 6}" fill="none" stroke="#059669" stroke-width="3" stroke-dasharray="7 4" rx="2"/>`
+              : '') +
+            `<rect width="${it.w}" height="${it.h}" fill="transparent"/></g>`;
+        })
+        .join(''),
+    [items, selectedId]
+  );
+
+  const labelsMarkup = useMemo(
+    () => items.map((it) => getItemLabelSvg(it)).join(''),
+    [items]
+  );
+
+  const defsMarkup = useMemo(() => getSvgDefsMarkup(), []);
+  const logoSrc = driveImgUrl(settings.logoUrl || '');
+
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => zoomCenter(1 / 1.25)}
+            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+            title="ย่อ"
+          >
+            <ZoomOut className="w-4 h-4" />
+          </button>
+          <span className="text-xs font-semibold text-slate-700 min-w-[46px] text-center">
+            {zoomPct}%
+          </span>
+          <button
+            type="button"
+            onClick={() => zoomCenter(1.25)}
+            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+            title="ขยาย"
+          >
+            <ZoomIn className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={fitView}
+            className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1 cursor-pointer"
+            title="พอดีจอ"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">พอดีจอ</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleDownloadPng}
+            disabled={exporting}
+            className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{exporting ? 'กำลังสร้าง...' : 'ดาวน์โหลด PNG'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 flex items-center gap-1.5 cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>พิมพ์ / PDF</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Optional Paper Header */}
+      {showPaperHeader && (settings.heading || settings.schoolName || settings.office) && (
+        <div className="px-4 py-3 border-b border-slate-100 grid grid-cols-[56px_minmax(0,1fr)_72px] sm:grid-cols-[72px_minmax(0,1fr)_90px] items-center gap-3">
+          <div className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center overflow-hidden rounded-lg">
+            {logoSrc ? (
+              <img src={logoSrc} alt="ตราโรงเรียน" className="max-w-full max-h-full object-contain" />
+            ) : (
+              <div className="w-full h-full bg-amber-100 border border-amber-300 rounded-lg flex items-center justify-center text-[10px] font-bold text-amber-900 text-center px-1">
+                ตราโรงเรียน
+              </div>
+            )}
+          </div>
+          <div className="text-center leading-tight min-w-0">
+            <div className="text-base sm:text-lg font-bold text-slate-900 truncate">
+              {settings.heading || 'แผนผัง'}
+            </div>
+            {settings.schoolName && (
+              <div className="text-sm sm:text-base font-bold text-slate-800 truncate">
+                {settings.schoolName}
+              </div>
+            )}
+            {settings.office && (
+              <div className="text-xs sm:text-sm font-semibold text-slate-600 truncate">
+                {settings.office}
+              </div>
+            )}
+          </div>
+          <div className="flex items-center justify-center gap-1">
+            <svg width="44" height="44" viewBox="-55 -55 110 110" aria-hidden="true">
+              <g transform={`rotate(${compassAngle})`}>
+                <path d="M0 -50 L34 -10 L12 -10 L12 46 L-12 46 L-12 -10 L-34 -10 Z" fill="#111" />
+              </g>
+            </svg>
+            <span className="text-[11px] font-bold text-slate-800 [writing-mode:vertical-rl] rotate-180">
+              {settings.compassNote || 'ทิศเหนือ'}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Interactive SVG Canvas */}
+      <div className={`relative bg-white ${heightClass} flex items-center justify-center p-2`}>
+        <svg
+          ref={svgRef}
+          viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+          style={{ aspectRatio: String(aspect), touchAction: 'none' }}
+          className={`w-full h-auto max-h-[600px] block select-none ${panning ? 'cursor-grabbing' : 'cursor-grab'}`}
+          onWheel={handleWheel}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          role="img"
+          aria-label={plan?.name || 'แผนผังโรงเรียน'}
+        >
+          <defs dangerouslySetInnerHTML={{ __html: defsMarkup }} />
+          <g dangerouslySetInnerHTML={{ __html: itemsMarkup }} />
+          <g pointerEvents="none" dangerouslySetInnerHTML={{ __html: labelsMarkup }} />
+        </svg>
+      </div>
+
+      <div className="px-4 py-1.5 text-center text-[11px] text-slate-500 border-t border-slate-100 bg-slate-50/60">
+        ลากพื้นที่ว่างเพื่อเลื่อนผัง · หมุนลูกกลิ้งเมาส์หรือใช้สองนิ้วเพื่อซูม · คลิกอาคารเพื่อดูรายละเอียด
+      </div>
+
+      {/* Auto-numbered Legend & Symbols Footer */}
+      {(legend.length > 0 || symbolsUsed.length > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 px-4 py-3 border-t border-slate-200 bg-slate-50/40">
+          <div className="md:col-span-7">
+            <h4 className="text-xs font-bold text-slate-800 mb-1.5">รายละเอียด</h4>
+            {legend.length > 0 ? (
+              <ol className={`text-xs text-slate-700 space-y-0.5 ${legend.length > 10 ? 'sm:columns-2 sm:gap-4' : ''}`}>
+                {legend.map((g) => (
+                  <li key={g.no} className="flex gap-1.5 break-inside-avoid">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const hit = items.find((it) => String(it.no).trim() === g.no);
+                        if (hit && onSelectItem) onSelectItem(hit);
+                      }}
+                      className="text-left hover:text-emerald-700 cursor-pointer flex gap-1.5"
+                    >
+                      <span className="font-bold min-w-[20px]">{g.no}.</span>
+                      <span>{g.text}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-xs text-slate-400">ยังไม่มีรายการที่ใส่หมายเลข</p>
+            )}
+          </div>
+          <div className="md:col-span-5">
+            <h4 className="text-xs font-bold text-slate-800 mb-1.5">สัญลักษณ์</h4>
+            <div className="grid grid-cols-2 gap-1.5 text-[11px] text-slate-700">
+              {symbolsUsed.map((r) => (
+                <div key={r[0]} className="flex items-center gap-1.5">
+                  <svg
+                    width={Math.min(28, r[2])}
+                    height={Math.min(22, r[3])}
+                    viewBox={`-2 -2 ${r[2] + 4} ${r[3] + 4}`}
+                    aria-hidden="true"
+                    className="shrink-0"
+                    dangerouslySetInnerHTML={{
+                      __html: getItemShapeSvg({ type: r[0], w: r[2], h: r[3], color: r[1] }),
+                    }}
+                  />
+                  <span className="truncate">{r[4]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

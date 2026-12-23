@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"school-cms/db"
 	"school-cms/handlers"
 	schoolmcp "school-cms/mcp"
@@ -36,7 +37,12 @@ func main() {
 	handlers.SetBuildInfo(Version, Commit, BuildTime)
 
 	mcpStdio := flag.Bool("mcp-stdio", false, "Run in MCP Stdio mode for local AI Agent CLI / Claude Desktop")
+	openBrowserFlag := flag.Bool("open", false, "Open the browser automatically after the server starts")
+	noOpenBrowserFlag := flag.Bool("no-open", false, "Do not open the browser automatically on startup")
 	flag.Parse()
+
+	// Ensure standalone release binaries keep data/ and uploads/ in a writable folder
+	ensureWorkingDir()
 
 	// Load .env file if it exists
 	if err := godotenv.Load(); err != nil {
@@ -215,7 +221,7 @@ func main() {
 
 		if hasEmbedded {
 			// Cache policy: In development mode, strictly disable browser caching
-			isDev := strings.ToLower(os.Getenv("APP_ENV")) != "production" && strings.ToLower(os.Getenv("ENV")) != "production"
+			isDev := !handlers.IsProductionMode()
 			if !isDev && strings.HasPrefix(path, "/assets/") {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			} else {
@@ -245,13 +251,12 @@ func main() {
 	// Wrap router with SecurityHeaders, CORS and Logging middlewares
 	handler := middleware.SecurityHeaders(middleware.CORS(middleware.Logging(mux)))
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	ln, port, err := bindServerListener(os.Getenv("PORT"))
+	if err != nil {
+		log.Fatalf("Server failed: %v", err)
 	}
 
 	server := &http.Server{
-		Addr:         ":" + port,
 		Handler:      handler,
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
@@ -287,8 +292,23 @@ func main() {
 		serverStopCtx()
 	}()
 
-	log.Printf("🌿 School CMS server listening on http://localhost:%s", port)
-	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	baseURL := "http://localhost:" + port
+	launchURL := baseURL
+	if !db.IsSetupCompleted(database) {
+		launchURL = baseURL + "/setup"
+	}
+
+	log.Printf("🌿 School CMS พร้อมใช้งานแล้วที่ %s", baseURL)
+	if !db.IsSetupCompleted(database) {
+		log.Printf("👉 ยังไม่ได้ตั้งค่าโรงเรียน กรุณาเปิด %s เพื่อเริ่มใช้งานครั้งแรก", launchURL)
+	}
+	log.Println("กด Ctrl+C หรือปิดหน้าต่างนี้เพื่อหยุดการทำงาน")
+
+	if canAutoOpenBrowser(runtime.GOOS, handlers.DetectDeployMode(), handlers.IsReleaseBuild(), *noOpenBrowserFlag, *openBrowserFlag) {
+		openBrowserAsync(launchURL)
+	}
+
+	if err := server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("Server failed: %v", err)
 	}
 

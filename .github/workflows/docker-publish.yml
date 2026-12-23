@@ -123,6 +123,14 @@ jobs:
             goos: linux
             goarch: arm64
             ext: ""
+          - runner: macos-latest
+            goos: darwin
+            goarch: arm64
+            ext: ""
+          - runner: macos-15-intel
+            goos: darwin
+            goarch: amd64
+            ext: ""
           - runner: windows-latest
             goos: windows
             goarch: amd64
@@ -148,6 +156,10 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebp-dev
 
+      - name: Install CGO dependency on macOS (webp)
+        if: runner.os == 'macOS'
+        run: brew install webp
+
       - name: Setup MSYS2 MinGW64 & libwebp on Windows
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
@@ -162,8 +174,8 @@ jobs:
           npm ci || npm install
           npm run build
 
-      - name: Build Go Binary on Linux (${{ matrix.goos }}/${{ matrix.goarch }})
-        if: runner.os == 'Linux'
+      - name: Build Go Binary on Linux / macOS (${{ matrix.goos }}/${{ matrix.goarch }})
+        if: runner.os == 'Linux' || runner.os == 'macOS'
         run: |
           VERSION="${GITHUB_REF#refs/tags/}"
           COMMIT="$(git rev-parse --short HEAD)"
@@ -173,6 +185,12 @@ jobs:
           CGO_ENABLED=1 go build \
             -ldflags="-s -w -X main.Version=${VERSION} -X main.Commit=${COMMIT} -X main.BuildTime=${BUILT_AT}" \
             -o "release-assets/${ASSET}" .
+          if [ "$(uname -s)" = "Darwin" ]; then
+            otool -L "release-assets/${ASSET}"
+          else
+            ldd "release-assets/${ASSET}"
+          fi
+          bash scripts/package-desktop.sh "${{ matrix.goos }}" "${{ matrix.goarch }}" "release-assets/${ASSET}" "release-assets" "${VERSION}"
 
       - name: Build Go Binary on Windows (${{ matrix.goos }}/${{ matrix.goarch }})
         if: runner.os == 'Windows'
@@ -187,6 +205,8 @@ jobs:
           CGO_ENABLED=1 go build \
             -ldflags="-s -w -X main.Version=${VERSION} -X main.Commit=${COMMIT} -X main.BuildTime=${BUILT_AT}" \
             -o "release-assets/${ASSET}" .
+          objdump -p "release-assets/${ASSET}" | grep "DLL Name:" || true
+          bash scripts/package-desktop.sh "${{ matrix.goos }}" "${{ matrix.goarch }}" "release-assets/${ASSET}" "release-assets" "${VERSION}"
 
       - name: Upload binary artifact
         uses: actions/upload-artifact@v4
@@ -208,7 +228,7 @@ jobs:
 
       - name: Generate checksums.txt
         working-directory: release-assets
-        run: sha256sum school-cms-* > checksums.txt && cat checksums.txt
+        run: sha256sum school-cms-* SchoolCMS-* > checksums.txt && cat checksums.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -216,4 +236,5 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/school-cms-*
+            release-assets/SchoolCMS-*
             release-assets/checksums.txt

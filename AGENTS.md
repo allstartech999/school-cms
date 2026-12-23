@@ -29,7 +29,8 @@
 - **Auto-Detect Silently:** Detect OS, architecture, and deployment mode (`docker` / `watchtower` / `binary`) on the backend and present simple Thai status + action buttons (e.g., current version, last checked, update or not).
 - **Color Pickers (Canva-style Dropdown):** Use the reusable `ColorPicker` component (`frontend/src/components/admin/ui/ColorPicker.jsx`) instead of native `<input type="color">`. Keep it collapsed as a compact dropdown trigger showing only the current color swatch and hex code until clicked; expand the 2D saturation/brightness pad, hue slider, shade strip, and hex input inside a popover that closes on outside click, `Esc`, or Done.
 - **Admin UI Consistency & Safety:**
-  - Use `useConfirmDialog()` instead of native `window.confirm()`.
+  - Use `useConfirmDialog()` instead of native `window.confirm()`. It returns `{ confirm, confirmDialog }` (always render `{confirmDialog}` in JSX) and accepts `{ title, message, confirmLabel, cancelLabel, tone: 'primary' | 'danger' }` — do not guess names like `ConfirmDialogElement`, `confirmText`, or `danger`, or `await confirm(...)` will hang silently with no modal.
+  - For interactive SVG canvases using `PointerEvent`, guard `e.pointerType === 'mouse' && e.button !== 0`, read `e.target?.closest?.(...)` before `setPointerCapture`, and always clean up pointer state via `releasePointerCapture` and `onLostPointerCapture`.
   - Use `text-sm` for Thai form labels, inputs, and primary buttons (avoid `text-[11px]` for primary content).
   - Avoid duplicate card headings (`<h3>`) that repeat the top `<h1>` rendered by `AdminDashboard`.
   - Pair form `<label htmlFor>` with input `id`, and mask API keys/secrets by default with a reveal toggle.

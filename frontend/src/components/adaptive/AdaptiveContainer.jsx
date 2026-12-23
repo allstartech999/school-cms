@@ -1,4 +1,5 @@
 import React from 'react';
+import { Monitor } from 'lucide-react';
 import { useAdaptive } from '../../context/AdaptiveContext';
 
 /**
@@ -60,8 +61,9 @@ export default function AdaptiveContainer({
   if (isForcedDesktop) {
     return (
       <div className="w-full overflow-x-auto overflow-y-hidden bg-slate-900/5 pb-4">
-        <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 text-[11px] text-amber-800 text-center font-medium sticky left-0 z-30">
-          💻 กำลังแสดงผลใน "มุมมองเดสก์ท็อป (Desktop View)" — สามารถเลื่อนซ้าย-ขวาเพื่อดูแบบเต็มจอได้
+        <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 text-[11px] text-amber-800 text-center font-medium sticky left-0 z-30 flex items-center justify-center gap-1.5">
+          <Monitor className="w-3.5 h-3.5 shrink-0" />
+          <span>กำลังแสดงผลใน "มุมมองเดสก์ท็อป (Desktop View)" — สามารถเลื่อนซ้าย-ขวาเพื่อดูแบบเต็มจอได้</span>
         </div>
         {containerContent}
       </div>

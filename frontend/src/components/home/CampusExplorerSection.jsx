@@ -11,6 +11,7 @@ import {
   Sprout,
   Users,
   Move,
+  Sparkles,
 } from 'lucide-react';
 
 const CAMPUS_ZONES = [
@@ -288,8 +289,9 @@ export default function CampusExplorerSection({
               {selectedZone.desc}
             </p>
 
-            <div className="mt-5 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100 text-xs font-semibold text-emerald-800">
-              ✨ {selectedZone.stats}
+            <div className="mt-5 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 shrink-0 text-emerald-600" />
+              <span>{selectedZone.stats}</span>
             </div>
           </div>
 

@@ -454,19 +454,33 @@ type HeroChipConfig struct {
 	Color string `json:"color,omitempty"` // emerald | amber | violet | rose | sky
 }
 
+// HeroSlideConfig represents a single slide item for carousel/bento homepage hero layouts.
+type HeroSlideConfig struct {
+	ImageURL   string `json:"image_url,omitempty"`
+	Badge      string `json:"badge,omitempty"`
+	Heading    string `json:"heading,omitempty"`
+	Subheading string `json:"subheading,omitempty"`
+	CTAText    string `json:"cta_text,omitempty"`
+	CTAURL     string `json:"cta_url,omitempty"`
+}
+
 // Homepage Configuration for AI Site Editor
 type HomepageHeroConfig struct {
-	Badge          string           `json:"badge"`
-	Heading        string           `json:"heading"`
-	Subheading     string           `json:"subheading"`
-	PrimaryCTA     string           `json:"primary_cta"`
-	PrimaryURL     string           `json:"primary_url"`
-	SecondaryCTA   string           `json:"secondary_cta,omitempty"`
-	SecondaryURL   string           `json:"secondary_url,omitempty"`
-	ImageURL       string           `json:"image_url"`
-	ShowChips      *bool            `json:"show_chips,omitempty"`
-	ShowEduEffects *bool            `json:"show_edu_effects,omitempty"`
-	Chips          []HeroChipConfig `json:"chips,omitempty"`
+	Layout         string            `json:"layout,omitempty"` // glass | split | slider | bento | minimal
+	Badge          string            `json:"badge"`
+	Heading        string            `json:"heading"`
+	Subheading     string            `json:"subheading"`
+	PrimaryCTA     string            `json:"primary_cta"`
+	PrimaryURL     string            `json:"primary_url"`
+	SecondaryCTA   string            `json:"secondary_cta,omitempty"`
+	SecondaryURL   string            `json:"secondary_url,omitempty"`
+	ImageURL       string            `json:"image_url"`
+	ShowChips      *bool             `json:"show_chips,omitempty"`
+	ShowEduEffects *bool             `json:"show_edu_effects,omitempty"`
+	Chips          []HeroChipConfig  `json:"chips,omitempty"`
+	Slides         []HeroSlideConfig `json:"slides,omitempty"`
+	AutoPlayMs     int               `json:"autoplay_ms,omitempty"`
+	ShowBadge      *bool             `json:"show_badge,omitempty"`
 }
 
 type HomepageConfig struct {

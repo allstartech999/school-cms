@@ -1917,6 +1917,10 @@ export default function AdminDashboard({
             handleSaveHomepageConfig={handleSaveHomepageConfig}
             isDirty={isCustomizerDirty}
             onReset={resetHomepageConfigChanges}
+            token={token}
+            mediaList={mediaList}
+            onMediaUploaded={handleMediaUploadedFromField}
+            showNotification={showNotification}
           />
         )}
 

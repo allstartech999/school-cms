@@ -167,20 +167,21 @@ function normalizeSvgItem(it, idx) {
     h: Math.max(6, Number.isFinite(Number(it?.h)) ? Number(it.h) : 50),
     rot: Number.isFinite(Number(it?.rot)) ? Number(it.rot) : 0,
     color: it?.color || '#EE8A3C',
+    locked: Boolean(it?.locked),
   };
 }
 
-function normalizeSvgPlan(plan, idx) {
+function normalizeSvgPlan(plan, idx, defaultHeader = {}) {
   const s = plan?.settings || {};
   return {
     id: plan?.id || `plan-${idx + 1}`,
     name: plan?.name || `ผังโรงเรียน ${idx + 1}`,
     settings: {
       heading: s.heading || 'แผนผัง',
-      schoolName: s.schoolName || '',
-      office: s.office || '',
-      director: s.director || '',
-      logoUrl: s.logoUrl || '',
+      schoolName: s.schoolName || defaultHeader.schoolName || '',
+      office: s.office || defaultHeader.office || '',
+      director: s.director || defaultHeader.director || '',
+      logoUrl: s.logoUrl || defaultHeader.logoUrl || '',
       compassAngle: Number.isFinite(Number(s.compassAngle)) ? Number(s.compassAngle) : 0,
       compassNote: s.compassNote || 'ทิศเหนือ',
       showSign: s.showSign !== false,
@@ -248,7 +249,7 @@ export function normalizeCampusMap(raw, siteSettings = null) {
     : [];
 
   let svgPlans = Array.isArray(raw.svgPlans) && raw.svgPlans.length > 0
-    ? raw.svgPlans.map(normalizeSvgPlan)
+    ? raw.svgPlans.map((plan, idx) => normalizeSvgPlan(plan, idx, defaultHeader))
     : [];
 
   if (svgPlans.length === 0) {

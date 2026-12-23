@@ -4,6 +4,7 @@ import {
   ZoomOut,
   Maximize2,
   Undo2,
+  Redo2,
   Plus,
   Trash2,
   Copy,
@@ -13,6 +14,10 @@ import {
   RotateCcw,
   BringToFront,
   SendToBack,
+  ArrowUp,
+  ArrowDown,
+  Lock,
+  Unlock,
   BookmarkPlus,
   X,
   ChevronRight,
@@ -43,7 +48,6 @@ import {
   driveImgUrl,
   exportSvgPlanToPng,
   getCompassAngle,
-  getContentAspect,
   getFitBox,
   getGroupBox,
   getItemAabb,
@@ -87,6 +91,7 @@ export default function AdminSvgMapEditor({
   onChangePlans,
   onChangeActivePlan,
   onChangePresets,
+  onPersistPresets,
   onMarkDirty,
   token,
   mediaList = [],
@@ -94,7 +99,7 @@ export default function AdminSvgMapEditor({
   showNotification,
   defaultHeader = {},
 }) {
-  const { confirm, ConfirmDialogElement } = useConfirmDialog();
+  const { confirm, confirmDialog } = useConfirmDialog();
   const svgRef = useRef(null);
   const pointersRef = useRef({});
   const dragRef = useRef(null);
@@ -116,6 +121,12 @@ export default function AdminSvgMapEditor({
   const [selIds, setSelIds] = useState([]);
   const [primaryId, setPrimaryId] = useState(null);
   const [history, setHistory] = useState([]);
+  const [future, setFuture] = useState([]);
+  const historyRef = useRef(history);
+  const futureRef = useRef(future);
+  const prevFutureRef = useRef(null);
+  historyRef.current = history;
+  futureRef.current = future;
   const [guidesOn, setGuidesOn] = useState(true);
   const [gridOn, setGridOn] = useState(false);
   const [marqOn, setMarqOn] = useState(false);
@@ -147,7 +158,6 @@ export default function AdminSvgMapEditor({
   });
 
   const fitBox = useMemo(() => getFitBox(items), [items]);
-  const aspect = useMemo(() => getContentAspect(items), [items]);
   const defsMarkup = useMemo(() => getSvgDefsMarkup(), []);
   const legend = useMemo(() => buildLegendGroups(items), [items]);
   const compassAngle = useMemo(
@@ -167,6 +177,10 @@ export default function AdminSvgMapEditor({
     setSelIds([]);
     setPrimaryId(null);
     setHistory([]);
+    setFuture([]);
+    historyRef.current = [];
+    futureRef.current = [];
+    prevFutureRef.current = null;
     setRotMode(false);
   }, [activePlan?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -214,26 +228,68 @@ export default function AdminSvgMapEditor({
 
   const pushSnapshot = useCallback((snapshotItems) => {
     const snap = JSON.stringify(snapshotItems ?? itemsRef.current);
-    setHistory((prev) => {
-      const next = [...prev, snap];
-      return next.length > 80 ? next.slice(next.length - 80) : next;
-    });
+    prevFutureRef.current = futureRef.current;
+    const next = [...historyRef.current, snap];
+    const trimmed = next.length > 80 ? next.slice(next.length - 80) : next;
+    historyRef.current = trimmed;
+    futureRef.current = [];
+    setHistory(trimmed);
+    setFuture([]);
+  }, []);
+
+  const discardLastSnapshot = useCallback(() => {
+    const nextHistory = historyRef.current.slice(0, -1);
+    historyRef.current = nextHistory;
+    setHistory(nextHistory);
+    if (prevFutureRef.current !== null) {
+      futureRef.current = prevFutureRef.current;
+      setFuture(prevFutureRef.current);
+      prevFutureRef.current = null;
+    }
   }, []);
 
   const handleUndo = useCallback(() => {
-    setHistory((prev) => {
-      if (!prev.length) return prev;
-      const copy = [...prev];
-      const last = copy.pop();
-      try {
-        const restored = JSON.parse(last);
-        setItems(restored);
-        setSelIds((s) => s.filter((id) => restored.some((it) => it.id === id)));
-      } catch {
-        // ignore invalid snapshot
-      }
-      return copy;
-    });
+    const prev = historyRef.current;
+    if (!prev.length) return;
+    const copy = [...prev];
+    const last = copy.pop();
+    const currentSnap = JSON.stringify(itemsRef.current);
+    try {
+      const restored = JSON.parse(last);
+      const nextFuture = [...futureRef.current, currentSnap];
+      const trimmedFuture = nextFuture.length > 80 ? nextFuture.slice(nextFuture.length - 80) : nextFuture;
+      historyRef.current = copy;
+      futureRef.current = trimmedFuture;
+      prevFutureRef.current = null;
+      setHistory(copy);
+      setFuture(trimmedFuture);
+      setItems(restored);
+      setSelIds((s) => s.filter((id) => restored.some((it) => it.id === id)));
+    } catch {
+      // ignore invalid snapshot
+    }
+  }, [setItems]);
+
+  const handleRedo = useCallback(() => {
+    const nextStack = futureRef.current;
+    if (!nextStack.length) return;
+    const copy = [...nextStack];
+    const nextSnap = copy.pop();
+    const currentSnap = JSON.stringify(itemsRef.current);
+    try {
+      const restored = JSON.parse(nextSnap);
+      const nextHistory = [...historyRef.current, currentSnap];
+      const trimmedHistory = nextHistory.length > 80 ? nextHistory.slice(nextHistory.length - 80) : nextHistory;
+      historyRef.current = trimmedHistory;
+      futureRef.current = copy;
+      prevFutureRef.current = null;
+      setHistory(trimmedHistory);
+      setFuture(copy);
+      setItems(restored);
+      setSelIds((s) => s.filter((id) => restored.some((it) => it.id === id)));
+    } catch {
+      // ignore invalid snapshot
+    }
   }, [setItems]);
 
   const svgPt = useCallback((clientX, clientY) => {
@@ -249,8 +305,11 @@ export default function AdminSvgMapEditor({
     const svg = svgRef.current;
     if (!svg) return 1;
     const rect = svg.getBoundingClientRect();
-    return rect.width ? view.w / rect.width : 1;
-  }, [view.w]);
+    return Math.max(
+      rect.width ? view.w / rect.width : 1,
+      rect.height ? view.h / rect.height : 1
+    );
+  }, [view.w, view.h]);
 
   const zoomAt = useCallback(
     (px, py, factor) => {
@@ -284,28 +343,72 @@ export default function AdminSvgMapEditor({
   }, []);
 
   const handleSelectAll = useCallback(() => {
-    selectIds(itemsRef.current.filter((it) => it.type !== 'road').map((it) => it.id));
+    selectIds(itemsRef.current.filter((it) => it.type !== 'road' && !it.locked).map((it) => it.id));
   }, [selectIds]);
 
-  const handleDeleteSelected = useCallback(async () => {
+  const handleToggleLockSelected = useCallback(() => {
     const current = itemsRef.current.filter((it) => selSet.has(it.id));
     if (!current.length) return;
+    const allLocked = current.every((it) => it.locked);
+    const nextLocked = !allLocked;
+    pushSnapshot();
+    setItems((prev) =>
+      prev.map((it) => (selSet.has(it.id) ? { ...it, locked: nextLocked } : it))
+    );
+    notify(
+      nextLocked
+        ? `ล็อกวัตถุ ${current.length === 1 ? 'เรียบร้อยแล้ว' : `${current.length} รายการเรียบร้อยแล้ว`}`
+        : `ปลดล็อกวัตถุ ${current.length === 1 ? 'เรียบร้อยแล้ว' : `${current.length} รายการเรียบร้อยแล้ว`}`
+    );
+  }, [notify, pushSnapshot, selSet, setItems]);
+
+  const handleMoveLayer = useCallback(
+    (id, direction) => {
+      const list = itemsRef.current;
+      const idx = list.findIndex((x) => x.id === id);
+      if (idx === -1) return;
+      if (direction === 'forward' && idx === list.length - 1) return;
+      if (direction === 'backward' && idx === 0) return;
+      if (direction === 'front' && idx === list.length - 1) return;
+      if (direction === 'back' && idx === 0) return;
+      pushSnapshot();
+      setItems((prev) => {
+        const i = prev.findIndex((x) => x.id === id);
+        if (i === -1) return prev;
+        const copy = [...prev];
+        const [item] = copy.splice(i, 1);
+        if (direction === 'front') copy.push(item);
+        else if (direction === 'back') copy.unshift(item);
+        else if (direction === 'forward') copy.splice(Math.min(copy.length, i + 1), 0, item);
+        else if (direction === 'backward') copy.splice(Math.max(0, i - 1), 0, item);
+        return copy;
+      });
+    },
+    [pushSnapshot, setItems]
+  );
+
+  const handleDeleteSelected = useCallback(() => {
+    const selected = itemsRef.current.filter((it) => selSet.has(it.id));
+    if (!selected.length) return;
+    const current = selected.filter((it) => !it.locked);
+    if (!current.length) {
+      notify('วัตถุที่เลือกล็อกอยู่ กรุณาปลดล็อกก่อนลบ', 'error');
+      return;
+    }
     const label =
       current.length === 1
         ? `"${String(current[0].name || SVG_ITEM_TYPES[current[0].type] || '').replace(/\|/g, '')}"`
         : `${current.length} รายการ`;
-    const ok = await confirm({
-      title: 'ลบรายการออกจากผัง',
-      message: `ต้องการลบ ${label} ออกจากผังนี้หรือไม่? (สามารถกดย้อนกลับได้)`,
-      confirmText: 'ลบรายการ',
-      cancelText: 'ยกเลิก',
-      danger: true,
-    });
-    if (!ok) return;
+    const deleteIds = new Set(current.map((it) => it.id));
     pushSnapshot();
-    setItems((prev) => prev.filter((it) => !selSet.has(it.id)));
-    selectIds([]);
-  }, [confirm, pushSnapshot, selSet, selectIds, setItems]);
+    setItems((prev) => prev.filter((it) => !deleteIds.has(it.id)));
+    selectIds(selIds.filter((id) => !deleteIds.has(id)));
+    notify(
+      `ลบ ${label} แล้ว (กด Ctrl+Z เพื่อย้อนกลับ)${
+        selected.length > current.length ? ` · ข้ามที่ล็อก ${selected.length - current.length} รายการ` : ''
+      }`
+    );
+  }, [notify, pushSnapshot, selIds, selSet, selectIds, setItems]);
 
   const handleDuplicate = useCallback(() => {
     const current = itemsRef.current.filter((it) => selSet.has(it.id));
@@ -315,6 +418,7 @@ export default function AdminSvgMapEditor({
     const clones = current.map((it, i) => ({
       ...it,
       id: `n${ts}-${i}`,
+      locked: false,
       x: Math.round((it.x + 16) * 10) / 10,
       y: Math.round((it.y + 16) * 10) / 10,
     }));
@@ -364,25 +468,38 @@ export default function AdminSvgMapEditor({
 
   const handleAlign = useCallback(
     (mode) => {
-      if (!selIds.length) return;
+      const unlockedIds = itemsRef.current
+        .filter((it) => selSet.has(it.id) && !it.locked)
+        .map((it) => it.id);
+      if (!unlockedIds.length) {
+        notify('วัตถุที่เลือกล็อกอยู่ กรุณาปลดล็อกก่อนจัดแนว', 'error');
+        return;
+      }
       pushSnapshot();
-      setItems((prev) => alignSvgItems(prev, selIds, mode, primaryId));
+      setItems((prev) => alignSvgItems(prev, unlockedIds, mode, primaryId));
     },
-    [primaryId, pushSnapshot, selIds, setItems]
+    [notify, primaryId, pushSnapshot, selSet, setItems]
   );
 
   const handleMapRotate = useCallback(
     (deg) => {
       const d = Number(deg) || 0;
       if (!d) return;
-      const targets = selIds.length > 1 ? selIds : null;
+      const baseTargets = selIds.length > 1 ? selIds : itemsRef.current.map((it) => it.id);
+      const targets = itemsRef.current
+        .filter((it) => baseTargets.includes(it.id) && !it.locked)
+        .map((it) => it.id);
+      if (!targets.length) {
+        notify('ไม่มีวัตถุที่ปลดล็อกให้หมุน', 'error');
+        return;
+      }
       pushSnapshot();
       const next = rotateItemsAroundCenter(itemsRef.current, targets, d);
       setItems(next);
-      if (!targets) {
+      if (selIds.length <= 1 && targets.length === itemsRef.current.length) {
         setView(getFitBox(next));
       }
-      notify(`${targets ? 'หมุนกลุ่มที่เลือก' : 'หมุนทั้งผัง'} ${d > 0 ? '+' : ''}${d}°`);
+      notify(`${selIds.length > 1 ? 'หมุนกลุ่มที่เลือก' : 'หมุนทั้งผัง'} ${d > 0 ? '+' : ''}${d}°`);
     },
     [notify, pushSnapshot, selIds, setItems]
   );
@@ -425,9 +542,18 @@ export default function AdminSvgMapEditor({
         fitView();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === 'z') {
+      const mod = e.ctrlKey || e.metaKey;
+      const isZ = key.toLowerCase() === 'z' || e.code === 'KeyZ';
+      const isY = key.toLowerCase() === 'y' || e.code === 'KeyY';
+      if (mod && isZ) {
         e.preventDefault();
-        handleUndo();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if (mod && isY && !e.shiftKey) {
+        e.preventDefault();
+        handleRedo();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === 'a') {
@@ -447,12 +573,14 @@ export default function AdminSvgMapEditor({
       if (!selIds.length) return;
       const st = e.shiftKey ? 10 : 1;
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) {
+        const hasUnlocked = itemsRef.current.some((it) => selSet.has(it.id) && !it.locked);
+        if (!hasUnlocked) return;
         e.preventDefault();
         pushSnapshot();
         const dx = key === 'ArrowLeft' ? -st : key === 'ArrowRight' ? st : 0;
         const dy = key === 'ArrowUp' ? -st : key === 'ArrowDown' ? st : 0;
         setItems((prev) =>
-          prev.map((it) => (selSet.has(it.id) ? { ...it, x: it.x + dx, y: it.y + dy } : it))
+          prev.map((it) => (selSet.has(it.id) && !it.locked ? { ...it, x: it.x + dx, y: it.y + dy } : it))
         );
       } else if (key === 'Delete' || key === 'Backspace') {
         e.preventDefault();
@@ -465,6 +593,7 @@ export default function AdminSvgMapEditor({
     fitView,
     handleDeleteSelected,
     handleSelectAll,
+    handleRedo,
     handleUndo,
     pushSnapshot,
     rotMode,
@@ -475,16 +604,33 @@ export default function AdminSvgMapEditor({
     zoomCenter,
   ]);
 
-  // SVG Pointer Interactions
-  const handleWheel = (e) => {
+  // SVG Pointer Interactions (non-passive wheel listener so e.preventDefault() stops page scrolling)
+  const wheelZoomRef = useRef(null);
+  wheelZoomRef.current = (e) => {
     e.preventDefault();
+    e.stopPropagation();
     const p = svgPt(e.clientX, e.clientY);
     zoomAt(p.x, p.y, Math.pow(1.0015, -e.deltaY));
   };
 
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return undefined;
+    const onWheel = (e) => wheelZoomRef.current?.(e);
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', onWheel);
+  }, []);
+
   const handlePointerDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const handleEl = e.target?.closest?.('[data-handle]');
+    const itemEl = e.target?.closest?.('[data-item-id]');
     pointersRef.current[e.pointerId] = { x: e.clientX, y: e.clientY };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // ignore if capture is unavailable
+    }
     e.preventDefault();
 
     const ids = Object.keys(pointersRef.current);
@@ -504,11 +650,10 @@ export default function AdminSvgMapEditor({
     if (ids.length > 2) return;
 
     const p = svgPt(e.clientX, e.clientY);
-    const handleEl = e.target.closest('[data-handle]');
-    const itemEl = e.target.closest('[data-item-id]');
 
     if (rotMode) {
-      const targets = selIds.length > 1 ? itemsRef.current.filter((it) => selSet.has(it.id)) : itemsRef.current;
+      const pool = selIds.length > 1 ? itemsRef.current.filter((it) => selSet.has(it.id)) : itemsRef.current;
+      const targets = pool.filter((it) => !it.locked);
       if (!targets.length) return;
       const gb = getGroupBox(targets);
       pushSnapshot();
@@ -524,7 +669,7 @@ export default function AdminSvgMapEditor({
       return;
     }
 
-    if (handleEl && one) {
+    if (handleEl && one && !one.locked) {
       pushSnapshot();
       dragRef.current = {
         mode: handleEl.getAttribute('data-handle'),
@@ -559,14 +704,14 @@ export default function AdminSvgMapEditor({
         setPrimaryId(id);
       }
       const nextSet = new Set(nextSel);
+      const movable = itemsRef.current.filter((x) => nextSet.has(x.id) && !x.locked);
+      if (!movable.length) return;
       pushSnapshot();
       dragRef.current = {
         mode: 'move',
         sx: p.x,
         sy: p.y,
-        orig: itemsRef.current
-          .filter((x) => nextSet.has(x.id))
-          .map((x) => ({ id: x.id, x: x.x, y: x.y, w: x.w, h: x.h, rot: Number(x.rot) || 0 })),
+        orig: movable.map((x) => ({ id: x.id, x: x.x, y: x.y, w: x.w, h: x.h, rot: Number(x.rot) || 0 })),
         moved: false,
       };
       return;
@@ -748,6 +893,13 @@ export default function AdminSvgMapEditor({
 
   const handlePointerUp = (e) => {
     delete pointersRef.current[e.pointerId];
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore if capture was already released
+    }
     if (pinchRef.current) {
       if (Object.keys(pointersRef.current).length < 2) pinchRef.current = null;
       return;
@@ -765,7 +917,7 @@ export default function AdminSvgMapEditor({
     }
     if (D.mode === 'maprot') {
       if (!D.moved) {
-        setHistory((prev) => prev.slice(0, -1));
+        discardLastSnapshot();
       } else {
         const whole = D.orig.length === itemsRef.current.length;
         if (whole) setView(getFitBox(itemsRef.current));
@@ -782,7 +934,7 @@ export default function AdminSvgMapEditor({
         let hit = itemsRef.current
           .filter((it) => {
             const a = getItemAabb(it);
-            return a.l < x1 && a.r > x0 && a.t < y1 && a.b > y0 && it.type !== 'road';
+            return a.l < x1 && a.r > x0 && a.t < y1 && a.b > y0 && it.type !== 'road' && !it.locked;
           })
           .map((it) => it.id);
         if (Math.abs(x1 - x0) + Math.abs(y1 - y0) < 4 * k) hit = [];
@@ -794,7 +946,7 @@ export default function AdminSvgMapEditor({
       return;
     }
     if (!D.moved) {
-      setHistory((prev) => prev.slice(0, -1));
+      discardLastSnapshot();
     }
   };
 
@@ -823,9 +975,9 @@ export default function AdminSvgMapEditor({
     const ok = await confirm({
       title: 'ลบผังโรงเรียน',
       message: `ต้องการลบผัง "${activePlan.name}" ทั้งผังหรือไม่? (ผังอื่นจะไม่ถูกลบ)`,
-      confirmText: 'ลบผังนี้',
-      cancelText: 'ยกเลิก',
-      danger: true,
+      confirmLabel: 'ลบผังนี้',
+      cancelLabel: 'ยกเลิก',
+      tone: 'danger',
     });
     if (!ok) return;
     const remaining = svgPlans.filter((p) => p.id !== activePlan.id);
@@ -839,8 +991,8 @@ export default function AdminSvgMapEditor({
     const ok = items.length === 0 || (await confirm({
       title: 'แทนด้วยผังตัวอย่าง',
       message: `ต้องการแทนรายการทั้งหมดในผัง "${activePlan.name}" ด้วยผังตัวอย่างสมบูรณ์หรือไม่? (สามารถกดย้อนกลับได้)`,
-      confirmText: 'ใช้ผังตัวอย่าง',
-      cancelText: 'ยกเลิก',
+      confirmLabel: 'ใช้ผังตัวอย่าง',
+      cancelLabel: 'ยกเลิก',
     }));
     if (!ok) return;
     pushSnapshot();
@@ -888,23 +1040,33 @@ export default function AdminSvgMapEditor({
       cat: presetDraft.cat,
       img: presetDraft.img || '',
     };
-    onChangePresets((prev) => [...prev, nextPreset]);
-    onMarkDirty?.();
+    const nextPresets = [...presets, nextPreset];
+    onChangePresets(nextPresets);
     setPresetModalOpen(false);
-    notify(`เพิ่ม "${nextPreset.name.replace(/\|/g, '')}" ในรายการของฉันแล้ว`);
+    if (onPersistPresets) {
+      onPersistPresets(nextPresets, `เพิ่ม "${nextPreset.name.replace(/\|/g, '')}" ในรายการของฉันและบันทึกแล้ว`);
+    } else {
+      onMarkDirty?.();
+      notify(`เพิ่ม "${nextPreset.name.replace(/\|/g, '')}" ในรายการของฉันแล้ว`);
+    }
   };
 
   const handleDeletePreset = async (preset) => {
     const ok = await confirm({
       title: 'ลบรายการของฉัน',
       message: `ต้องการลบ "${preset.name.replace(/\|/g, '')}" ออกจากรายการของฉันหรือไม่?`,
-      confirmText: 'ลบรายการ',
-      cancelText: 'ยกเลิก',
-      danger: true,
+      confirmLabel: 'ลบรายการ',
+      cancelLabel: 'ยกเลิก',
+      tone: 'danger',
     });
     if (!ok) return;
-    onChangePresets((prev) => prev.filter((p) => p.id !== preset.id));
-    onMarkDirty?.();
+    const nextPresets = presets.filter((p) => p.id !== preset.id);
+    onChangePresets(nextPresets);
+    if (onPersistPresets) {
+      onPersistPresets(nextPresets, `ลบ "${preset.name.replace(/\|/g, '')}" ออกจากรายการของฉันแล้ว`);
+    } else {
+      onMarkDirty?.();
+    }
   };
 
   const handleDownloadPng = async () => {
@@ -924,7 +1086,7 @@ export default function AdminSvgMapEditor({
       items
         .map((it) => {
           const tr = `translate(${it.x} ${it.y})${it.rot ? ` rotate(${it.rot} ${it.w / 2} ${it.h / 2})` : ''}`;
-          return `<g data-item-id="${it.id}" transform="${tr}" style="cursor:${rotMode ? 'alias' : 'move'}">${getItemShapeSvg(it)}<rect width="${it.w}" height="${it.h}" fill="transparent"/></g>`;
+          return `<g data-item-id="${it.id}" transform="${tr}" style="cursor:${rotMode ? 'alias' : it.locked ? 'default' : 'move'}">${getItemShapeSvg(it)}<rect width="${it.w}" height="${it.h}" fill="transparent"/></g>`;
         })
         .join(''),
     [items, rotMode]
@@ -939,8 +1101,18 @@ export default function AdminSvgMapEditor({
     let s = '';
     selItems.forEach((it) => {
       const tr = `translate(${it.x} ${it.y})${it.rot ? ` rotate(${it.rot} ${it.w / 2} ${it.h / 2})` : ''}`;
-      s += `<g transform="${tr}"><rect x="${-3 * k}" y="${-3 * k}" width="${it.w + 6 * k}" height="${it.h + 6 * k}" fill="none" stroke="#E8A33D" stroke-width="${sw}" stroke-dasharray="${6 * k} ${4 * k}" pointer-events="none"/>`;
-      if (selItems.length === 1) {
+      const strokeColor = it.locked ? '#64748B' : '#E8A33D';
+      s += `<g transform="${tr}"><rect x="${-3 * k}" y="${-3 * k}" width="${it.w + 6 * k}" height="${it.h + 6 * k}" fill="none" stroke="${strokeColor}" stroke-width="${sw}" stroke-dasharray="${6 * k} ${4 * k}" pointer-events="none"/>`;
+      if (it.locked) {
+        const bx = it.w + 2 * k;
+        const by = -4 * k;
+        const br = 9 * k;
+        s += `<g pointer-events="none" transform="translate(${bx} ${by})">` +
+          `<circle r="${br}" fill="#475569" stroke="#fff" stroke-width="${1.5 * k}"/>` +
+          `<rect x="${-3.6 * k}" y="${-0.8 * k}" width="${7.2 * k}" height="${5.4 * k}" rx="${1 * k}" fill="#fff"/>` +
+          `<path d="M${-2.2 * k} ${-0.8 * k}V${-2.6 * k}A${2.2 * k} ${2.2 * k} 0 0 1 ${2.2 * k} ${-2.6 * k}V${-0.8 * k}" fill="none" stroke="#fff" stroke-width="${1.4 * k}"/>` +
+          `</g>`;
+      } else if (selItems.length === 1) {
         const { w, h } = it;
         s += `<g data-handle="rot" style="cursor:grab"><path d="M${w / 2} 0V${-24 * k}" stroke="#E8A33D" stroke-width="${sw}"/><circle cx="${w / 2}" cy="${-30 * k}" r="${8 * k}" fill="#fff" stroke="#E8A33D" stroke-width="${2.5 * k}"/></g>`;
         [
@@ -974,8 +1146,7 @@ export default function AdminSvgMapEditor({
     return s;
   }, [guideLines, k, marquee, rotPreview, selItems]);
 
-  const logoSrc = driveImgUrl(settings.logoUrl || '');
-  const showSign = settings.showSign !== false;
+  const logoSrc = driveImgUrl(settings.logoUrl || defaultHeader.logoUrl || '');
 
   return (
     <div className="space-y-3">
@@ -1010,10 +1181,22 @@ export default function AdminSvgMapEditor({
           type="button"
           onClick={handleUndo}
           disabled={!history.length}
+          title="ย้อนกลับ (Ctrl+Z)"
           className="px-3 py-1.5 rounded-xl bg-white border border-neutral-200 text-sm font-medium text-neutral-700 hover:bg-neutral-50 flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
         >
           <Undo2 className="w-4 h-4" />
           <span>ย้อนกลับ</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleRedo}
+          disabled={!future.length}
+          title="ทำซ้ำ (Ctrl+Y / Ctrl+Shift+Z)"
+          className="px-3 py-1.5 rounded-xl bg-white border border-neutral-200 text-sm font-medium text-neutral-700 hover:bg-neutral-50 flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+        >
+          <Redo2 className="w-4 h-4" />
+          <span>ทำซ้ำ</span>
         </button>
 
         <button
@@ -1028,22 +1211,12 @@ export default function AdminSvgMapEditor({
 
         <button
           type="button"
-          onClick={() => printSvgPlanA4(activePlan)}
+          onClick={() => printSvgPlanA4(activePlan, defaultHeader.logoUrl || '')}
           className="px-3 py-1.5 rounded-xl bg-white border border-neutral-200 text-sm font-medium text-neutral-700 hover:bg-neutral-50 flex items-center gap-1.5 cursor-pointer"
         >
           <Printer className="w-4 h-4" />
           <span>พิมพ์ / PDF</span>
         </button>
-
-        <label className="inline-flex items-center gap-2 text-sm text-neutral-700 px-2 py-1 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={showSign}
-            onChange={(e) => setPlanSettings({ showSign: e.target.checked })}
-            className="w-4 h-4 accent-emerald-600"
-          />
-          <span>พิมพ์ช่องลงนาม</span>
-        </label>
 
         {/* Zoom Controls */}
         <div className="flex items-center gap-1 ml-auto bg-neutral-50 border border-neutral-200 rounded-xl p-1">
@@ -1122,15 +1295,16 @@ export default function AdminSvgMapEditor({
             <svg
               ref={svgRef}
               viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-              style={{ aspectRatio: String(aspect), touchAction: 'none' }}
-              className={`w-full h-auto max-h-[680px] block select-none ${
+              preserveAspectRatio="xMidYMid meet"
+              style={{ touchAction: 'none' }}
+              className={`w-full h-[640px] max-h-[75vh] block select-none ${
                 rotMode ? 'cursor-alias' : panning ? 'cursor-grabbing' : 'cursor-grab'
               }`}
-              onWheel={handleWheel}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
+              onLostPointerCapture={handlePointerUp}
               role="img"
               aria-label="พื้นที่แก้ไขแผนผังโรงเรียน"
             >
@@ -1449,29 +1623,51 @@ export default function AdminSvgMapEditor({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-neutral-100">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            pushSnapshot();
-                            setItems((prev) => [...prev.filter((x) => x.id !== one.id), one]);
-                          }}
-                          className="py-1.5 px-2.5 rounded-xl border border-neutral-200 text-sm font-medium hover:bg-neutral-50 flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <BringToFront className="w-4 h-4" />
-                          <span>ไว้ด้านหน้า</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            pushSnapshot();
-                            setItems((prev) => [one, ...prev.filter((x) => x.id !== one.id)]);
-                          }}
-                          className="py-1.5 px-2.5 rounded-xl border border-neutral-200 text-sm font-medium hover:bg-neutral-50 flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <SendToBack className="w-4 h-4" />
-                          <span>ไว้ด้านหลัง</span>
-                        </button>
+                      <div className="pt-2 border-t border-neutral-100 space-y-2">
+                        <div className="flex items-center justify-between text-xs text-neutral-500">
+                          <span className="font-medium text-neutral-700 text-sm">ลำดับชั้น (ซ้อนทับ)</span>
+                          <span>
+                            ชั้น {items.findIndex((x) => x.id === one.id) + 1} / {items.length}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            disabled={items.findIndex((x) => x.id === one.id) >= items.length - 1}
+                            onClick={() => handleMoveLayer(one.id, 'forward')}
+                            className="py-1.5 px-2.5 rounded-xl border border-neutral-200 text-sm font-medium hover:bg-neutral-50 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <ArrowUp className="w-4 h-4" />
+                            <span>ขยับขึ้น 1 ชั้น</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={items.findIndex((x) => x.id === one.id) <= 0}
+                            onClick={() => handleMoveLayer(one.id, 'backward')}
+                            className="py-1.5 px-2.5 rounded-xl border border-neutral-200 text-sm font-medium hover:bg-neutral-50 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <ArrowDown className="w-4 h-4" />
+                            <span>ขยับลง 1 ชั้น</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={items.findIndex((x) => x.id === one.id) >= items.length - 1}
+                            onClick={() => handleMoveLayer(one.id, 'front')}
+                            className="py-1.5 px-2.5 rounded-xl border border-neutral-200 text-sm font-medium hover:bg-neutral-50 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <BringToFront className="w-4 h-4" />
+                            <span>ไว้หน้าสุด</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={items.findIndex((x) => x.id === one.id) <= 0}
+                            onClick={() => handleMoveLayer(one.id, 'back')}
+                            className="py-1.5 px-2.5 rounded-xl border border-neutral-200 text-sm font-medium hover:bg-neutral-50 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <SendToBack className="w-4 h-4" />
+                            <span>ไว้หลังสุด</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -1481,23 +1677,56 @@ export default function AdminSvgMapEditor({
                   )}
 
                   {selIds.length > 0 && (
-                    <div className="grid grid-cols-2 gap-2 pt-3 border-t border-neutral-100">
+                    <div className="space-y-2 pt-3 border-t border-neutral-100">
+                      {selItems.some((it) => it.locked) && (
+                        <div className="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700 flex items-center gap-2">
+                          <Lock className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {selItems.every((it) => it.locked)
+                              ? 'วัตถุที่เลือกล็อกอยู่ — ปลดล็อกก่อนลาก ย่อขยาย หรือลบ'
+                              : 'มีวัตถุบางรายการที่ล็อกอยู่'}
+                          </span>
+                        </div>
+                      )}
                       <button
                         type="button"
-                        onClick={handleDuplicate}
-                        className="py-2 px-3 rounded-xl bg-neutral-900 text-white text-sm font-medium hover:bg-neutral-800 flex items-center justify-center gap-1.5 cursor-pointer"
+                        onClick={handleToggleLockSelected}
+                        className={`w-full py-2 px-3 rounded-xl border text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                          selItems.every((it) => it.locked)
+                            ? 'bg-slate-700 border-slate-700 text-white hover:bg-slate-800'
+                            : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50'
+                        }`}
                       >
-                        <Copy className="w-4 h-4" />
-                        <span>ทำสำเนา</span>
+                        {selItems.every((it) => it.locked) ? (
+                          <>
+                            <Unlock className="w-4 h-4" />
+                            <span>ปลดล็อกวัตถุ</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="w-4 h-4" />
+                            <span>ล็อกวัตถุไม่ให้ขยับ/ลบ</span>
+                          </>
+                        )}
                       </button>
-                      <button
-                        type="button"
-                        onClick={handleDeleteSelected}
-                        className="py-2 px-3 rounded-xl bg-rose-600 text-white text-sm font-medium hover:bg-rose-700 flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        <span>ลบที่เลือก</span>
-                      </button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={handleDuplicate}
+                          className="py-2 px-3 rounded-xl bg-neutral-900 text-white text-sm font-medium hover:bg-neutral-800 flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Copy className="w-4 h-4" />
+                          <span>ทำสำเนา</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleDeleteSelected}
+                          className="py-2 px-3 rounded-xl bg-rose-600 text-white text-sm font-medium hover:bg-rose-700 flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          <span>ลบที่เลือก</span>
+                        </button>
+                      </div>
                     </div>
                   )}
                 </>
@@ -1678,17 +1907,6 @@ export default function AdminSvgMapEditor({
                       className="w-full px-3 py-1.5 text-sm rounded-xl border border-neutral-200 bg-white"
                     />
                   </div>
-                  <div>
-                    <label htmlFor="svg-s-dir" className="block text-sm font-medium text-neutral-700 mb-1">
-                      ชื่อผู้อำนวยการ (เว้นว่างไว้เขียนด้วยมือ)
-                    </label>
-                    <input
-                      id="svg-s-dir"
-                      value={settings.director || ''}
-                      onChange={(e) => setPlanSettings({ director: e.target.value })}
-                      className="w-full px-3 py-1.5 text-sm rounded-xl border border-neutral-200 bg-white"
-                    />
-                  </div>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label htmlFor="svg-s-angle" className="block text-sm font-medium text-neutral-700 mb-1">มุมทิศเหนือ (°)</label>
@@ -1719,7 +1937,7 @@ export default function AdminSvgMapEditor({
                   </div>
 
                   <AdminImagePickerField
-                    label="ตราโรงเรียน (สำหรับหัวกระดาษ/พิมพ์ A4)"
+                    label="ตราโรงเรียน (เว้นว่าง = ใช้โลโก้โรงเรียนในระบบ)"
                     value={settings.logoUrl || ''}
                     onChange={(url) => setPlanSettings({ logoUrl: url })}
                     token={token}
@@ -1947,7 +2165,7 @@ export default function AdminSvgMapEditor({
         </div>
       )}
 
-      {ConfirmDialogElement}
+      {confirmDialog}
     </div>
   );
 }

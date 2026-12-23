@@ -8,7 +8,8 @@ import {
   ChevronDown,
   ChevronUp,
   X,
-  FileDown
+  FileDown,
+  Lightbulb
 } from 'lucide-react';
 
 /**
@@ -157,8 +158,9 @@ export default function PdfViewerBlock({ url, title }) {
           {/* Mobile Helper Hint */}
           {isMobile && (
             <div className="p-2.5 bg-amber-50/90 border-t border-amber-200/60 text-amber-800 text-xs flex items-center justify-between gap-2">
-              <span className="truncate">
-                💡 บนมือถือ แนะนำให้กด <strong>"อ่านเต็มจอ"</strong> หรือ <strong>"แท็บใหม่"</strong> เพื่อซูมอ่านตัวหนังสือได้ชัดเจนขึ้น
+              <span className="truncate inline-flex items-center gap-1.5">
+                <Lightbulb className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                <span>บนมือถือ แนะนำให้กด <strong>"อ่านเต็มจอ"</strong> หรือ <strong>"แท็บใหม่"</strong> เพื่อซูมอ่านตัวหนังสือได้ชัดเจนขึ้น</span>
               </span>
               <a
                 href={url}

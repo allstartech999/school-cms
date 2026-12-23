@@ -81,13 +81,11 @@ export default function AdminSchoolMapManager({
   };
 
   const handleDeleteBuilding = (id) => {
-    setCampusMap((prev) => {
-      const remaining = prev.buildings.filter((b) => b.id !== id);
-      if (selectedId === id) {
-        setSelectedId(remaining[0]?.id || null);
-      }
-      return { ...prev, buildings: remaining };
-    });
+    const remaining = campusMap.buildings.filter((b) => b.id !== id);
+    setCampusMap((prev) => ({ ...prev, buildings: remaining }));
+    if (selectedId === id) {
+      setSelectedId(remaining[0]?.id || null);
+    }
     setDirty(true);
   };
 
@@ -111,6 +109,22 @@ export default function AdminSchoolMapManager({
       'บันทึกข้อมูลแผนผังโรงเรียนสำเร็จ'
     );
     if (ok) setDirty(false);
+  };
+
+  const handlePersistPresets = async (nextPresets, successMsg = 'บันทึกรายการของฉันแล้ว') => {
+    const currentProfile = parseProfileObject(siteSettings);
+    const baseCampusMap =
+      currentProfile.campusMap && typeof currentProfile.campusMap === 'object'
+        ? currentProfile.campusMap
+        : campusMap;
+    const nextProfile = {
+      ...currentProfile,
+      campusMap: {
+        ...baseCampusMap,
+        presets: nextPresets,
+      },
+    };
+    await onSavePatch({ school_profile_json: JSON.stringify(nextProfile) }, successMsg);
   };
 
   return (
@@ -229,6 +243,7 @@ export default function AdminSchoolMapManager({
               presets: typeof updater === 'function' ? updater(prev.presets || []) : updater,
             }))
           }
+          onPersistPresets={handlePersistPresets}
           onMarkDirty={() => setDirty(true)}
           token={token}
           mediaList={mediaList}
@@ -455,6 +470,23 @@ export default function AdminSchoolMapManager({
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {dirty && (
+        <div className="sticky bottom-3 z-20 bg-neutral-900/95 text-white backdrop-blur-sm rounded-2xl px-4 py-3 shadow-lg border border-neutral-800 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm font-medium">
+            มีการเปลี่ยนแปลงแผนผังที่ยังไม่ได้บันทึก
+          </span>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center gap-2 transition cursor-pointer disabled:opacity-60"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? 'กำลังบันทึก...' : 'บันทึกแผนผัง'}</span>
+          </button>
         </div>
       )}
     </div>

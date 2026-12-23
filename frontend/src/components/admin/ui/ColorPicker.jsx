@@ -82,13 +82,44 @@ export default function ColorPicker({
   });
   const [hexInput, setHexInput] = useState(value || fallback);
   const [open, setOpen] = useState(false);
+  const [popoverStyle, setPopoverStyle] = useState(null);
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
   const lastEmittedRef = useRef(safeHex);
   const areaRef = useRef(null);
   const hueRef = useRef(null);
 
+  const updatePopoverPosition = useCallback(() => {
+    const btn = triggerRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const margin = 12;
+    const popW = Math.min(320, window.innerWidth - margin * 2);
+    const estH = 345;
+    let left = rect.left;
+    if (left + popW > window.innerWidth - margin) {
+      left = Math.max(margin, rect.right - popW);
+    }
+    let top = rect.bottom + 8;
+    if (top + estH > window.innerHeight - margin && rect.top - estH - 8 >= margin) {
+      top = rect.top - estH - 8;
+    } else if (top + estH > window.innerHeight - margin) {
+      top = Math.max(margin, window.innerHeight - estH - margin);
+    }
+    setPopoverStyle({
+      position: 'fixed',
+      top: `${Math.round(top)}px`,
+      left: `${Math.round(left)}px`,
+      width: `${Math.round(popW)}px`,
+      maxHeight: `${Math.max(240, window.innerHeight - margin * 2)}px`,
+      overflowY: 'auto',
+      zIndex: 70,
+    });
+  }, []);
+
   useEffect(() => {
     if (!open) return;
+    updatePopoverPosition();
     const handleOutside = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
         setOpen(false);
@@ -97,13 +128,18 @@ export default function ColorPicker({
     const handleKey = (e) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    const handleReposition = () => updatePopoverPosition();
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleKey);
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
     return () => {
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleKey);
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
     };
-  }, [open]);
+  }, [open, updatePopoverPosition]);
 
   // Sync internal HSV when parent updates value externally (e.g. clicking a preset or reset)
   useEffect(() => {
@@ -222,6 +258,7 @@ export default function ColorPicker({
 
       {/* Compact Dropdown Trigger */}
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
@@ -251,7 +288,8 @@ export default function ColorPicker({
         <div
           role="dialog"
           aria-label={`เลือก${label || 'สี'}`}
-          className="mt-2 sm:mt-0 sm:absolute sm:left-0 sm:top-full sm:translate-y-2 z-30 w-full sm:w-80 bg-white rounded-2xl border border-neutral-200 p-3.5 space-y-3 shadow-xl"
+          style={popoverStyle || { zIndex: 70 }}
+          className="fixed bg-white rounded-2xl border border-neutral-200 p-3.5 space-y-3 shadow-2xl"
         >
           {/* 2D Saturation / Brightness Canvas (Canva-style) */}
           <div

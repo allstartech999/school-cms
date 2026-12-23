@@ -25,7 +25,9 @@ import {
   ArrowUpRight,
   UserCheck,
   Lock,
-  LayoutDashboard
+  LayoutDashboard,
+  Smartphone,
+  Monitor
 } from 'lucide-react';
 import { fetchPosts, fetchPost, fetchStats, fetchSiteSettings, fetchHomepageConfig, fetchMenu, fetchPage, fetchCategories, fetchPublicExtensions, fetchSetupStatus } from './api';
 import { applySchoolTheme } from './utils/theme';
@@ -41,8 +43,7 @@ import { useAdaptive } from './context/AdaptiveContext';
 import AdaptiveBottomNav from './components/adaptive/AdaptiveBottomNav';
 import AdaptiveModeSwitcher from './components/adaptive/AdaptiveModeSwitcher';
 import { NewsCardSkeleton, PostDetailSkeleton, DynamicPageSkeleton } from './components/skeleton';
-import ParticleHeroCanvas from './components/home/ParticleHeroCanvas';
-import { TiltCard, MagneticButton } from './components/home/MagneticTilt';
+import HeroSection from './components/home/HeroSection';
 import CampusExplorerSection from './components/home/CampusExplorerSection';
 import AnnouncementTicker from './components/home/AnnouncementTicker';
 import OfficialDocsSection from './components/home/OfficialDocsSection';
@@ -202,12 +203,14 @@ export default function App() {
     }
     return {
       hero: {
+        layout: 'glass',
         badge: 'ยินดีต้อนรับสู่เว็บไซต์สถานศึกษา',
         heading: '',
         subheading: '',
         primary_cta: 'เข้าสู่ระบบ E-Service',
         primary_url: 'eservice',
-        image_url: '/images/placeholder-news.svg'
+        image_url: '/images/placeholder-news.svg',
+        autoplay_ms: 5500,
       },
       announcement: '',
       show_ticker: true,
@@ -506,15 +509,18 @@ export default function App() {
       target === 'login'
     ) {
       const normalizedPath = target.startsWith('/') ? target : `/${target}`;
-      const targetTab = target === 'login' ? 'overview' : parseAdminTab(normalizedPath, '');
+      const { tab: targetTab, section: targetSection } = target === 'login'
+        ? { tab: 'overview', section: null }
+        : parseAdminRoute(normalizedPath, '');
       setAdminTab(targetTab);
+      setAdminSection(targetSection);
       const token = localStorage.getItem('school_admin_token');
       if (token) {
         setIsAdminLoggedIn(true);
         setAdminToken(token);
         setCurrentPage('admin');
         if (window.history && window.history.pushState) {
-          window.history.pushState(null, '', getAdminRoutePath(targetTab));
+          window.history.pushState(null, '', getAdminRoutePath(targetTab, targetSection));
         }
         setActiveDynamicPage(null);
         setReadingPost(null);
@@ -907,7 +913,7 @@ export default function App() {
         <div className="min-h-screen bg-slate-900/10 py-6 px-3 flex flex-col items-center justify-start overflow-y-auto selection:bg-emerald-100 selection:text-emerald-800">
           <div className="w-full max-w-[430px] mb-3 bg-emerald-950 text-emerald-100 text-xs py-2 px-4 rounded-2xl flex items-center justify-between shadow-md border border-emerald-800/80">
             <div className="flex items-center gap-2">
-              <span>📱</span>
+              <Smartphone className="w-4 h-4 shrink-0 text-emerald-300" />
               <span className="font-semibold">จำลอง "มุมมองมือถือ (Mobile View)"</span>
             </div>
             <button
@@ -957,7 +963,7 @@ export default function App() {
       {isForcedDesktop && (
         <div className="bg-emerald-950 text-emerald-100 text-xs py-2 px-4 border-b border-emerald-800 sticky top-0 z-[70] flex items-center justify-between shadow-md">
           <div className="flex items-center gap-2">
-            <span>💻</span>
+            <Monitor className="w-4 h-4 shrink-0 text-emerald-300" />
             <span className="font-semibold">กำลังแสดงผลใน "มุมมองเดสก์ท็อป (Desktop View 1,200px)"</span>
             <span className="text-emerald-300/80 text-[11px] hidden sm:inline">• เลื่อนแนวนอนเพื่อดูข้อมูลเต็มจอ</span>
           </div>
@@ -1249,133 +1255,14 @@ export default function App() {
                 />
               )}
               
-              {/* Signature Hero (Focused & Clean) */}
-              <section className="relative min-h-[580px] pb-32 pt-16 flex items-center justify-center overflow-hidden bg-gradient-to-br from-emerald-900 via-emerald-700 to-teal-700 text-center">
-                
-                {/* Background Photo with Fresh Theme Gradient & Ambient Orbs */}
-                <div className="absolute inset-0 z-0">
-                  {homepageConfig?.hero?.image_url && (
-                    <img 
-                      src={homepageConfig.hero.image_url} 
-                      alt={`บรรยากาศการเรียนรู้${siteSettings?.school_name || ''}`}
-                      className="w-full h-full object-cover opacity-40 scale-105"
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/95 via-emerald-700/55 to-teal-700/45"></div>
-                  <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-emerald-400/25 blur-3xl pointer-events-none" />
-                  <div className="absolute top-1/4 -right-20 w-80 h-80 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
-                </div>
-
-                {/* Interactive Particle & Education Glyphs Canvas */}
-                <ParticleHeroCanvas showEduEffects={homepageConfig?.hero?.show_edu_effects !== false} />
-
-                {/* Floating Education & Identity Glass Chips (Customizable via Admin Homepage Customizer) */}
-                {homepageConfig?.hero?.show_chips !== false && (() => {
-                  const defaultHeroChips = [
-                    { emoji: '🏫', label: siteSettings?.school_short_name || 'สถานศึกษาคุณภาพ', color: 'emerald' },
-                    { emoji: '📚', label: 'Active Learning', color: 'amber' },
-                    { emoji: '🔬', label: 'STEM & นวัตกรรม', color: 'violet' },
-                    { emoji: '💻', label: 'ห้องเรียนดิจิทัล', color: 'rose' },
-                    { emoji: '🎓', label: 'ทักษะศตวรรษที่ 21', color: 'emerald' },
-                    { emoji: '🌿', label: siteSettings?.school_campus_label || 'พื้นที่แห่งการเรียนรู้', color: 'sky' },
-                  ];
-                  const configuredChips = Array.isArray(homepageConfig?.hero?.chips)
-                    ? homepageConfig.hero.chips.filter((c) => c && (c.label || '').trim() !== '')
-                    : [];
-                  const heroChips = (configuredChips.length > 0 ? configuredChips : defaultHeroChips).slice(0, 6);
-                  const chipColorClass = {
-                    emerald: 'glass-chip-emerald',
-                    amber: 'glass-chip-amber',
-                    violet: 'glass-chip-violet',
-                    rose: 'glass-chip-rose',
-                    sky: 'glass-chip-sky',
-                  };
-                  const chipPositions = [
-                    'left-[3%] xl:left-[6%] top-[17%] inline-flex text-xs lg:text-sm',
-                    'left-[2%] xl:left-[4%] top-[44%] hidden lg:inline-flex text-xs',
-                    'left-[4%] xl:left-[7%] bottom-[28%] inline-flex text-xs lg:text-sm',
-                    'right-[3%] xl:right-[6%] top-[18%] inline-flex text-xs lg:text-sm',
-                    'right-[2%] xl:right-[4%] top-[45%] hidden lg:inline-flex text-xs',
-                    'right-[4%] xl:right-[7%] bottom-[28%] inline-flex text-xs lg:text-sm',
-                  ];
-                  return (
-                    <div className="absolute inset-0 z-1 pointer-events-none hidden md:block">
-                      {heroChips.map((chip, idx) => (
-                        <span
-                          key={idx}
-                          className={`${chipColorClass[chip.color] || 'glass-chip-emerald'} ${chipPositions[idx]} items-center gap-1.5 px-3.5 py-2 rounded-2xl font-bold absolute shadow-lg`}
-                        >
-                          {chip.emoji ? `${chip.emoji} ` : ''}{chip.label}
-                        </span>
-                      ))}
-                    </div>
-                  );
-                })()}
-
-                {/* Center 3D Tilt Glass Card */}
-                <TiltCard maxTilt={4} className="relative z-10 max-w-4xl mx-4 glass-hero-card rounded-[32px] p-8 sm:p-12 text-center shadow-2xl">
-                  
-                  {/* Big Theme Gradient Title */}
-                  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold site-emerald tracking-tight leading-tight mb-3">
-                    {homepageConfig?.hero?.heading || siteSettings?.school_name || 'School CMS'}
-                  </h1>
-
-                  {/* Concise 1-Line Subtitle */}
-                  <p className="text-xs sm:text-sm text-[#475569] max-w-lg mx-auto font-medium leading-relaxed whitespace-pre-line">
-                    {homepageConfig?.hero?.subheading || siteSettings?.school_vision || siteSettings?.school_motto || siteSettings?.school_subtitle}
-                  </p>
-
-                  {/* Primary Action Buttons */}
-                  {(() => {
-                    const primaryLabel = homepageConfig?.hero?.primary_cta?.trim() || 'เข้าสู่ระบบ E-Service';
-                    const primaryUrl = homepageConfig?.hero?.primary_url?.trim() || 'eservice';
-                    const secondaryLabel = homepageConfig?.hero?.secondary_cta?.trim() || 'ข่าวและประกาศล่าสุด';
-                    const secondaryUrl = homepageConfig?.hero?.secondary_url?.trim() || '#news-section';
-                    const isExternalPrimary = /^https?:\/\//i.test(primaryUrl);
-                    const isHashPrimary = primaryUrl.startsWith('#');
-                    const isExternalSecondary = /^https?:\/\//i.test(secondaryUrl);
-                    return (
-                      <div className="mt-8 flex items-center justify-center gap-3 flex-wrap">
-                        {isExternalPrimary || isHashPrimary ? (
-                          <MagneticButton
-                            href={primaryUrl}
-                            className="inline-flex h-12 px-6 rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white items-center gap-2 text-xs sm:text-sm font-bold shadow-lg shadow-emerald-500/30 transition cursor-pointer"
-                          >
-                            <span>{primaryLabel}</span>
-                            <ArrowUpRight className="w-4 h-4" />
-                          </MagneticButton>
-                        ) : (
-                          <MagneticButton
-                            onClick={() => navigateTo(primaryUrl)}
-                            className="inline-flex h-12 px-6 rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white items-center gap-2 text-xs sm:text-sm font-bold shadow-lg shadow-emerald-500/30 transition cursor-pointer"
-                          >
-                            <span>{primaryLabel}</span>
-                            <ArrowUpRight className="w-4 h-4" />
-                          </MagneticButton>
-                        )}
-                        {isExternalSecondary || secondaryUrl.startsWith('#') ? (
-                          <MagneticButton
-                            href={secondaryUrl}
-                            className="inline-flex h-12 px-6 rounded-full bg-white/95 hover:bg-emerald-50 text-emerald-800 border border-emerald-200 items-center gap-2 text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
-                          >
-                            <span>{secondaryLabel}</span>
-                            <ChevronDown className="w-4 h-4 text-emerald-600" />
-                          </MagneticButton>
-                        ) : (
-                          <MagneticButton
-                            onClick={() => navigateTo(secondaryUrl)}
-                            className="inline-flex h-12 px-6 rounded-full bg-white/95 hover:bg-emerald-50 text-emerald-800 border border-emerald-200 items-center gap-2 text-xs sm:text-sm font-bold shadow-md transition cursor-pointer"
-                          >
-                            <span>{secondaryLabel}</span>
-                            <ChevronDown className="w-4 h-4 text-emerald-600" />
-                          </MagneticButton>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                </TiltCard>
-              </section>
+              {/* Homepage Hero Section (Multi-layout) */}
+              <HeroSection
+                hero={homepageConfig?.hero}
+                siteSettings={siteSettings}
+                posts={posts}
+                onNavigate={navigateTo}
+                onOpenPost={handleOpenPost}
+              />
 
               {/* Compact 4-Tile Quick Access Bar */}
               <section id="highlights" className="relative z-20 -mt-16 sm:-mt-20 max-w-5xl mx-auto px-4 sm:px-6">
@@ -2772,7 +2659,7 @@ export default function App() {
         {/* Mobile Viewport Simulation Top Bar */}
         <div className="w-full max-w-[430px] mb-3 bg-emerald-950 text-emerald-100 text-xs py-2 px-4 rounded-2xl flex items-center justify-between shadow-md border border-emerald-800/80">
           <div className="flex items-center gap-2">
-            <span>📱</span>
+            <Smartphone className="w-4 h-4 shrink-0 text-emerald-300" />
             <span className="font-semibold">จำลอง "มุมมองมือถือ (Mobile View)"</span>
           </div>
           <button

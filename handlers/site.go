@@ -12,12 +12,14 @@ import (
 const (
 	DefaultHomepageConfig = `{
   "hero": {
+    "layout": "glass",
     "badge": "ยินดีต้อนรับสู่เว็บไซต์สถานศึกษา",
     "heading": "",
     "subheading": "",
     "primary_cta": "ระบบบริการออนไลน์ (E-Service)",
     "primary_url": "eservice",
-    "image_url": "/images/placeholder-news.svg"
+    "image_url": "/images/placeholder-news.svg",
+    "autoplay_ms": 5500
   },
   "announcement": "",
   "show_ticker": true,
@@ -70,6 +72,12 @@ func applyHomepageConfigDefaults(cfg *models.HomepageConfig) {
 	}
 	if cfg.Hero.ShowEduEffects == nil {
 		cfg.Hero.ShowEduEffects = boolPtr(true)
+	}
+	if strings.TrimSpace(cfg.Hero.Layout) == "" {
+		cfg.Hero.Layout = "glass"
+	}
+	if cfg.Hero.AutoPlayMs <= 0 {
+		cfg.Hero.AutoPlayMs = 5500
 	}
 }
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, Check, Copy, Loader2, X } from 'lucide-react';
+import { AlertTriangle, Bot, Check, Copy, Loader2, X } from 'lucide-react';
 
 export default function AgentKeyModal({
   keyModalOpen,
@@ -51,8 +51,11 @@ export default function AgentKeyModal({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
-                  ⚠️ <strong>คำเตือน:</strong> โปรดคัดลอก API Key นี้เก็บไว้ทันที ท่านสามารถนำไปใส่ใน Header <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">X-Agent-Key</code> ของ AI Agent (เช่น Claude, Cursor, Gemini หรือ Python Agent)
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                  <span>
+                    <strong>คำเตือน:</strong> โปรดคัดลอก API Key นี้เก็บไว้ทันที ท่านสามารถนำไปใส่ใน Header <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">X-Agent-Key</code> ของ AI Agent (เช่น Claude, Cursor, Gemini หรือ Python Agent)
+                  </span>
                 </div>
 
                 <button

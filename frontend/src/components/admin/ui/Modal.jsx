@@ -1,6 +1,32 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
+let activeModalLocks = 0;
+let savedBodyOverflow = '';
+let savedBodyPaddingRight = '';
+
+function lockBodyScroll() {
+  if (activeModalLocks === 0) {
+    savedBodyOverflow = document.body.style.overflow;
+    savedBodyPaddingRight = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    if (scrollbarWidth > 0) {
+      const currentPaddingRight = parseFloat(window.getComputedStyle(document.body).paddingRight) || 0;
+      document.body.style.paddingRight = `${currentPaddingRight + scrollbarWidth}px`;
+    }
+    document.body.style.overflow = 'hidden';
+  }
+  activeModalLocks += 1;
+}
+
+function unlockBodyScroll() {
+  activeModalLocks = Math.max(0, activeModalLocks - 1);
+  if (activeModalLocks === 0) {
+    document.body.style.overflow = savedBodyOverflow;
+    document.body.style.paddingRight = savedBodyPaddingRight;
+  }
+}
+
 export default function Modal({
   open,
   onClose,
@@ -22,8 +48,7 @@ export default function Modal({
     if (!open) return;
 
     previousFocusRef.current = document.activeElement;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    lockBodyScroll();
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && onClose) {
@@ -80,7 +105,7 @@ export default function Modal({
     return () => {
       cancelAnimationFrame(timer);
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevOverflow;
+      unlockBodyScroll();
       if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
         previousFocusRef.current.focus();
       }

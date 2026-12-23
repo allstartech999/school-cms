@@ -6,6 +6,7 @@ export const SVG_MAP_BASE = { w: 745, h: 832 };
 export const SVG_ITEM_TYPES = {
   gable: 'อาคาร (หลังคาจั่ว)',
   roof: 'อาคาร (หลังคาปั้นหยา)',
+  dome: 'โดม (หลังคาโค้ง)',
   field: 'สนามฟุตบอล',
   basket: 'สนามบาส',
   multi: 'สนามกีฬาอเนกประสงค์',
@@ -25,6 +26,7 @@ export const SVG_ITEM_TYPES = {
   tank: 'ถังเก็บน้ำ',
   tower: 'หอถังสูง',
   shrine: 'ศาลพระภูมิ',
+  buddha: 'พระพุทธรูป',
   image: 'รูปภาพ (ไอคอนของฉัน)',
 };
 
@@ -39,6 +41,7 @@ export const SVG_ITEM_CATEGORIES = {
 export const SVG_ITEM_DEFAULTS = {
   gable: { w: 120, h: 60, color: '#EE8A3C', cat: 'edu', name: 'อาคารใหม่' },
   roof: { w: 80, h: 70, color: '#6E9E45', cat: 'edu', name: 'อาคารใหม่' },
+  dome: { w: 140, h: 90, color: '#4A90C2', cat: 'sport', name: 'โดมอเนกประสงค์' },
   field: { w: 170, h: 280, color: '#138A1E', cat: 'sport', name: 'สนามฟุตบอล' },
   basket: { w: 200, h: 85, color: '#F08C3A', cat: 'sport', name: 'สนามบาส' },
   multi: { w: 200, h: 85, color: '#1E88E5', cat: 'sport', name: 'สนามกีฬาอเนกประสงค์' },
@@ -58,12 +61,14 @@ export const SVG_ITEM_DEFAULTS = {
   tank: { w: 40, h: 48, color: '#2E86DE', cat: 'service', name: 'ถังเก็บน้ำ' },
   tower: { w: 46, h: 86, color: '#2E86DE', cat: 'service', name: 'หอถังสูง' },
   shrine: { w: 38, h: 56, color: '#C0392B', cat: 'other', name: 'ศาลพระภูมิ' },
+  buddha: { w: 42, h: 58, color: '#D4A017', cat: 'other', name: 'พระพุทธรูป' },
   image: { w: 50, h: 50, color: '#9AA3AD', cat: 'other', name: 'ไอคอนของฉัน' },
 };
 
 export const SYMBOL_LEGEND_ROWS = [
   ['gable', '#6E9E45', 44, 24, 'อาคาร (หลังคาจั่ว)'],
   ['roof', '#EE8A3C', 36, 28, 'อาคาร (หลังคาปั้นหยา)'],
+  ['dome', '#4A90C2', 44, 26, 'โดมอเนกประสงค์ (หลังคาโค้ง)'],
   ['tree', '#3F8A35', 26, 28, 'ต้นไม้'],
   ['palm', '#4F9A3A', 24, 26, 'ต้นมะพร้าว / ปาล์ม'],
   ['road', '#C9C9C9', 44, 14, 'ถนน'],
@@ -73,6 +78,7 @@ export const SYMBOL_LEGEND_ROWS = [
   ['tank', '#2E86DE', 22, 26, 'ถังเก็บน้ำ'],
   ['tower', '#2E86DE', 20, 36, 'หอถังสูง'],
   ['shrine', '#C0392B', 24, 36, 'ศาลพระภูมิ'],
+  ['buddha', '#D4A017', 26, 36, 'พระพุทธรูป'],
 ];
 
 export const DEFAULT_SVG_TEMPLATE_ITEMS = [
@@ -309,6 +315,97 @@ function shapeShrine(w, h, c) {
   return `<g filter="url(#svg-map-shadow)">${s}</g>`;
 }
 
+function shapeDome(w, h, c) {
+  const o = shadeColor(c, -0.45);
+  const rx = Math.min(w, h) * 0.14;
+  let s = '';
+  if (w >= h) {
+    const bands = [
+      [0, 1, shadeColor(c, -0.22)],
+      [0.06, 0.88, shadeColor(c, -0.06)],
+      [0.16, 0.68, shadeColor(c, 0.12)],
+      [0.27, 0.44, shadeColor(c, 0.28)],
+      [0.37, 0.22, shadeColor(c, 0.42)],
+    ];
+    bands.forEach(([yFrac, hFrac, fill]) => {
+      s += `<rect x="0" y="${h * yFrac}" width="${w}" height="${h * hFrac}" rx="${rx * hFrac}" fill="${fill}"/>`;
+    });
+    const bow = Math.min(10, w * 0.06);
+    const step = Math.max(12, w / 9);
+    for (let x = step; x < w - step * 0.4; x += step) {
+      const t = (x / w - 0.5) * 2; // -1..1
+      const qx = x + t * bow;
+      s += `<path d="M${x} ${1}Q${qx} ${h / 2} ${x} ${h - 1}" stroke="${o}" stroke-opacity=".28" stroke-width="1" fill="none"/>`;
+    }
+    // End arch outlines for 3D curved dome feel
+    s += `<path d="M${rx} 1Q${-rx * 0.15} ${h / 2} ${rx} ${h - 1}" stroke="${o}" stroke-opacity=".35" stroke-width="1.2" fill="none"/>`;
+    s += `<path d="M${w - rx} 1Q${w + rx * 0.15} ${h / 2} ${w - rx} ${h - 1}" stroke="${o}" stroke-opacity=".35" stroke-width="1.2" fill="none"/>`;
+    s += `<path d="M${rx * 0.6} ${h * 0.48}H${w - rx * 0.6}" stroke="${shadeColor(c, 0.62)}" stroke-width="2" stroke-linecap="round" opacity=".85"/>`;
+  } else {
+    const bands = [
+      [0, 1, shadeColor(c, -0.22)],
+      [0.06, 0.88, shadeColor(c, -0.06)],
+      [0.16, 0.68, shadeColor(c, 0.12)],
+      [0.27, 0.44, shadeColor(c, 0.28)],
+      [0.37, 0.22, shadeColor(c, 0.42)],
+    ];
+    bands.forEach(([xFrac, wFrac, fill]) => {
+      s += `<rect x="${w * xFrac}" y="0" width="${w * wFrac}" height="${h}" rx="${rx * wFrac}" fill="${fill}"/>`;
+    });
+    const bow = Math.min(10, h * 0.06);
+    const step = Math.max(12, h / 9);
+    for (let y = step; y < h - step * 0.4; y += step) {
+      const t = (y / h - 0.5) * 2;
+      const qy = y + t * bow;
+      s += `<path d="M1 ${y}Q${w / 2} ${qy} ${w - 1} ${y}" stroke="${o}" stroke-opacity=".28" stroke-width="1" fill="none"/>`;
+    }
+    s += `<path d="M1 ${rx}Q${w / 2} ${-rx * 0.15} ${w - 1} ${rx}" stroke="${o}" stroke-opacity=".35" stroke-width="1.2" fill="none"/>`;
+    s += `<path d="M1 ${h - rx}Q${w / 2} ${h + rx * 0.15} ${w - 1} ${h - rx}" stroke="${o}" stroke-opacity=".35" stroke-width="1.2" fill="none"/>`;
+    s += `<path d="M${w * 0.48} ${rx * 0.6}V${h - rx * 0.6}" stroke="${shadeColor(c, 0.62)}" stroke-width="2" stroke-linecap="round" opacity=".85"/>`;
+  }
+  return `<g filter="url(#svg-map-shadow)">${s}<rect width="${w}" height="${h}" rx="${rx}" fill="none" stroke="${o}" stroke-width="1.4"/></g>`;
+}
+
+function shapeBuddha(w, h, c) {
+  const cx = w / 2;
+  const o = shadeColor(c, -0.45);
+  const hi = shadeColor(c, 0.35);
+  const mid = shadeColor(c, -0.16);
+  const sw = Math.max(0.7, w * 0.025);
+  let s = '';
+  // Subtle halo behind head
+  s += `<circle cx="${cx}" cy="${h * 0.27}" r="${w * 0.22}" fill="${hi}" fill-opacity=".35" stroke="${c}" stroke-opacity=".55" stroke-width="${sw}"/>`;
+  // Pedestal base (ฐานชุกชี)
+  s += `<rect x="${w * 0.12}" y="${h * 0.88}" width="${w * 0.76}" height="${h * 0.1}" rx="1.5" fill="#C9CED4" stroke="#7E8892" stroke-width="${sw}"/>`;
+  s += `<rect x="${w * 0.17}" y="${h * 0.78}" width="${w * 0.66}" height="${h * 0.1}" rx="1.2" fill="${mid}" stroke="${o}" stroke-width="${sw}"/>`;
+  // Lotus petals row (ฐานบัว)
+  s += `<rect x="${w * 0.15}" y="${h * 0.72}" width="${w * 0.7}" height="${h * 0.065}" rx="2" fill="${c}" stroke="${o}" stroke-width="${sw}"/>`;
+  for (let i = 0; i < 5; i += 1) {
+    const px = w * 0.22 + i * w * 0.14;
+    s += `<ellipse cx="${px}" cy="${h * 0.755}" rx="${w * 0.06}" ry="${h * 0.028}" fill="${hi}" stroke="${o}" stroke-width="${sw * 0.7}"/>`;
+  }
+  // Crossed legs (ขัดสมาธิ)
+  s += `<path d="M${w * 0.18} ${h * 0.71}Q${w * 0.14} ${h * 0.6} ${w * 0.32} ${h * 0.58}H${w * 0.68}Q${w * 0.86} ${h * 0.6} ${w * 0.82} ${h * 0.71}Z" fill="${c}" stroke="${o}" stroke-width="${sw}"/>`;
+  s += `<path d="M${w * 0.26} ${h * 0.67}Q${cx} ${h * 0.61} ${w * 0.74} ${h * 0.67}" fill="none" stroke="${mid}" stroke-width="${sw * 1.1}"/>`;
+  // Torso & sloping shoulders
+  s += `<path d="M${w * 0.33} ${h * 0.6}Q${w * 0.31} ${h * 0.44} ${w * 0.37} ${h * 0.38}H${w * 0.63}Q${w * 0.69} ${h * 0.44} ${w * 0.67} ${h * 0.6}Z" fill="${c}" stroke="${o}" stroke-width="${sw}"/>`;
+  // Subtle folded robe highlight (จีวร)
+  s += `<path d="M${w * 0.39} ${h * 0.39}L${w * 0.56} ${h * 0.59}" stroke="${hi}" stroke-width="${sw * 1.6}" stroke-linecap="round" opacity=".8"/>`;
+  // Folded hands in meditation lap
+  s += `<ellipse cx="${cx}" cy="${h * 0.615}" rx="${w * 0.11}" ry="${h * 0.032}" fill="${hi}" stroke="${o}" stroke-width="${sw * 0.8}"/>`;
+  // Neck & Head
+  s += `<rect x="${cx - w * 0.055}" y="${h * 0.33}" width="${w * 0.11}" height="${h * 0.06}" fill="${c}" stroke="${o}" stroke-width="${sw * 0.7}"/>`;
+  s += `<ellipse cx="${w * 0.37}" cy="${h * 0.29}" rx="${w * 0.025}" ry="${h * 0.05}" fill="${c}" stroke="${o}" stroke-width="${sw * 0.7}"/>`;
+  s += `<ellipse cx="${w * 0.63}" cy="${h * 0.29}" rx="${w * 0.025}" ry="${h * 0.05}" fill="${c}" stroke="${o}" stroke-width="${sw * 0.7}"/>`;
+  s += `<ellipse cx="${cx}" cy="${h * 0.27}" rx="${w * 0.115}" ry="${h * 0.095}" fill="${c}" stroke="${o}" stroke-width="${sw}"/>`;
+  // Ushnisha & flame finial (เกตุมาลา / พระรัศมี)
+  s += `<ellipse cx="${cx}" cy="${h * 0.175}" rx="${w * 0.065}" ry="${h * 0.032}" fill="${mid}" stroke="${o}" stroke-width="${sw * 0.7}"/>`;
+  s += `<path d="M${cx} ${h * 0.04}Q${cx + w * 0.055} ${h * 0.11} ${cx + w * 0.03} ${h * 0.16}H${cx - w * 0.03}Q${cx - w * 0.055} ${h * 0.11} ${cx} ${h * 0.04}Z" fill="${hi}" stroke="${o}" stroke-width="${sw * 0.8}"/>`;
+  // Subtle brow/eyes highlight
+  s += `<path d="M${cx - w * 0.055} ${h * 0.265}Q${cx - w * 0.03} ${h * 0.278} ${cx - w * 0.01} ${h * 0.268}M${cx + w * 0.01} ${h * 0.268}Q${cx + w * 0.03} ${h * 0.278} ${cx + w * 0.055} ${h * 0.265}" fill="none" stroke="${o}" stroke-width="${sw * 0.8}" stroke-linecap="round"/>`;
+  return `<g filter="url(#svg-map-shadow)">${s}</g>`;
+}
+
 export function getItemShapeSvg(it) {
   const w = Math.max(6, Number(it.w) || 40);
   const h = Math.max(6, Number(it.h) || 40);
@@ -325,6 +422,8 @@ export function getItemShapeSvg(it) {
       return shapeHip(w, h, c);
     case 'gable':
       return shapeGable(w, h, c, false);
+    case 'dome':
+      return shapeDome(w, h, c);
     case 'parking':
       return shapeGable(w, h, c, true);
     case 'field':
@@ -411,6 +510,8 @@ export function getItemShapeSvg(it) {
       return shapeTower(w, h, c);
     case 'shrine':
       return shapeShrine(w, h, c);
+    case 'buddha':
+      return shapeBuddha(w, h, c);
     case 'image':
       if (it.img) {
         return `<image href="${escXml(driveImgUrl(it.img))}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
@@ -552,9 +653,9 @@ export function getItemLabelSvg(it) {
     const q = rp(0, rfs * 0.35);
     return textLineSvg(q[0], q[1], lines.join(' '), rfs, '#111', '', A);
   }
-  if (t === 'tank' || t === 'tower' || t === 'shrine' || t === 'image') {
+  if (t === 'tank' || t === 'tower' || t === 'shrine' || t === 'buddha' || t === 'image') {
     if (hasNo) {
-      const tb = rp(0, t === 'tower' ? -it.h * 0.27 : (t === 'shrine' ? it.h * 0.24 : 0));
+      const tb = rp(0, t === 'tower' ? -it.h * 0.27 : (t === 'shrine' ? it.h * 0.24 : (t === 'buddha' ? it.h * 0.34 : 0)));
       s += box(tb[0], tb[1] + (t === 'tower' ? 0 : 2));
     }
     lines.forEach((ln, i) => {
@@ -803,7 +904,7 @@ export function exportSvgPlanToPng(items, fileName = 'แผนผังโร�
   });
 }
 
-export function printSvgPlanA4(plan) {
+export function printSvgPlanA4(plan, fallbackLogoUrl = '') {
   const settings = plan?.settings || {};
   const items = plan?.items || [];
   const legend = buildLegendGroups(items);
@@ -812,9 +913,7 @@ export function printSvgPlanA4(plan) {
   const symbols = SYMBOL_LEGEND_ROWS.filter((r) => used[r[0]] || r[0] === 'gable' || r[0] === 'roof');
   const tb = getTightBox(items);
   const compassAngle = getCompassAngle(items, settings.compassAngle);
-  const showSign = settings.showSign !== false;
-  const dots = '..................................................';
-  const logoSrc = driveImgUrl(settings.logoUrl || '');
+  const logoSrc = driveImgUrl(settings.logoUrl || fallbackLogoUrl || '');
   const svgMarkup = buildCleanSvgString(items, tb)
     .replace(`width="${SVG_MAP_BASE.w * 2}" height="${SVG_MAP_BASE.h * 2}"`, 'style="width:100%;height:100%;display:block"');
 
@@ -850,8 +949,6 @@ export function printSvgPlanA4(plan) {
   .pright { flex: 0 0 44mm; min-width: 0; }
   .sym { display: grid; gap: 1.4mm; font-size: 8pt; }
   .sym div { display: flex; align-items: center; gap: 6px; }
-  .pfoot { margin-top: 1.5mm; display: flex; justify-content: space-between; align-items: flex-end; }
-  .sign { font-size: 9pt; line-height: 1.55; text-align: center; }
 </style>
 </head>
 <body>
@@ -882,10 +979,6 @@ export function printSvgPlanA4(plan) {
           ${symbols.map((r) => `<div><svg width="${r[2]}" height="${r[3]}" viewBox="-2 -2 ${r[2] + 4} ${r[3] + 4}">${getItemShapeSvg({ type: r[0], w: r[2], h: r[3], color: r[1] })}</svg><span>${escXml(r[4])}</span></div>`).join('')}
         </div>
       </div>
-    </div>
-    <div class="pfoot">
-      ${showSign ? `<div class="sign">ลงชื่อ${dots}<br>(${settings.director ? escXml(settings.director) : dots})<br>ผู้อำนวยการ${escXml(settings.schoolName || 'โรงเรียน')}<br>${escXml(settings.office || '')}</div>` : '<div></div>'}
-      <div></div>
     </div>
   </div>
   <script>window.onload=function(){setTimeout(function(){window.print();},350);};</script>

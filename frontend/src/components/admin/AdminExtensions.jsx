@@ -32,7 +32,8 @@ import {
   MessageCircle,
   Link2,
   Flag,
-  CalendarDays
+  CalendarDays,
+  Lightbulb
 } from 'lucide-react';
 import {
   fetchExtensions,
@@ -846,8 +847,9 @@ export default function AdminExtensions({ token, showNotification }) {
                             </svg>
                           </div>
                           <div>
-                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800 mb-1">
-                              ✓ ยืนยันสิทธิ์เรียบร้อยแล้ว
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800 mb-1">
+                              <Check className="w-3 h-3 shrink-0" />
+                              <span>ยืนยันสิทธิ์เรียบร้อยแล้ว</span>
                             </span>
                             <p className="text-xs font-bold text-neutral-900">
                               บัญชี Google: {configForm.connected_email || configModalExt.config?.connected_email}
@@ -1126,12 +1128,15 @@ export default function AdminExtensions({ token, showNotification }) {
                 className="w-full p-3 bg-neutral-900 text-emerald-400 font-mono text-xs rounded-xl border border-neutral-800 outline-none focus:border-emerald-500 leading-relaxed scrollbar-none"
               />
 
-              <p className="text-[11px] text-neutral-500 leading-relaxed">
-                💡 รูปแบบ Manifest ประกอบด้วย <code className="bg-neutral-100 px-1 py-0.5 rounded">id</code>,{' '}
-                <code className="bg-neutral-100 px-1 py-0.5 rounded">name</code>,{' '}
-                <code className="bg-neutral-100 px-1 py-0.5 rounded">category</code>,{' '}
-                <code className="bg-neutral-100 px-1 py-0.5 rounded">config_schema</code>{' '}
-                เพื่อรองรับการกำหนดค่าฟิลด์เชื่อมต่อในอนาคตได้อย่างยืดหยุ่น
+              <p className="text-[11px] text-neutral-500 leading-relaxed flex items-start gap-1.5">
+                <Lightbulb className="w-3.5 h-3.5 shrink-0 text-amber-500 mt-0.5" />
+                <span>
+                  รูปแบบ Manifest ประกอบด้วย <code className="bg-neutral-100 px-1 py-0.5 rounded">id</code>,{' '}
+                  <code className="bg-neutral-100 px-1 py-0.5 rounded">name</code>,{' '}
+                  <code className="bg-neutral-100 px-1 py-0.5 rounded">category</code>,{' '}
+                  <code className="bg-neutral-100 px-1 py-0.5 rounded">config_schema</code>{' '}
+                  เพื่อรองรับการกำหนดค่าฟิลด์เชื่อมต่อในอนาคตได้อย่างยืดหยุ่น
+                </span>
               </p>
             </form>
 

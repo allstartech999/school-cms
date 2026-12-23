@@ -39,6 +39,9 @@ export default function SvgCampusMapView({
   const pointersRef = useRef({});
   const dragRef = useRef(null);
   const pinchRef = useRef(null);
+  const viewRef = useRef(null);
+  const animFrameRef = useRef(null);
+  const lastCenteredKeyRef = useRef(null);
 
   const [projection, setProjection] = useState('2d'); // '2d' | 'iso'
   const [isoAngle, setIsoAngle] = useState(0); // 0, 90, 180, 270
@@ -46,6 +49,55 @@ export default function SvgCampusMapView({
   const [panning, setPanning] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [includeDetails, setIncludeDetails] = useState(true);
+
+  viewRef.current = view;
+
+  const stopAnimation = useCallback(() => {
+    if (animFrameRef.current) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+  }, []);
+
+  const animateViewTo = useCallback((target, duration = 450) => {
+    stopAnimation();
+    const from = viewRef.current || target;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+    const closeEnough =
+      Math.abs(from.x - target.x) < 0.5 &&
+      Math.abs(from.y - target.y) < 0.5 &&
+      Math.abs(from.w - target.w) < 0.5 &&
+      Math.abs(from.h - target.h) < 0.5;
+
+    if (prefersReduced || closeEnough || duration <= 0) {
+      setView(target);
+      return;
+    }
+
+    const startTime = performance.now();
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / duration);
+      const ease = 1 - Math.pow(1 - t, 3); // ease-out cubic
+      setView({
+        x: from.x + (target.x - from.x) * ease,
+        y: from.y + (target.y - from.y) * ease,
+        w: from.w + (target.w - from.w) * ease,
+        h: from.h + (target.h - from.h) * ease,
+      });
+      if (t < 1) {
+        animFrameRef.current = requestAnimationFrame(step);
+      } else {
+        animFrameRef.current = null;
+      }
+    };
+    animFrameRef.current = requestAnimationFrame(step);
+  }, [stopAnimation]);
+
+  useEffect(() => () => stopAnimation(), [stopAnimation]);
 
   const isoScene = useMemo(
     () => (projection === 'iso' ? buildIsoScene(plan, selectedId, isoAngle) : null),
@@ -74,11 +126,14 @@ export default function SvgCampusMapView({
 
   // Refit whenever switching plans, projection, or isometric angle
   useEffect(() => {
+    stopAnimation();
     if (projection === 'iso' && isoScene) {
       setView(isoScene.viewBox);
     } else {
       setView(getFitBox(plan?.items || []));
     }
+    // Skip immediate auto-center for the current selection right after switching plan/projection
+    lastCenteredKeyRef.current = selectedId ? `${plan?.id || ''}:${projection}:${isoAngle}:${selectedId}` : null;
   }, [plan?.id, projection, isoAngle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const zoomPct = Math.round((fitBox.w / (view.w || fitBox.w)) * 100);
@@ -100,6 +155,7 @@ export default function SvgCampusMapView({
   }, [view.w]);
 
   const zoomAt = useCallback((px, py, factor) => {
+    stopAnimation();
     setView((prev) => {
       const minW = SVG_MAP_BASE.w / 8;
       const maxW = Math.max(SVG_MAP_BASE.w * 1.5, fitBox.w * 1.5);
@@ -113,7 +169,7 @@ export default function SvgCampusMapView({
         h: nw * ratio,
       };
     });
-  }, [fitBox.w]);
+  }, [fitBox.w, stopAnimation]);
 
   const zoomCenter = useCallback((factor) => {
     zoomAt(view.x + view.w / 2, view.y + view.h / 2, factor);
@@ -121,11 +177,85 @@ export default function SvgCampusMapView({
 
   const fitView = useCallback(() => {
     if (projection === 'iso' && isoScene) {
-      setView(isoScene.viewBox);
+      animateViewTo(isoScene.viewBox, 380);
     } else {
-      setView(getFitBox(items));
+      animateViewTo(getFitBox(items), 380);
     }
-  }, [projection, isoScene, items]);
+  }, [projection, isoScene, items, animateViewTo]);
+
+  // Smoothly pan (and gently zoom if zoomed far out) to center the selected building
+  useEffect(() => {
+    if (!selectedId) {
+      lastCenteredKeyRef.current = null;
+      return;
+    }
+    const key = `${plan?.id || ''}:${projection}:${isoAngle}:${selectedId}`;
+    if (lastCenteredKeyRef.current === null) {
+      // Keep the full campus overview on initial mount
+      lastCenteredKeyRef.current = key;
+      return;
+    }
+    if (lastCenteredKeyRef.current === key) return;
+    lastCenteredKeyRef.current = key;
+
+    const current = viewRef.current || fitBox;
+    const ratio = (current.h && current.w) ? current.h / current.w : (fitBox.h / (fitBox.w || 1));
+
+    let cx = null;
+    let cy = null;
+    let itemW = 0;
+    let itemH = 0;
+
+    if (projection === 'iso') {
+      const svg = svgRef.current;
+      if (svg) {
+        const safeId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(selectedId)) : String(selectedId).replace(/"/g, '\\"');
+        const el = svg.querySelector(`[data-svg-item-id="${safeId}"]`);
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0 || rect.height > 0) {
+            const pCenter = svgPt(rect.left + rect.width / 2, rect.top + rect.height / 2);
+            const pTL = svgPt(rect.left, rect.top);
+            const pBR = svgPt(rect.right, rect.bottom);
+            cx = pCenter.x;
+            cy = pCenter.y;
+            itemW = Math.abs(pBR.x - pTL.x);
+            itemH = Math.abs(pBR.y - pTL.y);
+          }
+        }
+      }
+    } else {
+      const found = items.find((it) => it.id === selectedId);
+      if (found) {
+        cx = Number(found.x) + Number(found.w) / 2;
+        cy = Number(found.y) + Number(found.h) / 2;
+        itemW = Math.abs(Number(found.w) || 0);
+        itemH = Math.abs(Number(found.h) || 0);
+      }
+    }
+
+    if (cx == null || cy == null || Number.isNaN(cx) || Number.isNaN(cy)) return;
+
+    // Gentle zoom when currently showing almost the entire map; preserve zoom if already zoomed in
+    let targetW = current.w;
+    if (current.w > fitBox.w * 0.72) {
+      const comfortableSpan = Math.max(itemW * 2.4, (itemH / (ratio || 1)) * 2.4, fitBox.w * 0.58);
+      targetW = Math.min(current.w, comfortableSpan);
+    }
+    const minW = SVG_MAP_BASE.w / 8;
+    targetW = Math.max(minW, targetW);
+    const targetH = targetW * ratio;
+
+    animateViewTo(
+      {
+        x: cx - targetW / 2,
+        y: cy - targetH / 2,
+        w: targetW,
+        h: targetH,
+      },
+      460
+    );
+  }, [selectedId, plan?.id, projection, isoAngle, items, fitBox, svgPt, animateViewTo]);
 
   const zoomAtRef = useRef(zoomAt);
   zoomAtRef.current = zoomAt;
@@ -144,6 +274,7 @@ export default function SvgCampusMapView({
   }, [svgPt]);
 
   const handlePointerDown = (e) => {
+    stopAnimation();
     pointersRef.current[e.pointerId] = { x: e.clientX, y: e.clientY };
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const ids = Object.keys(pointersRef.current);

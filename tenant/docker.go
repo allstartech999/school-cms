@@ -37,6 +37,7 @@ type ContainerInfo struct {
 
 // ContainerRuntime abstracts container lifecycle management so Docker CLI or fakes can be plugged in.
 type ContainerRuntime interface {
+	Pull(image string) error
 	CreateAndStart(spec ContainerSpec) (ContainerInfo, error)
 	Start(name string) error
 	Stop(name string) error
@@ -115,6 +116,15 @@ func validateContainerName(name string) error {
 	return nil
 }
 
+// Pull fetches the latest image manifest from the registry before recreating a container.
+func (d *DockerCLIRuntime) Pull(image string) error {
+	if !validImageRefRe.MatchString(image) {
+		return fmt.Errorf("invalid container image %q", image)
+	}
+	_, err := d.run("pull", image)
+	return err
+}
+
 // CreateAndStart launches a dedicated school-cms container with isolated mounts and resource limits.
 func (d *DockerCLIRuntime) CreateAndStart(spec ContainerSpec) (ContainerInfo, error) {
 	if err := validateContainerName(spec.ContainerName); err != nil {
@@ -154,6 +164,7 @@ func (d *DockerCLIRuntime) CreateAndStart(spec ContainerSpec) (ContainerInfo, er
 
 	args = append(args,
 		"-e", "MULTI_TENANT_MODE=false",
+		"-e", "DISABLE_SELF_UPDATE=true",
 		"-e", "PORT="+strconv.Itoa(port),
 		"-e", "DB_TYPE=sqlite",
 		"-e", "DB_PATH=/app/data/school-cms.db",

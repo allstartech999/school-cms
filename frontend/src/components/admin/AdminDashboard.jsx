@@ -1741,6 +1741,7 @@ export default function AdminDashboard({
                   items: [
                     { id: 'users', label: 'ผู้ใช้งาน & สิทธิ์', icon: Users, badge: users.length, active: activeTab === 'users', onClick: () => navigateTo('users') },
                     { id: 'seo', label: 'การค้นหาและแชร์', icon: Globe, active: activeTab === 'settings' && settingsSection === 'seo', onClick: () => navigateTo('settings', 'seo') },
+                    { id: 'domain', label: 'โดเมนเว็บไซต์', icon: Globe, active: activeTab === 'settings' && settingsSection === 'domain', onClick: () => navigateTo('settings', 'domain') },
                     { id: 'backup', label: 'สำรองข้อมูล', icon: Database, active: activeTab === 'settings' && settingsSection === 'backup', onClick: () => navigateTo('settings', 'backup') },
                     { id: 'update', label: 'อัปเดตระบบ', icon: RefreshCw, dot: Boolean(updateInfo?.has_update), active: activeTab === 'settings' && settingsSection === 'update', onClick: () => navigateTo('settings', 'update') },
                     { id: 'agent_keys', label: 'เชื่อมต่อ AI (ขั้นสูง)', icon: Bot, badge: agentKeys.length, active: activeTab === 'agent_keys', onClick: () => navigateTo('agent_keys') },

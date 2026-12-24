@@ -498,6 +498,11 @@ func (m *Manager) UpgradeDedicated(slug string, opts PromoteOptions) (*TenantRec
 		memMB = m.cfg.DefaultMemoryLimitMB
 	}
 
+	// Pull before removing the running container so a failed pull never leaves the tenant down.
+	if err := m.cfg.Docker.Pull(image); err != nil {
+		return nil, fmt.Errorf("failed to pull image %q: %w", image, err)
+	}
+
 	containerName := rec.ContainerName
 	if containerName == "" {
 		containerName = "school-cms-" + key

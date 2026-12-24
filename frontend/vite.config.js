@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       host: true,
-      port: 3000,
+      port: 8082,
       allowedHosts: true,
       proxy: {
         '/api': {

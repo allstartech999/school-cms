@@ -17,6 +17,10 @@ const (
 
 	HostingModeShared    = "shared"
 	HostingModeDedicated = "dedicated"
+
+	CustomDomainNone     = "none"
+	CustomDomainPending  = "pending"
+	CustomDomainVerified = "verified"
 )
 
 var validSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$`)
@@ -41,9 +45,13 @@ type TenantRecord struct {
 	ID           uint      `gorm:"primaryKey" json:"id"`
 	Slug         string    `gorm:"size:64;uniqueIndex;not null" json:"slug"`
 	Name         string    `gorm:"size:255;not null" json:"name"`
-	Domain       string    `gorm:"size:255;uniqueIndex;not null" json:"domain"`
-	CustomDomain string    `gorm:"size:255;index" json:"custom_domain"`
-	Status        string    `gorm:"size:32;default:'active';index;not null" json:"status"`
+	Domain                 string     `gorm:"size:255;uniqueIndex;not null" json:"domain"`
+	CustomDomain           string     `gorm:"size:255;index" json:"custom_domain"`
+	PendingCustomDomain    string     `gorm:"size:255;index" json:"pending_custom_domain,omitempty"`
+	CustomDomainToken      string     `gorm:"size:64" json:"-"`
+	CustomDomainStatus     string     `gorm:"size:32;default:'none';not null" json:"custom_domain_status"`
+	CustomDomainVerifiedAt *time.Time `json:"custom_domain_verified_at,omitempty"`
+	Status                 string     `gorm:"size:32;default:'active';index;not null" json:"status"`
 	HostingMode   string    `gorm:"size:32;default:'shared';index;not null" json:"hosting_mode"`
 	ContainerName string    `gorm:"size:128" json:"container_name,omitempty"`
 	UpstreamURL   string    `gorm:"size:255" json:"upstream_url,omitempty"`
@@ -158,6 +166,15 @@ func (r *Registry) Create(rec *TenantRecord) error {
 	}
 	if rec.HostingMode == "" {
 		rec.HostingMode = HostingModeShared
+	}
+	if rec.CustomDomainStatus == "" {
+		if rec.CustomDomain != "" {
+			rec.CustomDomainStatus = CustomDomainVerified
+			now := time.Now()
+			rec.CustomDomainVerifiedAt = &now
+		} else {
+			rec.CustomDomainStatus = CustomDomainNone
+		}
 	}
 	if rec.DiskQuotaMB <= 0 {
 		rec.DiskQuotaMB = 1024

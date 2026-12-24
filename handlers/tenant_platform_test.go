@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -358,11 +359,18 @@ func TestPlatformTenantCRUD(t *testing.T) {
 }
 
 type fakeContainerRuntime struct {
+	pulled  []string
+	pullErr error
 	created []tenant.ContainerSpec
 	started []string
 	stopped []string
 	removed []string
 	status  map[string]string
+}
+
+func (f *fakeContainerRuntime) Pull(image string) error {
+	f.pulled = append(f.pulled, image)
+	return f.pullErr
 }
 
 func (f *fakeContainerRuntime) CreateAndStart(spec tenant.ContainerSpec) (tenant.ContainerInfo, error) {
@@ -691,5 +699,22 @@ func TestPromoteAndUpgradeDedicatedTenant(t *testing.T) {
 	}
 	if len(fake.removed) != 1 || len(fake.created) != 2 {
 		t.Fatalf("expected old container removed and new created, removed=%d created=%d", len(fake.removed), len(fake.created))
+	}
+	if len(fake.pulled) != 1 || fake.pulled[0] != "ghcr.io/allstartech999/school-cms:v1.5.0" {
+		t.Fatalf("expected image pulled before recreating container, pulled=%v", fake.pulled)
+	}
+
+	// 4. Failed pull during upgrade must not remove the running container
+	fake.pullErr = errors.New("registry unavailable")
+	reqUpgradeFail := authReq(http.MethodPost, "/api/v1/platform/tenants/growingschool/upgrade",
+		`{"image_tag":"ghcr.io/allstartech999/school-cms:v1.6.0"}`)
+	reqUpgradeFail.SetPathValue("slug", "growingschool")
+	wUpgradeFail := httptest.NewRecorder()
+	upgradeH(wUpgradeFail, reqUpgradeFail)
+	if wUpgradeFail.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500 when pull fails, got %d: %s", wUpgradeFail.Code, wUpgradeFail.Body.String())
+	}
+	if len(fake.removed) != 1 || len(fake.created) != 2 {
+		t.Fatalf("expected existing container untouched when pull fails, removed=%d created=%d", len(fake.removed), len(fake.created))
 	}
 }

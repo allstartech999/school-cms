@@ -511,6 +511,16 @@ func NewTenantUpdateHandler(mgr *tenant.Manager) http.HandlerFunc {
 				}
 			}
 			updates["custom_domain"] = cd
+			updates["pending_custom_domain"] = ""
+			updates["custom_domain_token"] = ""
+			if cd != "" {
+				now := time.Now().UTC()
+				updates["custom_domain_status"] = tenant.CustomDomainVerified
+				updates["custom_domain_verified_at"] = &now
+			} else {
+				updates["custom_domain_status"] = tenant.CustomDomainNone
+				updates["custom_domain_verified_at"] = nil
+			}
 		}
 
 		if len(updates) == 0 {

@@ -2,6 +2,7 @@ import React from 'react';
 import { Database, FileText, Globe, Key, KeyRound, Palette, Phone, RefreshCw, RotateCcw, Save } from 'lucide-react';
 import AdminImagePickerField from '../AdminImagePickerField';
 import AdminBackupCard from '../AdminBackupCard';
+import AdminCustomDomainCard from '../AdminCustomDomainCard';
 import AdminUpdateCard from '../AdminUpdateCard';
 import { THEME_PRESETS, applySchoolTheme } from '../../../utils/theme';
 import ColorPicker from '../ui/ColorPicker';
@@ -73,7 +74,7 @@ export default function SettingsTab({
   onResetSettings,
 }) {
           const effectiveSection =
-            !isAdmin && ['seo', 'backup', 'update'].includes(settingsSection)
+            !isAdmin && ['seo', 'domain', 'backup', 'update'].includes(settingsSection)
               ? 'identity'
               : settingsSection;
 
@@ -550,6 +551,15 @@ export default function SettingsTab({
                     <div className="text-center py-8 text-sm text-neutral-400">กำลังโหลด...</div>
                   )}
                 </div>
+              )}
+
+              {/* Section: Custom Domain (Admin Only) */}
+              {effectiveSection === 'domain' && isAdmin && (
+                <AdminCustomDomainCard
+                  token={token}
+                  showNotification={showNotification}
+                  confirm={confirm}
+                />
               )}
 
               {/* Section: Backup & Restore (Admin Only) */}

@@ -149,6 +149,10 @@ func main() {
 	mux.HandleFunc("GET /api/v1/admin/update/check", middleware.AdminAuth(handlers.CheckSystemUpdate))
 	mux.HandleFunc("GET /api/v1/admin/update/status", middleware.AdminAuth(handlers.GetSystemUpdateStatus))
 	mux.HandleFunc("POST /api/v1/admin/update/apply", middleware.AdminAuth(handlers.ApplySystemUpdate))
+	mux.HandleFunc("GET /api/v1/admin/custom-domain", middleware.AdminAuth(handlers.AdminGetCustomDomain))
+	mux.HandleFunc("POST /api/v1/admin/custom-domain/request", middleware.AdminAuth(handlers.AdminRequestCustomDomain))
+	mux.HandleFunc("POST /api/v1/admin/custom-domain/verify", middleware.AdminAuth(handlers.AdminVerifyCustomDomain))
+	mux.HandleFunc("DELETE /api/v1/admin/custom-domain", middleware.AdminAuth(handlers.AdminDeleteCustomDomain))
 	mux.HandleFunc("POST /api/v1/posts", middleware.AdminAuth(handlers.CreatePost))
 	mux.HandleFunc("PUT /api/v1/posts/{id}", middleware.AdminAuth(handlers.UpdatePost))
 	mux.HandleFunc("DELETE /api/v1/posts/{id}", middleware.AdminAuth(handlers.DeletePost))
@@ -271,6 +275,7 @@ func main() {
 	// Wrap router with optional multi-tenant resolver, SecurityHeaders, CORS and Logging middlewares
 	var rootHandler http.Handler = mux
 	if multiTenant {
+		handlers.SetCustomDomainTenantManager(tenantMgr)
 		rootMux := http.NewServeMux()
 		rootMux.HandleFunc("GET /api/v1/platform/health", handlers.NewPlatformHealthHandler(tenantMgr))
 		rootMux.HandleFunc("GET /api/v1/platform/caddy-ask", handlers.NewCaddyAskHandler(tenantMgr))
@@ -283,6 +288,10 @@ func main() {
 		rootMux.HandleFunc("DELETE /api/v1/platform/tenants/{slug}", handlers.NewTenantDeleteHandler(tenantMgr))
 		rootMux.HandleFunc("POST /api/v1/platform/tenants/{slug}/promote", handlers.NewTenantPromoteHandler(tenantMgr))
 		rootMux.HandleFunc("POST /api/v1/platform/tenants/{slug}/upgrade", handlers.NewTenantUpgradeHandler(tenantMgr))
+		rootMux.HandleFunc("GET /api/v1/platform/tenants/{slug}/custom-domain", handlers.NewTenantCustomDomainGetHandler(tenantMgr))
+		rootMux.HandleFunc("POST /api/v1/platform/tenants/{slug}/custom-domain/request", handlers.NewTenantCustomDomainRequestHandler(tenantMgr))
+		rootMux.HandleFunc("POST /api/v1/platform/tenants/{slug}/custom-domain/verify", handlers.NewTenantCustomDomainVerifyHandler(tenantMgr))
+		rootMux.HandleFunc("DELETE /api/v1/platform/tenants/{slug}/custom-domain", handlers.NewTenantCustomDomainDeleteHandler(tenantMgr))
 		rootMux.HandleFunc("GET /api/v1/platform/tenants/{slug}/export", handlers.NewTenantExportHandler(tenantMgr))
 		rootMux.Handle("/", middleware.TenantResolver(tenantMgr)(mux))
 		rootHandler = rootMux

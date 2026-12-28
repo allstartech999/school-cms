@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Plus,
   Sparkles,
@@ -22,7 +22,6 @@ import {
   Eye,
   Code2,
   Blocks,
-  Columns3,
   ExternalLink,
   X,
   AlertCircle,
@@ -48,6 +47,11 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { uploadMedia } from '../../api';
+import {
+  broadcastPreviewUpdate,
+  createPreviewChannelId,
+  subscribePreviewChannel,
+} from '../../utils/livePreview';
 import BlockRenderer from '../BlockRenderer';
 import AdminImagePickerField from './AdminImagePickerField';
 import VisualContentEditor from './VisualContentEditor';
@@ -614,8 +618,10 @@ export default function VisualBlockEditor({
   showNotification,
   onNavigateSchoolData,
   linkTargets = [],
+  previewTitle = '',
+  previewKind = 'page',
 }) {
-  const [mode, setMode] = useState('split'); // 'split' | 'visual' | 'preview' | 'json'
+  const [mode, setMode] = useState('visual'); // 'visual' | 'preview' | 'json'
   const [blocks, setBlocks] = useState(() => safeParseBlocks(value));
   const [lastSynced, setLastSynced] = useState(value);
   const [expandedIndex, setExpandedIndex] = useState(0);
@@ -626,6 +632,61 @@ export default function VisualBlockEditor({
   const [dragIdx, setDragIdx] = useState(null);
   const [dragOverIdx, setDragOverIdx] = useState(null);
   const [previewDevice, setPreviewDevice] = useState('desktop'); // 'desktop' | 'tablet' | 'mobile'
+  const [previewTabConnected, setPreviewTabConnected] = useState(false);
+  const previewChannelIdRef = useRef(null);
+  if (!previewChannelIdRef.current) {
+    previewChannelIdRef.current = createPreviewChannelId();
+  }
+  const latestPreviewPayloadRef = useRef({
+    blocks: [],
+    title: previewTitle,
+    kind: previewKind,
+    siteSettings,
+  });
+  latestPreviewPayloadRef.current = {
+    blocks,
+    title: previewTitle,
+    kind: previewKind,
+    siteSettings,
+  };
+
+  useEffect(() => {
+    const channelId = previewChannelIdRef.current;
+    return subscribePreviewChannel(channelId, {
+      onRequestSnapshot: () => {
+        setPreviewTabConnected(true);
+        broadcastPreviewUpdate(channelId, latestPreviewPayloadRef.current);
+      },
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!previewTabConnected) return;
+    broadcastPreviewUpdate(previewChannelIdRef.current, {
+      blocks,
+      title: previewTitle,
+      kind: previewKind,
+      siteSettings,
+    });
+  }, [blocks, previewTitle, previewKind, siteSettings, previewTabConnected]);
+
+  const handleOpenLivePreviewTab = () => {
+    const channelId = previewChannelIdRef.current;
+    broadcastPreviewUpdate(channelId, {
+      blocks,
+      title: previewTitle,
+      kind: previewKind,
+      siteSettings,
+    });
+    setPreviewTabConnected(true);
+    const url = `/preview/page?channel=${encodeURIComponent(channelId)}`;
+    const win = window.open(url, `school_cms_live_preview_${channelId}`);
+    if (win) {
+      win.focus();
+    } else {
+      showNotification?.('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาตป๊อปอัปสำหรับเว็บไซต์นี้', 'error');
+    }
+  };
   const [jsonText, setJsonText] = useState(() => {
     const parsed = safeParseBlocks(value);
     return JSON.stringify(parsed, null, 2);
@@ -3972,7 +4033,7 @@ export default function VisualBlockEditor({
     </div>
   );
 
-  const renderLivePreview = (compact = false) => {
+  const renderLivePreview = () => {
     const deviceWidthCls =
       previewDevice === 'mobile'
         ? 'max-w-[390px] mx-auto border border-neutral-200 rounded-2xl shadow-md overflow-hidden bg-white'
@@ -3981,11 +4042,7 @@ export default function VisualBlockEditor({
         : 'w-full';
 
     return (
-      <div
-        className={`bg-neutral-50/40 overflow-y-auto ${
-          compact ? 'max-h-[62vh] p-3 sm:p-4' : 'min-h-[360px] max-h-[68vh] p-4 sm:p-6'
-        }`}
-      >
+      <div className="bg-neutral-50/40 overflow-y-auto min-h-[360px] max-h-[68vh] p-4 sm:p-6">
         <div className={deviceWidthCls}>
           {blocks.length === 0 ? (
             <div className="text-center py-16 text-xs text-neutral-400 bg-white">
@@ -3993,38 +4050,11 @@ export default function VisualBlockEditor({
             </div>
           ) : (
             <div className="space-y-4 bg-white">
-              {blocks.map((block, idx) => {
-                const def = BLOCK_MAP[block.type];
-                const isSelected = expandedIndex === idx && mode === 'split';
-                return (
-                  <div
-                    key={idx}
-                    onClick={() => {
-                      if (mode === 'split') setExpandedIndex(idx);
-                    }}
-                    className={`relative rounded-2xl transition ${
-                      mode === 'split'
-                        ? isSelected
-                          ? 'ring-2 ring-emerald-500 ring-offset-2 cursor-pointer'
-                          : 'hover:ring-2 hover:ring-emerald-200 hover:ring-offset-1 cursor-pointer'
-                        : ''
-                    }`}
-                  >
-                    {mode === 'split' && (
-                      <div
-                        className={`absolute top-2 left-2 z-20 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-xs pointer-events-none ${
-                          isSelected
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-neutral-900/70 text-white/95'
-                        }`}
-                      >
-                        #{idx + 1} {def?.label || block.type}
-                      </div>
-                    )}
-                    <BlockRenderer blocks={[block]} siteSettings={siteSettings} />
-                  </div>
-                );
-              })}
+              {blocks.map((block, idx) => (
+                <div key={idx} className="relative rounded-2xl">
+                  <BlockRenderer blocks={[block]} siteSettings={siteSettings} />
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -4040,7 +4070,7 @@ export default function VisualBlockEditor({
           <button
             type="button"
             onClick={() => {
-              if (mode !== 'split' && mode !== 'visual') setMode('split');
+              if (mode !== 'visual') setMode('visual');
               setInsertAtIndex(null);
               setInserterOpen((prev) => !prev);
             }}
@@ -4069,7 +4099,7 @@ export default function VisualBlockEditor({
             <Redo2 className="w-3.5 h-3.5" />
           </button>
 
-          {(mode === 'split' || mode === 'preview') && (
+          {mode === 'preview' && (
             <div className="flex items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 ml-1">
               {[
                 { key: 'desktop', icon: Monitor, title: 'คอมพิวเตอร์ (Desktop)' },
@@ -4097,61 +4127,64 @@ export default function VisualBlockEditor({
           )}
         </div>
 
-        {/* Mode Switcher */}
-        <div className="flex flex-wrap items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-[11px]">
+        {/* Mode Switcher + Live Preview Tab Button */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-xs">
+            <button
+              type="button"
+              onClick={() => setMode('visual')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+                mode === 'visual'
+                  ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              <Blocks className="w-3.5 h-3.5" />
+              <span>แก้ไข</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('preview')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+                mode === 'preview'
+                  ? 'bg-white text-emerald-700 shadow-2xs font-semibold'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>ดูตัวอย่าง</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('json')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+                mode === 'json'
+                  ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              <Code2 className="w-3.5 h-3.5" />
+              <span>ขั้นสูง (โค้ด)</span>
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => setMode('split')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-              mode === 'split'
-                ? 'bg-white text-emerald-700 shadow-2xs font-semibold'
-                : 'text-neutral-500 hover:text-neutral-900'
-            }`}
+            onClick={handleOpenLivePreviewTab}
+            title="เปิดหน้าตัวอย่างในแท็บใหม่ และอัปเดตทันทีเมื่อแก้ไข"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer"
           >
-            <Columns3 className="w-3 h-3" />
-            <span>แก้ไขพร้อมตัวอย่าง</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('visual')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-              mode === 'visual'
-                ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
-                : 'text-neutral-500 hover:text-neutral-900'
-            }`}
-          >
-            <Blocks className="w-3 h-3" />
-            <span>รายการบล็อก</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('preview')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-              mode === 'preview'
-                ? 'bg-white text-emerald-700 shadow-2xs font-semibold'
-                : 'text-neutral-500 hover:text-neutral-900'
-            }`}
-          >
-            <Eye className="w-3 h-3" />
-            <span>ดูตัวอย่างเต็มจอ</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('json')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-              mode === 'json'
-                ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
-                : 'text-neutral-500 hover:text-neutral-900'
-            }`}
-          >
-            <Code2 className="w-3 h-3" />
-            <span>ขั้นสูง (โค้ด)</span>
+            {previewTabConnected && (
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+            )}
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>เปิดตัวอย่างแท็บใหม่</span>
           </button>
         </div>
       </div>
 
       {/* Block Inserter Panel */}
-      {(mode === 'split' || mode === 'visual') && inserterOpen && (
+      {mode === 'visual' && inserterOpen && (
         <div className="p-3 bg-white border-b border-neutral-200 space-y-3 animate-in fade-in duration-100">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-neutral-800">
@@ -4205,30 +4238,11 @@ export default function VisualBlockEditor({
         </div>
       )}
 
-      {/* Split Live WYSIWYG View (Default) */}
-      {mode === 'split' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200">
-          <div className="lg:col-span-5 bg-neutral-50/70">
-            <div className="px-3 py-1.5 bg-neutral-100/80 border-b border-neutral-200 text-[10px] font-bold text-neutral-500 uppercase tracking-wide">
-              แก้ไขบล็อก (ซ้าย) — คลิกบล็อกด้านขวาเพื่อเลือกได้
-            </div>
-            {renderBlockList()}
-          </div>
-          <div className="lg:col-span-7 bg-white">
-            <div className="px-3 py-1.5 bg-emerald-50/70 border-b border-emerald-100 text-[10px] font-bold text-emerald-700 uppercase tracking-wide flex items-center justify-between">
-              <span>Live Preview (แสดงผลจริงตามหน้าเว็บ)</span>
-              <span className="font-normal normal-case text-emerald-600">อัปเดตทันทีเมื่อแก้ไข</span>
-            </div>
-            {renderLivePreview(true)}
-          </div>
-        </div>
-      )}
-
       {/* Visual Blocks List Only */}
       {mode === 'visual' && renderBlockList()}
 
       {/* Full Live Preview */}
-      {mode === 'preview' && renderLivePreview(false)}
+      {mode === 'preview' && renderLivePreview()}
 
       {/* JSON Mode */}
       {mode === 'json' && (

@@ -40,6 +40,7 @@ import PostShareButtons from './components/PostShareButtons';
 import OptimizedImage from './components/OptimizedImage';
 import AdminDashboard from './components/admin/AdminDashboard';
 import AdminLogin from './components/admin/AdminLogin';
+import PageLivePreview from './components/admin/PageLivePreview';
 import { useAdaptive } from './context/AdaptiveContext';
 import AdaptiveBottomNav from './components/adaptive/AdaptiveBottomNav';
 import AdaptiveModeSwitcher from './components/adaptive/AdaptiveModeSwitcher';
@@ -440,6 +441,13 @@ export default function App() {
 
       if (pathname === '/personnel' || pathname === '/faculty' || hash === 'personnel' || hash === 'faculty') {
         loadDynamicPage('personnel');
+        return;
+      }
+
+      if (pathname === '/preview/page' || pathname.startsWith('/preview/')) {
+        setCurrentPage('live-preview');
+        setActiveDynamicPage(null);
+        setReadingPost(null);
         return;
       }
 
@@ -865,6 +873,10 @@ export default function App() {
         onSetupComplete={handleSetupComplete}
       />
     );
+  }
+
+  if (currentPage === 'live-preview') {
+    return <PageLivePreview siteSettings={siteSettings} />;
   }
 
   if (currentPage === 'admin') {

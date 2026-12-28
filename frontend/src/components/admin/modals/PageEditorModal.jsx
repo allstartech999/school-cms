@@ -276,6 +276,8 @@ export default function PageEditorModal({
                   onMediaUploaded={handleMediaUploadedFromField}
                   showNotification={showNotification}
                   linkTargets={editorLinkTargets}
+                  previewTitle={pageFormData.title || ''}
+                  previewKind="page"
                   onNavigateSchoolData={(targetSection) => {
                     setPageModalOpen(false);
                     setSchoolDataSection(targetSection || 'profile');

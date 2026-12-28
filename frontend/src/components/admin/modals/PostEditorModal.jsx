@@ -182,6 +182,8 @@ export default function PostEditorModal({
               onMediaUploaded={handleMediaUploadedFromField}
               showNotification={showNotification}
               linkTargets={editorLinkTargets}
+              previewTitle={postFormData.title || ''}
+              previewKind="post"
               onNavigateSchoolData={(targetSection) => {
                 setPostModalOpen(false);
                 setSchoolDataSection(targetSection || 'profile');

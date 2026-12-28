@@ -760,6 +760,16 @@ export default function App() {
     if (ogUrlEl) ogUrlEl.setAttribute('content', canonical);
   }, [siteSettings, stats, readingPost, activeDynamicPage, currentPage]);
 
+  // Lock background page scroll while Post Reader Modal is open (prevents mobile address-bar jitter)
+  useEffect(() => {
+    if (!readingPost && !loadingPost) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [readingPost, loadingPost]);
+
   // Keyboard shortcut: ESC to close reading modal
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -2449,35 +2459,44 @@ export default function App() {
       {/* 6. Post Reader Modal (Adaptive: Full-width Bottom Sheet on Mobile, Centered Modal on Desktop) */}
       {(readingPost || loadingPost) && (
         <div 
-          className={`fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex overflow-y-auto ${
+          className={`fixed inset-0 h-[100dvh] z-[80] bg-black/60 backdrop-blur-xs flex overflow-hidden overscroll-none ${
             isMobile && !isForcedDesktop
-              ? 'items-end justify-center p-0'
+              ? 'items-end justify-center pt-[max(0.75rem,env(safe-area-inset-top))] px-0 pb-0'
               : 'items-center justify-center p-3 sm:p-6 md:p-8'
           }`}
           onClick={handleClosePost}
         >
           <div 
-            className={`bg-white shadow-2xl border border-neutral-200 relative animate-in fade-in duration-200 overflow-y-auto ${
+            className={`bg-white shadow-2xl border border-neutral-200 relative animate-in fade-in duration-200 flex flex-col overflow-hidden ${
               isMobile && !isForcedDesktop
-                ? 'w-full rounded-t-3xl rounded-b-none max-h-[92vh] pb-8'
-                : 'rounded-3xl max-w-2xl md:max-w-3xl w-full max-h-[90vh] my-auto'
+                ? 'w-full rounded-t-3xl rounded-b-none max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top)))]'
+                : 'rounded-3xl max-w-2xl md:max-w-3xl w-full max-h-[90dvh] my-auto'
             }`}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Mobile Sheet Drag Indicator */}
-            {isMobile && !isForcedDesktop && (
-              <div className="sticky top-0 bg-white/95 backdrop-blur-md pt-3 pb-2 z-20 flex justify-center border-b border-neutral-100">
+            {/* Mobile Sheet Header (non-scrolling so drag indicator & close button stay below address bar) */}
+            {isMobile && !isForcedDesktop ? (
+              <div className="shrink-0 relative bg-white/95 backdrop-blur-md px-4 pt-3 pb-2.5 z-20 flex items-center justify-center border-b border-neutral-100">
                 <div className="w-12 h-1.5 rounded-full bg-neutral-300" />
+                <button 
+                  onClick={handleClosePost}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-neutral-900/75 hover:bg-neutral-900 text-white flex items-center justify-center shadow-sm transition cursor-pointer"
+                  aria-label="Close modal"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
+            ) : (
+              <button 
+                onClick={handleClosePost}
+                className="absolute top-4 right-4 z-20 w-9 h-9 rounded-full bg-neutral-900/70 hover:bg-neutral-900 text-white flex items-center justify-center backdrop-blur-sm shadow-md transition cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
             )}
 
-            <button 
-              onClick={handleClosePost}
-              className="absolute top-4 right-4 z-20 w-9 h-9 rounded-full bg-neutral-900/70 hover:bg-neutral-900 text-white flex items-center justify-center backdrop-blur-sm shadow-md transition cursor-pointer"
-              aria-label="Close modal"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain ${isMobile && !isForcedDesktop ? 'pb-[max(2rem,env(safe-area-inset-bottom))]' : ''}`}>
 
             {loadingPost && (!readingPost || !readingPost.content) ? (
               <PostDetailSkeleton />
@@ -2503,7 +2522,7 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="p-6 sm:p-10 md:p-12 space-y-6 sm:space-y-8">
+                <div className="p-6 sm:p-10 md:p-12 space-y-6 sm:space-y-8 min-w-0 max-w-full wrap-anywhere">
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
                       <span className="text-neutral-900 font-semibold bg-neutral-100 px-3 py-1 rounded-full border border-neutral-200/60">
@@ -2550,6 +2569,7 @@ export default function App() {
                 </div>
               </>
             ) : null}
+            </div>
           </div>
         </div>
       )}

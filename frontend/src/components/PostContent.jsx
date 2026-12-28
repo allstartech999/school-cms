@@ -174,8 +174,8 @@ export default function PostContent({ content }) {
               target="_blank" 
               rel="noopener noreferrer" 
               className={isPdf
-                ? "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-medium transition border border-red-200/60 text-xs sm:text-sm mx-1 align-baseline shadow-2xs"
-                : "text-emerald-700 hover:text-emerald-800 underline font-medium inline-flex items-center gap-1 transition"
+                ? "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-medium transition border border-red-200/60 text-xs sm:text-sm mx-1 align-baseline shadow-2xs max-w-full wrap-anywhere"
+                : "text-emerald-700 hover:text-emerald-800 underline font-medium inline-flex items-center gap-1 transition max-w-full wrap-anywhere"
               }
             >
               {isPdf && <FileText className="w-3.5 h-3.5 text-red-600 shrink-0" />}
@@ -188,21 +188,21 @@ export default function PostContent({ content }) {
         const boldText = tokenStr.slice(2, -2);
         tokens.push(
           <strong key={`bold-${keyIdx++}`} className="font-semibold text-neutral-900">
-            {boldText}
+            {renderInline(boldText)}
           </strong>
         );
       } else if (tokenStr.startsWith('~~')) {
         const strikeText = tokenStr.slice(2, -2);
         tokens.push(
           <del key={`strike-${keyIdx++}`} className="line-through text-neutral-500">
-            {strikeText}
+            {renderInline(strikeText)}
           </del>
         );
       } else if (tokenStr.startsWith('*')) {
         const italicText = tokenStr.slice(1, -1);
         tokens.push(
           <em key={`italic-${keyIdx++}`} className="italic text-neutral-800">
-            {italicText}
+            {renderInline(italicText)}
           </em>
         );
       }
@@ -212,7 +212,7 @@ export default function PostContent({ content }) {
   };
 
   return (
-    <div className="space-y-5 text-neutral-700 text-sm sm:text-base leading-relaxed sm:leading-loose">
+    <div className="min-w-0 max-w-full space-y-5 text-neutral-700 text-sm sm:text-base leading-relaxed sm:leading-loose wrap-anywhere">
       {blocks.map((block, idx) => {
         // Image Gallery (1 or multiple consecutive images)
         if (block.type === 'gallery') {

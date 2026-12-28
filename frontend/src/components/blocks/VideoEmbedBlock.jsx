@@ -1,5 +1,5 @@
-import React from 'react';
-import { Video } from 'lucide-react';
+import React, { useState } from 'react';
+import { Video, Pencil, Check, X, Trash2 } from 'lucide-react';
 import InlineText from '../admin/inline/InlineText';
 
 function getEmbedInfo(url = '') {
@@ -47,8 +47,25 @@ export default function VideoEmbedBlock({
   editable = false,
   onPatchProps,
 }) {
+  const [editingUrl, setEditingUrl] = useState(false);
+  const [draftUrl, setDraftUrl] = useState('');
+
   const embed = getEmbedInfo(url);
   const ratioCls = aspectRatio === '4/3' ? 'aspect-4/3' : 'aspect-video';
+
+  const openEditor = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    setDraftUrl(url || '');
+    setEditingUrl(true);
+  };
+
+  const handleSave = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    onPatchProps?.({ url: draftUrl.trim() });
+    setEditingUrl(false);
+  };
 
   return (
     <section className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
@@ -77,9 +94,76 @@ export default function VideoEmbedBlock({
         </div>
       )}
 
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-        {embed.kind === 'iframe' ? (
-          <div className={`w-full ${ratioCls} bg-slate-950`}>
+      <div className="relative bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+        {editable && editingUrl ? (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full ${ratioCls} bg-white flex flex-col items-center justify-center p-6 sm:p-8 gap-4`}
+          >
+            <div className="w-full max-w-lg space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
+                  <Video className="w-4 h-4 text-emerald-600" />
+                  <span>ตั้งค่าลิงก์วิดีโอ</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingUrl(false);
+                  }}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  title="ปิด"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  ลิงก์ YouTube, Facebook, Vimeo หรือไฟล์ .mp4 / .webm
+                </label>
+                <input
+                  type="text"
+                  value={draftUrl}
+                  onChange={(e) => setDraftUrl(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSave(e);
+                    if (e.key === 'Escape') setEditingUrl(false);
+                  }}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  autoFocus
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none font-mono"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition cursor-pointer"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>ใช้วิดีโอนี้</span>
+                </button>
+                {url && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPatchProps?.({ url: '' });
+                      setDraftUrl('');
+                      setEditingUrl(false);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-red-600 hover:bg-red-50 text-sm font-medium transition cursor-pointer ml-auto"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>ลบวิดีโอ</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : embed.kind === 'iframe' ? (
+          <div className={`relative w-full ${ratioCls} bg-slate-950`}>
             <iframe
               src={embed.src}
               title={title || 'Embedded video'}
@@ -87,19 +171,56 @@ export default function VideoEmbedBlock({
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
+            {editable && (
+              <button
+                type="button"
+                onClick={openEditor}
+                className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 hover:bg-emerald-50 text-slate-800 hover:text-emerald-700 border border-slate-200 shadow-sm text-xs font-semibold transition cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>เปลี่ยนลิงก์วิดีโอ</span>
+              </button>
+            )}
           </div>
         ) : embed.kind === 'video' ? (
-          <div className={`w-full ${ratioCls} bg-slate-950`}>
+          <div className={`relative w-full ${ratioCls} bg-slate-950`}>
             <video src={embed.src} controls className="w-full h-full object-contain" />
+            {editable && (
+              <button
+                type="button"
+                onClick={openEditor}
+                className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 hover:bg-emerald-50 text-slate-800 hover:text-emerald-700 border border-slate-200 shadow-sm text-xs font-semibold transition cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>เปลี่ยนลิงก์วิดีโอ</span>
+              </button>
+            )}
           </div>
         ) : (
-          <div className={`w-full ${ratioCls} bg-slate-100 flex flex-col items-center justify-center text-slate-400 p-6 text-center`}>
-            <Video className="w-10 h-10 mb-2 opacity-60" />
-            <p className="text-xs sm:text-sm font-medium">
+          <div
+            onClick={editable ? openEditor : undefined}
+            className={`w-full ${ratioCls} bg-slate-50 flex flex-col items-center justify-center text-slate-500 p-6 text-center gap-3 ${
+              editable
+                ? 'border-2 border-dashed border-slate-300 cursor-pointer hover:border-emerald-400 hover:bg-emerald-50/30 transition'
+                : ''
+            }`}
+          >
+            <Video className="w-10 h-10 opacity-60 text-emerald-600" />
+            <p className="text-sm font-medium max-w-md">
               {embed.kind === 'empty'
-                ? 'วางลิงก์ YouTube, Facebook, Vimeo หรือไฟล์ .mp4 ในแถบตั้งค่าด้านขวา'
+                ? 'ยังไม่ได้กำหนดลิงก์วิดีโอ (รองรับ YouTube, Facebook, Vimeo หรือไฟล์ .mp4)'
                 : 'รูปแบบลิงก์วิดีโอยังไม่รองรับการฝังอัตโนมัติ'}
             </p>
+            {editable && (
+              <button
+                type="button"
+                onClick={openEditor}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer shadow-2xs"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>ใส่ลิงก์วิดีโอ</span>
+              </button>
+            )}
           </div>
         )}
         {(caption || editable) && (

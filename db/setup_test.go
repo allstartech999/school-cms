@@ -1,6 +1,7 @@
 package db
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"school-cms/auth"
@@ -150,4 +151,65 @@ func TestEnsurePersistentJWTSecret(t *testing.T) {
 	if got := string(auth.GetJWTSecret()); got != "env-override-secret-key-at-least-32-bytes" {
 		t.Errorf("expected env JWT_SECRET to take precedence, got %q", got)
 	}
+}
+
+func assertContactPageUsesContactCardBlock(t *testing.T, label string, page models.Page) {
+	t.Helper()
+	if page.LayoutType != "blocks" {
+		t.Fatalf("%s: expected contact page layout_type 'blocks', got %q", label, page.LayoutType)
+	}
+	var blocks []struct {
+		ID    string                 `json:"id"`
+		Type  string                 `json:"type"`
+		Props map[string]interface{} `json:"props"`
+	}
+	if err := json.Unmarshal([]byte(page.LayoutData), &blocks); err != nil {
+		t.Fatalf("%s: contact page layout_data is not valid JSON: %v (raw=%q)", label, err, page.LayoutData)
+	}
+	if len(blocks) == 0 {
+		t.Fatalf("%s: expected contact page to have at least one block", label)
+	}
+	found := false
+	for _, b := range blocks {
+		if b.Type == "contact_card" {
+			if b.ID == "" {
+				t.Errorf("%s: contact_card block missing id", label)
+			}
+			if b.Props == nil {
+				t.Errorf("%s: contact_card block missing props object", label)
+			}
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("%s: expected contact page to contain a 'contact_card' block, got %+v", label, blocks)
+	}
+}
+
+func TestDefaultContactPageSeededAsContactCardBlock(t *testing.T) {
+	// 1. Fresh DB seed path (db.go)
+	freshDB, err := OpenSQLiteDB(filepath.Join(t.TempDir(), "seed-initial.db"))
+	if err != nil {
+		t.Fatalf("OpenSQLiteDB failed: %v", err)
+	}
+	seedInitialData(freshDB)
+	var initialContact models.Page
+	if err := freshDB.Where("slug = ?", "contact").First(&initialContact).Error; err != nil {
+		t.Fatalf("seedInitialData: missing contact page: %v", err)
+	}
+	assertContactPageUsesContactCardBlock(t, "seedInitialData", initialContact)
+
+	// 2. Setup Wizard / new school seed path (setup.go)
+	setupDB, err := OpenSQLiteDB(filepath.Join(t.TempDir(), "seed-setup.db"))
+	if err != nil {
+		t.Fatalf("OpenSQLiteDB failed: %v", err)
+	}
+	if err := SeedSampleContentForSchool(setupDB, "โรงเรียนทดสอบ"); err != nil {
+		t.Fatalf("SeedSampleContentForSchool failed: %v", err)
+	}
+	var setupContact models.Page
+	if err := setupDB.Where("slug = ?", "contact").First(&setupContact).Error; err != nil {
+		t.Fatalf("SeedSampleContentForSchool: missing contact page: %v", err)
+	}
+	assertContactPageUsesContactCardBlock(t, "SeedSampleContentForSchool", setupContact)
 }

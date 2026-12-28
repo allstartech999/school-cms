@@ -141,6 +141,8 @@ func cleanupLegacySecuritySettings(database *gorm.DB) {
 	database.Where("key IN ?", []string{"admin_password", "admin_password_changed"}).Delete(&models.Setting{})
 }
 
+const defaultContactLayoutData = `[{"id":"contact-card-default","type":"contact_card","props":{"title":"ติดต่อโรงเรียน","subtitle":"","address":"","phone":"","email":"","officeHours":"","mapEmbedUrl":"","externalMapUrl":""}}]`
+
 func seedInitialData(database *gorm.DB) {
 	// If initial database seed was already executed once, do not re-seed deleted data
 	var seedFlag models.Setting
@@ -207,10 +209,12 @@ func seedInitialData(database *gorm.DB) {
 				Status:  "published",
 			},
 			{
-				Title:   "ติดต่อเรา",
-				Slug:    "contact",
-				Content: "ที่อยู่ เบอร์โทรศัพท์ อีเมล และเวลาทำการของสถานศึกษา (สามารถแก้ไขได้จากหน้าตั้งค่าระบบ)",
-				Status:  "published",
+				Title:      "ติดต่อเรา",
+				Slug:       "contact",
+				LayoutType: "blocks",
+				LayoutData: defaultContactLayoutData,
+				Content:    "ที่อยู่ เบอร์โทรศัพท์ อีเมล และเวลาทำการของสถานศึกษา (สามารถแก้ไขได้จากหน้าตั้งค่าระบบ)",
+				Status:     "published",
 			},
 		}
 		database.Create(&initialPages)

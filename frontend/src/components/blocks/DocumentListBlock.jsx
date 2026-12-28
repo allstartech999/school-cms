@@ -1,5 +1,5 @@
-import React from 'react';
-import { FileText, Download, ExternalLink, Calendar, Folder } from 'lucide-react';
+import React, { useState } from 'react';
+import { FileText, Download, ExternalLink, Calendar, Folder, Link2, Pencil, Check, X } from 'lucide-react';
 import InlineText from '../admin/inline/InlineText';
 import { InlineItemToolbar, InlineAddButton, moveArrayItem } from '../admin/inline/InlineListControls';
 
@@ -17,6 +17,9 @@ export default function DocumentListBlock({
   editable = false,
   onPatchProps,
 }) {
+  const [editingUrlIdx, setEditingUrlIdx] = useState(null);
+  const [draftUrl, setDraftUrl] = useState('');
+
   const safeItems = Array.isArray(items) ? items : [];
   if (!editable && safeItems.length === 0) return null;
 
@@ -24,6 +27,21 @@ export default function DocumentListBlock({
     onPatchProps?.({
       items: safeItems.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
     });
+  };
+
+  const openUrlEditor = (idx, currentUrl = '', e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    setEditingUrlIdx(idx);
+    setDraftUrl(currentUrl || '');
+  };
+
+  const saveUrl = (idx, e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    updateItem(idx, { url: draftUrl.trim() });
+    setEditingUrlIdx(null);
+    setDraftUrl('');
   };
 
   return (
@@ -143,8 +161,55 @@ export default function DocumentListBlock({
                 </div>
               </div>
 
-              {href && href !== '#' && (
-                <div className="flex items-center gap-2 shrink-0">
+              {editable && editingUrlIdx === idx ? (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 w-full sm:w-auto"
+                >
+                  <input
+                    type="text"
+                    value={draftUrl}
+                    onChange={(e) => setDraftUrl(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') saveUrl(idx, e);
+                      if (e.key === 'Escape') setEditingUrlIdx(null);
+                    }}
+                    placeholder="วาง URL ไฟล์ เช่น https://... หรือ /uploads/..."
+                    autoFocus
+                    className="flex-1 sm:w-64 px-3 py-1.5 text-sm rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={(e) => saveUrl(idx, e)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>บันทึก</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingUrlIdx(null);
+                    }}
+                    className="p-1.5 rounded-xl text-slate-500 hover:bg-slate-100 cursor-pointer"
+                    title="ยกเลิก"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : href && href !== '#' ? (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {editable && (
+                    <button
+                      type="button"
+                      onClick={(e) => openUrlEditor(idx, doc.url, e)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 text-xs font-semibold transition cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>แก้ลิงก์</span>
+                    </button>
+                  )}
                   <a
                     href={href}
                     target="_blank"
@@ -165,6 +230,17 @@ export default function DocumentListBlock({
                     <span>ดาวน์โหลด</span>
                   </a>
                 </div>
+              ) : (
+                editable && (
+                  <button
+                    type="button"
+                    onClick={(e) => openUrlEditor(idx, doc.url, e)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/50 hover:bg-emerald-50 text-emerald-700 text-xs font-semibold transition cursor-pointer shrink-0"
+                  >
+                    <Link2 className="w-3.5 h-3.5" />
+                    <span>ใส่ลิงก์เอกสาร</span>
+                  </button>
+                )
               )}
             </div>
           );

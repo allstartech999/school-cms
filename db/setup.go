@@ -264,10 +264,12 @@ func SeedSampleContentForSchool(database *gorm.DB, schoolName string) error {
 				Status:  "published",
 			},
 			{
-				Title:   "ติดต่อเรา",
-				Slug:    "contact",
-				Content: fmt.Sprintf("ที่อยู่ เบอร์โทรศัพท์ อีเมล และเวลาทำการของ%s (สามารถแก้ไขได้จากหน้าตั้งค่าระบบ)", name),
-				Status:  "published",
+				Title:      "ติดต่อเรา",
+				Slug:       "contact",
+				LayoutType: "blocks",
+				LayoutData: defaultContactLayoutData,
+				Content:    fmt.Sprintf("ที่อยู่ เบอร์โทรศัพท์ อีเมล และเวลาทำการของ%s (สามารถแก้ไขได้จากหน้าตั้งค่าระบบ)", name),
+				Status:     "published",
 			},
 		}
 		if err := database.Create(&initialPages).Error; err != nil {

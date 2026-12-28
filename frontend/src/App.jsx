@@ -28,7 +28,8 @@ import {
   LayoutDashboard,
   Sliders,
   Smartphone,
-  Monitor
+  Monitor,
+  MessageSquareHeart
 } from 'lucide-react';
 import { fetchPosts, fetchPost, fetchStats, fetchSiteSettings, fetchHomepageConfig, fetchMenu, fetchPage, fetchCategories, fetchPublicExtensions, fetchSetupStatus } from './api';
 import { applySchoolTheme } from './utils/theme';
@@ -2626,6 +2627,15 @@ export default function App() {
               {siteSettings?.school_short_name ? ` (${siteSettings.school_short_name})` : ''}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+              <button
+                type="button"
+                data-krfb-open=""
+                onClick={() => window.KrufameFeedback?.open?.()}
+                className="hover:text-[#34D399] text-emerald-100 font-medium transition cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15"
+              >
+                <MessageSquareHeart className="w-3.5 h-3.5" />
+                <span>ข้อเสนอแนะ</span>
+              </button>
               <button 
                 onClick={() => navigateTo('admin')} 
                 className="hover:text-[#34D399] text-emerald-300 font-semibold transition cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-900/60 border border-emerald-700/50"

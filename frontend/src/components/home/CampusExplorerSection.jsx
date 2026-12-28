@@ -473,9 +473,9 @@ export default function CampusExplorerSection({
               </div>
             )}
 
-            {/* Zone 2: Searchable & Filterable Building Directory */}
+            {/* Zone 2: Searchable & Filterable Building Directory (hidden on mobile where users pinch/zoom the map directly) */}
             {namedSvgItems.length > 0 && (
-              <div className="flex-1 min-h-0 flex flex-col mt-4 pt-4 border-t border-slate-100">
+              <div className="hidden lg:flex flex-1 min-h-0 flex-col mt-4 pt-4 border-t border-slate-100">
                 <div className="flex items-center justify-between gap-2 mb-2.5 shrink-0">
                   <span className="text-xs font-bold text-slate-700">สารบัญจุดบนแผนผัง</span>
                   <span className="text-[11px] font-medium text-slate-400 tabular-nums">

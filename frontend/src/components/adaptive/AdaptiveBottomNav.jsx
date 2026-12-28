@@ -12,7 +12,8 @@ import {
   FileText,
   Globe,
   Info,
-  BookOpen
+  BookOpen,
+  MessageSquareHeart
 } from 'lucide-react';
 import { useAdaptive } from '../../context/AdaptiveContext';
 
@@ -32,7 +33,8 @@ const ICON_MAP = {
   Lock,
   Globe,
   Info,
-  BookOpen
+  BookOpen,
+  MessageSquareHeart
 };
 
 /**
@@ -55,6 +57,7 @@ function resolveIcon(item) {
   if (text.includes('contact') || text.includes('ติดต่อ') || text.includes('โทร')) return Phone;
   if (text.includes('academic') || text.includes('วิชาการ') || text.includes('หลักสูตร') || text.includes('เรียน')) return GraduationCap;
   if (text.includes('user') || text.includes('personnel') || text.includes('บุคลากร') || text.includes('ครู') || text.includes('นักเรียน')) return Users;
+  if (text.includes('feedback') || text.includes('ข้อเสนอแนะ')) return MessageSquareHeart;
 
   return FileText;
 }
@@ -96,10 +99,18 @@ export default function AdaptiveBottomNav({
     }).filter(Boolean);
   }
 
-  // Keep maximum 4 items from site navigation
-  const siteNavItems = selectedItems.slice(0, 4);
+  // Keep maximum 3 items from site navigation so bottom bar stays balanced (3 + Feedback + Admin = 5)
+  const siteNavItems = selectedItems.slice(0, 3);
 
-  // 5th item is always Admin / Login
+  const feedbackItem = {
+    id: 'feedback',
+    title: 'ข้อเสนอแนะ',
+    path: 'feedback',
+    icon: MessageSquareHeart,
+    isFeedback: true,
+  };
+
+  // Last item is always Admin / Login
   const adminItem = {
     id: 'admin',
     title: isAdminLoggedIn ? 'หลังบ้าน' : 'ล็อกอิน',
@@ -108,7 +119,7 @@ export default function AdaptiveBottomNav({
     isAdmin: true,
   };
 
-  const navItems = [...siteNavItems, adminItem];
+  const navItems = [...siteNavItems, feedbackItem, adminItem];
 
   const checkIsActive = (item) => {
     if (item.isAdmin || item.id === 'admin') {
@@ -141,6 +152,12 @@ export default function AdaptiveBottomNav({
   };
 
   const handleItemClick = (item) => {
+    if (item.isFeedback || item.id === 'feedback') {
+      if (typeof window !== 'undefined' && typeof window.KrufameFeedback?.open === 'function') {
+        window.KrufameFeedback.open();
+      }
+      return;
+    }
     if (item.isAdmin || item.id === 'admin') {
       onNavigate('admin');
       return;
@@ -174,6 +191,7 @@ export default function AdaptiveBottomNav({
             <button
               key={item.id || item.path}
               type="button"
+              data-krfb-open={item.isFeedback ? '' : undefined}
               onClick={() => handleItemClick(item)}
               className={`relative flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-all cursor-pointer select-none min-w-[56px] min-h-[44px] ${
                 isActive

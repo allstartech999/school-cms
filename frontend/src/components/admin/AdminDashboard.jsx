@@ -47,6 +47,7 @@ import {
   Palette,
   Database,
   Menu,
+  MessageSquareHeart,
   User
 } from 'lucide-react';
 import AdminExtensions from './AdminExtensions';
@@ -1749,6 +1750,21 @@ export default function AdminDashboard({
                 },
               ]
             : []),
+          {
+            label: 'ช่วยเหลือ',
+            items: [
+              {
+                id: 'feedback',
+                label: 'ส่งข้อเสนอแนะ',
+                icon: MessageSquareHeart,
+                active: false,
+                onClick: () => {
+                  setMobileNavOpen(false);
+                  window.KrufameFeedback?.open?.();
+                },
+              },
+            ],
+          },
         ];
 
         return (

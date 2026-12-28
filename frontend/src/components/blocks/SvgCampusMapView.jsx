@@ -31,7 +31,7 @@ export default function SvgCampusMapView({
   selectedId = null,
   onSelectItem,
   showPaperHeader = true,
-  heightClass = 'min-h-[420px]',
+  heightClass = 'min-h-[240px] sm:min-h-[360px] lg:min-h-[420px]',
 }) {
   const items = useMemo(() => plan?.items || [], [plan?.items]);
   const settings = plan?.settings || {};
@@ -414,43 +414,46 @@ export default function SvgCampusMapView({
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 border-b border-slate-200">
-        <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 bg-slate-50 border-b border-slate-200">
+        <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
           <button
             type="button"
             onClick={() => zoomCenter(1 / 1.25)}
-            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="p-2 sm:p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
             title="ย่อ"
+            aria-label="ย่อแผนผัง"
           >
             <ZoomOut className="w-4 h-4" />
           </button>
-          <span className="text-xs font-semibold text-slate-700 min-w-[46px] text-center">
+          <span className="text-xs font-semibold text-slate-700 min-w-[42px] sm:min-w-[46px] text-center">
             {zoomPct}%
           </span>
           <button
             type="button"
             onClick={() => zoomCenter(1.25)}
-            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="p-2 sm:p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
             title="ขยาย"
+            aria-label="ขยายแผนผัง"
           >
             <ZoomIn className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={fitView}
-            className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1 cursor-pointer"
+            className="p-2 sm:px-2.5 sm:py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1 cursor-pointer"
             title="พอดีจอ"
+            aria-label="ปรับพอดีจอ"
           >
             <Maximize2 className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">พอดีจอ</span>
           </button>
 
           {/* 2D / 2.5D Isometric Switcher */}
-          <div className="inline-flex items-center p-0.5 ml-1 rounded-lg bg-slate-200/80 border border-slate-200">
+          <div className="inline-flex items-center p-0.5 ml-0.5 sm:ml-1 rounded-lg bg-slate-200/80 border border-slate-200">
             <button
               type="button"
               onClick={() => setProjection('2d')}
-              className={`px-2 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
+              className={`px-2 py-1.5 sm:py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
                 projection === '2d'
                   ? 'bg-white text-slate-900 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -463,7 +466,7 @@ export default function SvgCampusMapView({
             <button
               type="button"
               onClick={() => setProjection('iso')}
-              className={`px-2 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
+              className={`px-2 py-1.5 sm:py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
                 projection === 'iso'
                   ? 'bg-white text-emerald-700 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -479,8 +482,9 @@ export default function SvgCampusMapView({
             <button
               type="button"
               onClick={() => setIsoAngle((a) => (a + 90) % 360)}
-              className="px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1 cursor-pointer"
+              className="p-2 sm:px-2 sm:py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1 cursor-pointer"
               title="หมุนมุมมอง 90°"
+              aria-label="หมุนมุมมอง 90 องศา"
             >
               <RotateCw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">หมุน {isoAngle}°</span>
@@ -488,11 +492,11 @@ export default function SvgCampusMapView({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <label
             htmlFor="public-svg-export-details"
             title="ติ๊กเพื่อรวมหัวแผนที่ ตราโรงเรียน ทิศ รายละเอียด และสัญลักษณ์ • ไม่ติ๊กเพื่อส่งออกเฉพาะแผนที่"
-            className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer select-none"
+            className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer select-none"
           >
             <input
               id="public-svg-export-details"
@@ -508,26 +512,28 @@ export default function SvgCampusMapView({
             onClick={handleDownloadPng}
             disabled={exporting}
             title="ดาวน์โหลดภาพ PNG ความละเอียดสูง 600 DPI"
-            className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            aria-label="ดาวน์โหลด PNG"
+            className="p-2 sm:px-2.5 sm:py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{exporting ? 'กำลังสร้าง...' : 'ดาวน์โหลด PNG'}</span>
+            <span className="hidden sm:inline">{exporting ? 'กำลังสร้าง...' : 'ดาวน์โหลด PNG'}</span>
           </button>
           <button
             type="button"
             onClick={handlePrint}
-            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 flex items-center gap-1.5 cursor-pointer"
+            aria-label="พิมพ์ หรือ PDF"
+            className="p-2 sm:px-2.5 sm:py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 flex items-center gap-1.5 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>พิมพ์ / PDF</span>
+            <span className="hidden sm:inline">พิมพ์ / PDF</span>
           </button>
         </div>
       </div>
 
       {/* Optional Paper Header */}
       {showPaperHeader && (settings.heading || settings.schoolName || settings.office) && (
-        <div className="px-4 py-3 border-b border-slate-100 grid grid-cols-[56px_minmax(0,1fr)_72px] sm:grid-cols-[72px_minmax(0,1fr)_90px] items-center gap-3">
-          <div className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center overflow-hidden rounded-lg">
+        <div className="px-3 py-2.5 sm:px-4 sm:py-3 border-b border-slate-100 grid grid-cols-[44px_minmax(0,1fr)_56px] sm:grid-cols-[72px_minmax(0,1fr)_90px] items-center gap-2 sm:gap-3">
+          <div className="w-11 h-11 sm:w-16 sm:h-16 flex items-center justify-center overflow-hidden rounded-lg">
             {logoSrc ? (
               <img src={logoSrc} alt="ตราโรงเรียน" className="max-w-full max-h-full object-contain" />
             ) : (
@@ -537,27 +543,27 @@ export default function SvgCampusMapView({
             )}
           </div>
           <div className="text-center leading-tight min-w-0">
-            <div className="text-base sm:text-lg font-bold text-slate-900 truncate">
+            <div className="text-sm sm:text-lg font-bold text-slate-900 truncate">
               {settings.heading || 'แผนผัง'}
             </div>
             {settings.schoolName && (
-              <div className="text-sm sm:text-base font-bold text-slate-800 truncate">
+              <div className="text-xs sm:text-base font-bold text-slate-800 truncate">
                 {settings.schoolName}
               </div>
             )}
             {settings.office && (
-              <div className="text-xs sm:text-sm font-semibold text-slate-600 truncate">
+              <div className="text-[11px] sm:text-sm font-semibold text-slate-600 truncate">
                 {settings.office}
               </div>
             )}
           </div>
-          <div className="flex items-center justify-center gap-1">
-            <svg width="44" height="44" viewBox="-55 -55 110 110" aria-hidden="true">
+          <div className="flex items-center justify-center gap-0.5 sm:gap-1">
+            <svg width="34" height="34" viewBox="-55 -55 110 110" aria-hidden="true" className="sm:w-11 sm:h-11 shrink-0">
               <g transform={`rotate(${compassAngle})`}>
                 <path d="M0 -50 L34 -10 L12 -10 L12 46 L-12 46 L-12 -10 L-34 -10 Z" fill="#111" />
               </g>
             </svg>
-            <span className="text-[11px] font-bold text-slate-800 [writing-mode:vertical-rl] rotate-180">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-800 [writing-mode:vertical-rl] rotate-180">
               {settings.compassNote || 'ทิศเหนือ'}
             </span>
           </div>
@@ -576,7 +582,7 @@ export default function SvgCampusMapView({
           ref={svgRef}
           viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
           style={{ aspectRatio: String(aspect), touchAction: 'none' }}
-          className={`w-full h-auto max-h-[600px] block select-none ${panning ? 'cursor-grabbing' : 'cursor-grab'}`}
+          className={`w-full h-auto max-h-[60dvh] sm:max-h-[600px] block select-none ${panning ? 'cursor-grabbing' : 'cursor-grab'}`}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -596,8 +602,9 @@ export default function SvgCampusMapView({
         </svg>
       </div>
 
-      <div className="px-4 py-1.5 text-center text-[11px] text-slate-500 border-t border-slate-100 bg-slate-50/60">
-        ลากพื้นที่ว่างเพื่อเลื่อนผัง · หมุนลูกกลิ้งเมาส์หรือใช้สองนิ้วเพื่อซูม · คลิกอาคารเพื่อดูรายละเอียด
+      <div className="px-3 sm:px-4 py-1.5 text-center text-[11px] text-slate-500 border-t border-slate-100 bg-slate-50/60">
+        <span className="sm:hidden">ใช้นิ้วเลื่อน/ถ่างเพื่อซูม · แตะอาคารเพื่อดูรายละเอียด</span>
+        <span className="hidden sm:inline">ลากพื้นที่ว่างเพื่อเลื่อนผัง · หมุนลูกกลิ้งเมาส์หรือใช้สองนิ้วเพื่อซูม · คลิกอาคารเพื่อดูรายละเอียด</span>
       </div>
 
       {/* Auto-numbered Legend & Symbols Footer */}

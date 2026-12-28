@@ -47,7 +47,7 @@ function ImageHotspotMap({ mapImageUrl, buildings, selectedId, onSelect }) {
 
   if (!mapImageUrl) {
     return (
-      <div className="h-[360px] rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 flex flex-col items-center justify-center text-center p-6 space-y-2">
+      <div className="h-[240px] sm:h-[360px] rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 flex flex-col items-center justify-center text-center p-6 space-y-2">
         <div className="w-12 h-12 rounded-2xl bg-slate-200/70 text-slate-500 flex items-center justify-center">
           <ImageIcon className="w-6 h-6" />
         </div>
@@ -88,7 +88,7 @@ function ImageHotspotMap({ mapImageUrl, buildings, selectedId, onSelect }) {
         </button>
       </div>
 
-      <div className="overflow-auto max-h-[560px]">
+      <div className="overflow-auto max-h-[380px] sm:max-h-[560px]">
         <div
           className="relative origin-top-left transition-transform duration-200"
           style={{ width: `${zoom * 100}%`, minWidth: '100%' }}
@@ -214,9 +214,9 @@ export default function SchoolMapBlock(props) {
   );
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-slate-200/80">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-slate-200/80">
         <div className="space-y-2">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-xs font-semibold">
             <MapPin className="w-3.5 h-3.5" />
@@ -313,12 +313,12 @@ export default function SchoolMapBlock(props) {
       </div>
 
       {/* Category Filter & Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex flex-nowrap overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap sm:overflow-visible gap-1.5 -mx-1 px-1">
           <button
             type="button"
             onClick={() => setCategoryFilter('all')}
-            className={`px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
+            className={`shrink-0 px-3 py-1.5 sm:py-1 rounded-full text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
               categoryFilter === 'all'
                 ? 'bg-slate-900 text-white border-slate-900'
                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
@@ -336,13 +336,13 @@ export default function SchoolMapBlock(props) {
                     key={catId}
                     type="button"
                     onClick={() => setCategoryFilter(catId)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition cursor-pointer ${
+                    className={`shrink-0 px-3 py-1.5 sm:py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                       categoryFilter === catId
                         ? 'bg-slate-900 text-white border-slate-900'
                         : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                     }`}
                   >
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
                     <span>{cat.name}</span>
                   </button>
                 );
@@ -355,13 +355,13 @@ export default function SchoolMapBlock(props) {
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoryFilter(cat.id)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition cursor-pointer ${
+                    className={`shrink-0 px-3 py-1.5 sm:py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                       categoryFilter === cat.id
                         ? 'bg-slate-900 text-white border-slate-900'
                         : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                     }`}
                   >
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
                     <span>{cat.label}</span>
                   </button>
                 );

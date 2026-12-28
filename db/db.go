@@ -143,6 +143,8 @@ func cleanupLegacySecuritySettings(database *gorm.DB) {
 
 const defaultContactLayoutData = `[{"id":"contact-card-default","type":"contact_card","props":{"title":"ติดต่อโรงเรียน","subtitle":"","address":"","phone":"","email":"","officeHours":"","mapEmbedUrl":"","externalMapUrl":""}}]`
 
+const defaultEServiceLayoutData = `[{"id":"e-services-grid-default","type":"e_services_grid","props":{"badge":"ระบบสารสนเทศออนไลน์","title":"ระบบสารสนเทศและบริการอิเล็กทรอนิกส์ (E-Service)","subtitle":"ศูนย์รวมระบบสารสนเทศ การประเมินผลการเรียน และบริการออนไลน์สำหรับนักเรียน ครู ผู้ปกครอง และชุมชน","columns":3,"showFilter":true,"showSearch":true,"showImages":true}}]`
+
 func seedInitialData(database *gorm.DB) {
 	// If initial database seed was already executed once, do not re-seed deleted data
 	var seedFlag models.Setting
@@ -203,10 +205,12 @@ func seedInitialData(database *gorm.DB) {
 				Status:  "published",
 			},
 			{
-				Title:   "ระบบสารสนเทศ (E-Service)",
-				Slug:    "eservice",
-				Content: "ศูนย์รวมบริการอิเล็กทรอนิกส์และระบบสารสนเทศของสถานศึกษา (สามารถตั้งค่ารายการลิงก์ได้จากหน้าตั้งค่าระบบ)",
-				Status:  "published",
+				Title:      "ระบบสารสนเทศ (E-Service)",
+				Slug:       "eservice",
+				LayoutType: "blocks",
+				LayoutData: defaultEServiceLayoutData,
+				Content:    "ศูนย์รวมบริการอิเล็กทรอนิกส์และระบบสารสนเทศของสถานศึกษา (สามารถตั้งค่ารายการลิงก์ได้จากหน้าตั้งค่าระบบ)",
+				Status:     "published",
 			},
 			{
 				Title:      "ติดต่อเรา",

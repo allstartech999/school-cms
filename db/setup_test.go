@@ -213,3 +213,64 @@ func TestDefaultContactPageSeededAsContactCardBlock(t *testing.T) {
 	}
 	assertContactPageUsesContactCardBlock(t, "SeedSampleContentForSchool", setupContact)
 }
+
+func assertEServicePageUsesEServicesGridBlock(t *testing.T, label string, page models.Page) {
+	t.Helper()
+	if page.LayoutType != "blocks" {
+		t.Fatalf("%s: expected eservice page layout_type 'blocks', got %q", label, page.LayoutType)
+	}
+	var blocks []struct {
+		ID    string                 `json:"id"`
+		Type  string                 `json:"type"`
+		Props map[string]interface{} `json:"props"`
+	}
+	if err := json.Unmarshal([]byte(page.LayoutData), &blocks); err != nil {
+		t.Fatalf("%s: eservice page layout_data is not valid JSON: %v (raw=%q)", label, err, page.LayoutData)
+	}
+	if len(blocks) == 0 {
+		t.Fatalf("%s: expected eservice page to have at least one block", label)
+	}
+	found := false
+	for _, b := range blocks {
+		if b.Type == "e_services_grid" {
+			if b.ID == "" {
+				t.Errorf("%s: e_services_grid block missing id", label)
+			}
+			if b.Props == nil {
+				t.Errorf("%s: e_services_grid block missing props object", label)
+			}
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("%s: expected eservice page to contain an 'e_services_grid' block, got %+v", label, blocks)
+	}
+}
+
+func TestDefaultEServicePageSeededAsEServicesGridBlock(t *testing.T) {
+	// 1. Fresh DB seed path (db.go)
+	freshDB, err := OpenSQLiteDB(filepath.Join(t.TempDir(), "seed-initial-eservice.db"))
+	if err != nil {
+		t.Fatalf("OpenSQLiteDB failed: %v", err)
+	}
+	seedInitialData(freshDB)
+	var initialPage models.Page
+	if err := freshDB.Where("slug = ?", "eservice").First(&initialPage).Error; err != nil {
+		t.Fatalf("seedInitialData: missing eservice page: %v", err)
+	}
+	assertEServicePageUsesEServicesGridBlock(t, "seedInitialData", initialPage)
+
+	// 2. Setup Wizard / new school seed path (setup.go)
+	setupDB, err := OpenSQLiteDB(filepath.Join(t.TempDir(), "seed-setup-eservice.db"))
+	if err != nil {
+		t.Fatalf("OpenSQLiteDB failed: %v", err)
+	}
+	if err := SeedSampleContentForSchool(setupDB, "โรงเรียนทดสอบ"); err != nil {
+		t.Fatalf("SeedSampleContentForSchool failed: %v", err)
+	}
+	var setupPage models.Page
+	if err := setupDB.Where("slug = ?", "eservice").First(&setupPage).Error; err != nil {
+		t.Fatalf("SeedSampleContentForSchool: missing eservice page: %v", err)
+	}
+	assertEServicePageUsesEServicesGridBlock(t, "SeedSampleContentForSchool", setupPage)
+}

@@ -17,6 +17,7 @@ import SchoolHistoryStoryBlock from './blocks/SchoolHistoryStoryBlock';
 import SchoolVisionMissionBlock from './blocks/SchoolVisionMissionBlock';
 import SchoolPersonnelBlock from './blocks/SchoolPersonnelBlock';
 import SchoolMapBlock from './blocks/SchoolMapBlock';
+import EServicesGridBlock from './blocks/EServicesGridBlock';
 import DocumentListBlock from './blocks/DocumentListBlock';
 import CalloutBannerBlock from './blocks/CalloutBannerBlock';
 import QuickLinksGridBlock from './blocks/QuickLinksGridBlock';
@@ -60,6 +61,7 @@ export const BLOCK_COMPONENTS = {
   school_vision_mission: SchoolVisionMissionBlock,
   school_personnel: SchoolPersonnelBlock,
   school_map: SchoolMapBlock,
+  e_services_grid: EServicesGridBlock,
 };
 
 const BG_CLASSES = {

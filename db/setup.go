@@ -258,10 +258,12 @@ func SeedSampleContentForSchool(database *gorm.DB, schoolName string) error {
 				Status:  "published",
 			},
 			{
-				Title:   "ระบบสารสนเทศ (E-Service)",
-				Slug:    "eservice",
-				Content: fmt.Sprintf("ศูนย์รวมบริการอิเล็กทรอนิกส์และระบบสารสนเทศของ%s (สามารถตั้งค่ารายการลิงก์ได้จากหน้าข้อมูลโรงเรียน)", name),
-				Status:  "published",
+				Title:      "ระบบสารสนเทศ (E-Service)",
+				Slug:       "eservice",
+				LayoutType: "blocks",
+				LayoutData: defaultEServiceLayoutData,
+				Content:    fmt.Sprintf("ศูนย์รวมบริการอิเล็กทรอนิกส์และระบบสารสนเทศของ%s (สามารถตั้งค่ารายการลิงก์ได้จากหน้าข้อมูลโรงเรียน)", name),
+				Status:     "published",
 			},
 			{
 				Title:      "ติดต่อเรา",

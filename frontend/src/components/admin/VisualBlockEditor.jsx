@@ -13,6 +13,7 @@ import {
   BookOpen,
   UserCheck,
   MapPin,
+  Laptop,
   ArrowUp,
   ArrowDown,
   Copy,
@@ -271,6 +272,22 @@ const BLOCK_DEFS = [
     description: 'แสดงแผนผังโรงเรียนแบบอินเทอร์แอกทีฟ',
     icon: MapPin,
     defaultProps: {},
+  },
+  {
+    type: 'e_services_grid',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'ระบบสารสนเทศ (E-Service)',
+    description: 'การ์ดบริการออนไลน์พร้อมตัวกรองหมวดหมู่ ช่องค้นหา และคู่มือ ซิงก์จากข้อมูลโรงเรียนอัตโนมัติ',
+    icon: Laptop,
+    defaultProps: {
+      badge: 'ระบบสารสนเทศออนไลน์',
+      title: 'ระบบสารสนเทศและบริการอิเล็กทรอนิกส์ (E-Service)',
+      subtitle: 'ศูนย์รวมระบบสารสนเทศ การประเมินผลการเรียน และบริการออนไลน์สำหรับนักเรียน ครู ผู้ปกครอง และชุมชน',
+      columns: 3,
+      showFilter: true,
+      showSearch: true,
+      showImages: true,
+    },
   },
   {
     type: 'callout_banner',
@@ -624,6 +641,7 @@ const SCHOOL_DATA_LINKS = {
   school_history: { section: 'profile', label: 'แก้ไขประวัติโรงเรียน' },
   school_personnel: { section: 'personnel', label: 'แก้ไขโครงสร้างและบุคลากร' },
   school_map: { section: 'map', label: 'แก้ไขแผนที่โรงเรียน' },
+  e_services_grid: { section: 'eservices', label: 'จัดการระบบ E-Service กลาง' },
 };
 
 export default function VisualBlockEditor({
@@ -2620,6 +2638,115 @@ export default function VisualBlockEditor({
             )}
           </div>
         );
+
+      case 'e_services_grid': {
+        const isCustom = Array.isArray(p.items);
+        const linkInfo = SCHOOL_DATA_LINKS.e_services_grid;
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>ป้ายกำกับหัวข้อ</label>
+                <input
+                  type="text"
+                  value={p.badge ?? ''}
+                  onChange={(e) => update({ badge: e.target.value })}
+                  placeholder="ระบบสารสนเทศออนไลน์"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>จำนวนคอลัมน์</label>
+                <select
+                  value={p.columns || 3}
+                  onChange={(e) => update({ columns: Number(e.target.value) })}
+                  className={inputCls}
+                >
+                  <option value={2}>2 คอลัมน์</option>
+                  <option value={3}>3 คอลัมน์</option>
+                  <option value={4}>4 คอลัมน์</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>หัวข้อหลัก</label>
+              <input
+                type="text"
+                value={p.title ?? ''}
+                onChange={(e) => update({ title: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>คำอธิบายรอง</label>
+              <textarea
+                rows={2}
+                value={p.subtitle ?? ''}
+                onChange={(e) => update({ subtitle: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div className="flex flex-wrap gap-4 pt-1">
+              <label className="inline-flex items-center gap-2 text-sm text-neutral-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={p.showFilter !== false}
+                  onChange={(e) => update({ showFilter: e.target.checked })}
+                  className="rounded border-neutral-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>แสดงตัวกรองหมวดหมู่</span>
+              </label>
+              <label className="inline-flex items-center gap-2 text-sm text-neutral-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={p.showSearch !== false}
+                  onChange={(e) => update({ showSearch: e.target.checked })}
+                  className="rounded border-neutral-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>แสดงช่องค้นหา</span>
+              </label>
+              <label className="inline-flex items-center gap-2 text-sm text-neutral-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={p.showImages !== false}
+                  onChange={(e) => update({ showImages: e.target.checked })}
+                  className="rounded border-neutral-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>แสดงรูปภาพประกอบ</span>
+              </label>
+            </div>
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200/80 p-3 text-xs text-emerald-900 space-y-2">
+              <p className="font-semibold">
+                {isCustom
+                  ? `กำลังใช้รายการกำหนดเองเฉพาะหน้านี้ (${p.items.length} ระบบ)`
+                  : 'ซิงก์รายการอัตโนมัติจากข้อมูลโรงเรียน > ระบบ E-Service'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {isCustom ? (
+                  <button
+                    type="button"
+                    onClick={() => update({ items: null })}
+                    className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-700 font-semibold hover:bg-emerald-50 transition cursor-pointer"
+                  >
+                    กลับไปซิงก์อัตโนมัติ
+                  </button>
+                ) : (
+                  onNavigateSchoolData && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSchoolData(linkInfo.section)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>{linkInfo.label}</span>
+                    </button>
+                  )
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      }
 
       case 'school_personnel':
       case 'school_map': {

@@ -192,7 +192,16 @@ func GetNavigationMenuInternalWithContext(ctx context.Context) []models.MenuItem
 		}
 	}
 
-	// 2. Build default navigation menu structure
+	// 2. Query published dynamic pages marked with show_in_menu = true OR show_in_bottom_nav = true
+	var dynamicPages []models.Page
+	_ = db.FromContext(ctx).Where("(show_in_menu = ? OR show_in_bottom_nav = ?) AND status = ?", true, true, "published").
+		Order("menu_order ASC, id ASC").
+		Find(&dynamicPages).Error
+
+	return buildDefaultNavigationMenu(dynamicPages)
+}
+
+func buildDefaultNavigationMenu(dynamicPages []models.Page) []models.MenuItem {
 	menu := []models.MenuItem{
 		{
 			ID:              "home",
@@ -213,32 +222,6 @@ func GetNavigationMenuInternalWithContext(ctx context.Context) []models.MenuItem
 			ShowInMenu:      true,
 			ShowInBottomNav: true,
 			Icon:            "Building2",
-			Children: []models.MenuItem{
-				{
-					ID:         "about-history",
-					Title:      "ประวัติความเป็นมาและวิสัยทัศน์",
-					Path:       "/page/history",
-					Type:       "page",
-					Order:      1,
-					ShowInMenu: true,
-				},
-				{
-					ID:         "about-basic-info",
-					Title:      "ข้อมูลพื้นฐานโรงเรียน",
-					Path:       "/page/basic-info",
-					Type:       "page",
-					Order:      2,
-					ShowInMenu: true,
-				},
-				{
-					ID:         "about-personnel",
-					Title:      "โครงสร้างและบุคลากร",
-					Path:       "/page/personnel",
-					Type:       "page",
-					Order:      3,
-					ShowInMenu: true,
-				},
-			},
 		},
 		{
 			ID:              "eservice",
@@ -272,11 +255,16 @@ func GetNavigationMenuInternalWithContext(ctx context.Context) []models.MenuItem
 		},
 	}
 
-	// 3. Query pages marked with show_in_menu = true OR show_in_bottom_nav = true
-	var dynamicPages []models.Page
-	_ = db.FromContext(ctx).Where("(show_in_menu = ? OR show_in_bottom_nav = ?) AND status = ?", true, true, "published").
-		Order("menu_order ASC, id ASC").
-		Find(&dynamicPages).Error
+	// Default metadata for built-in about sub-pages (only included if the page actually exists & is published in DB)
+	defaultAboutChildMeta := map[string]struct {
+		ID    string
+		Title string
+		Order int
+	}{
+		"history":    {ID: "about-history", Title: "ประวัติความเป็นมาและวิสัยทัศน์", Order: 1},
+		"basic-info": {ID: "about-basic-info", Title: "ข้อมูลพื้นฐานโรงเรียน", Order: 2},
+		"personnel":  {ID: "about-personnel", Title: "โครงสร้างและบุคลากร", Order: 3},
+	}
 
 	for _, p := range dynamicPages {
 		title := p.MenuTitle
@@ -295,11 +283,25 @@ func GetNavigationMenuInternalWithContext(ctx context.Context) []models.MenuItem
 			Icon:            p.MenuIcon,
 		}
 
+		targetParent := p.MenuParent
+		if meta, ok := defaultAboutChildMeta[p.Slug]; ok {
+			if targetParent == "" {
+				targetParent = "about"
+			}
+			if strings.TrimSpace(p.MenuTitle) == "" {
+				item.Title = meta.Title
+			}
+			if item.Order == 0 {
+				item.Order = meta.Order
+			}
+			item.ID = meta.ID
+		}
+
 		// Check if it belongs to a parent (e.g. "about" or "eservice")
 		parentMatched := false
-		if p.MenuParent != "" {
+		if targetParent != "" {
 			for i := range menu {
-				if menu[i].ID == p.MenuParent {
+				if menu[i].ID == targetParent {
 					exists := false
 					for j := range menu[i].Children {
 						if menu[i].Children[j].Path == item.Path {

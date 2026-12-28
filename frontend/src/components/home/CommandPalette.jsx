@@ -125,7 +125,7 @@ export default function CommandPalette({
           title: t.name,
           subtitle: [t.role, t.department].filter(Boolean).join(' • '),
           icon: Users,
-          action: () => onNavigate?.('/page/personnel'),
+          action: () => onNavigate?.('about'),
         });
       }
     });

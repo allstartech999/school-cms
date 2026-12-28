@@ -44,6 +44,7 @@ import AdminLogin from './components/admin/AdminLogin';
 import PageLivePreview from './components/admin/PageLivePreview';
 import { useAdaptive } from './context/AdaptiveContext';
 import AdaptiveBottomNav from './components/adaptive/AdaptiveBottomNav';
+import AdminBottomNav from './components/adaptive/AdminBottomNav';
 import AdaptiveModeSwitcher from './components/adaptive/AdaptiveModeSwitcher';
 import { NewsCardSkeleton, PostDetailSkeleton, DynamicPageSkeleton } from './components/skeleton';
 import HeroSection from './components/home/HeroSection';
@@ -230,16 +231,7 @@ export default function App() {
   const [menuItems, setMenuItems] = useState([]);
   const defaultNavItems = [
     { id: 'home', title: 'หน้าแรก', path: 'home' },
-    { 
-      id: 'about', 
-      title: 'เกี่ยวกับโรงเรียน', 
-      path: 'about',
-      children: [
-        { id: 'about-history', title: 'ประวัติความเป็นมาและวิสัยทัศน์', path: '/page/history' },
-        { id: 'about-basic-info', title: 'ข้อมูลพื้นฐานโรงเรียน', path: '/page/basic-info' },
-        { id: 'about-personnel', title: 'โครงสร้างและบุคลากร', path: '/page/personnel' },
-      ]
-    },
+    { id: 'about', title: 'เกี่ยวกับโรงเรียน', path: 'about' },
     { id: 'eservice', title: 'ระบบ E-Service', path: 'eservice' },
     { id: 'news', title: 'ข่าวและประกาศ', path: 'news' },
     { id: 'contact', title: 'ติดต่อเรา', path: 'contact' },
@@ -275,6 +267,7 @@ export default function App() {
     media: 'media',
     extensions: 'extensions',
     customizer: 'customizer',
+    menus: 'menus',
     school_data: 'school-data',
     users: 'users',
     agent_keys: 'agent-keys',
@@ -289,6 +282,7 @@ export default function App() {
     media: 'media',
     extensions: 'extensions',
     customizer: 'customizer',
+    menus: 'menus',
     'school-data': 'school_data',
     school_data: 'school_data',
     users: 'users',
@@ -915,6 +909,7 @@ export default function App() {
             fetchSiteSettings().then(s => { if (s) { setSiteSettings(prev => ({ ...prev, ...s })); setSiteSettingsLoaded(true); } }).catch(() => {});
             fetchStats().then(st => { if (st) setStats(st); }).catch(() => {});
             fetchHomepageConfig().then(cfg => { if (cfg) setHomepageConfig(prev => ({ ...prev, ...cfg })); }).catch(() => {});
+            fetchMenu().then(m => { if (Array.isArray(m)) setMenuItems(m); }).catch(() => {});
             fetchPublicExtensions().then(res => { if (res && Array.isArray(res.extensions)) setPublicExtensions(res.extensions); }).catch(() => {});
             fetchPosts({ limit: 50 }).then(p => { 
               if (Array.isArray(p)) setPosts(p); 
@@ -930,13 +925,13 @@ export default function App() {
           activeSection={adminSection}
           onTabChange={handleAdminTabChange}
         />
-        <AdaptiveBottomNav
-          menuItems={menuItems}
-          currentPage={currentPage}
-          activeDynamicPage={activeDynamicPage}
-          onNavigate={navigateTo}
-          isAdminLoggedIn={isAdminLoggedIn}
-          newsCount={posts?.length || 0}
+        <AdminBottomNav
+          activeTab={adminTab}
+          onSelectTab={(tab) => handleAdminTabChange(tab)}
+          onViewSite={() => {
+            fetchMenu().then(m => { if (Array.isArray(m)) setMenuItems(m); }).catch(() => {});
+            navigateTo('home');
+          }}
         />
       </div>
     );
@@ -2606,13 +2601,22 @@ export default function App() {
             </div>
 
             <nav className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-emerald-50/85 font-medium lg:justify-end">
-              <button onClick={() => navigateTo('home')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">หน้าแรก</button>
-              <button onClick={() => navigateTo('/page/history')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">ประวัติและวิสัยทัศน์</button>
-              <button onClick={() => navigateTo('/page/basic-info')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">ข้อมูลพื้นฐาน</button>
-              <button onClick={() => navigateTo('/page/personnel')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">โครงสร้างและบุคลากร</button>
-              <button onClick={() => navigateTo('eservice')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">ระบบ E-Service</button>
-              <button onClick={() => navigateTo('news')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">บทความ & ข่าวสาร</button>
-              <button onClick={() => navigateTo('contact')} className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap">ติดต่อเรา</button>
+              {visibleMenuItems.flatMap((item) => {
+                const entries = [item];
+                if (Array.isArray(item.children)) {
+                  entries.push(...item.children.filter((c) => c && c.show_in_menu !== false));
+                }
+                return entries;
+              }).map((item) => (
+                <button
+                  key={item.id || item.path}
+                  type="button"
+                  onClick={() => navigateTo(item.path || item.id)}
+                  className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap"
+                >
+                  {item.title}
+                </button>
+              ))}
             </nav>
           </div>
 

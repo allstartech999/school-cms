@@ -109,6 +109,7 @@ import { useConfirmDialog } from './ui/ConfirmDialog';
 import OverviewTab from './tabs/OverviewTab';
 import PostsTab from './tabs/PostsTab';
 import PagesTab from './tabs/PagesTab';
+import MenuManagerTab from './tabs/MenuManagerTab';
 import MediaTab from './tabs/MediaTab';
 import UsersTab from './tabs/UsersTab';
 import AgentKeysTab from './tabs/AgentKeysTab';
@@ -1729,6 +1730,7 @@ export default function AdminDashboard({
             label: 'ตกแต่งหน้าเว็บ',
             items: [
               { id: 'customizer', label: 'จัดวางหน้าแรก', icon: Sliders, active: activeTab === 'customizer', onClick: () => navigateTo('customizer') },
+              { id: 'menus', label: 'เมนูเว็บไซต์', icon: Menu, active: activeTab === 'menus', onClick: () => navigateTo('menus') },
               { id: 'theme', label: 'สีและธีม', icon: Palette, active: activeTab === 'settings' && settingsSection === 'theme', onClick: () => navigateTo('settings', 'theme') },
               ...(isAdmin
                 ? [{ id: 'extensions', label: 'ส่วนเสริมหน้าเว็บ', icon: Puzzle, active: activeTab === 'extensions', onClick: () => navigateTo('extensions') }]
@@ -1902,6 +1904,31 @@ export default function AdminDashboard({
             onCreatePage={handleOpenCreatePage}
             onEditPage={handleOpenEditPage}
             onDeletePage={handleDeletePage}
+          />
+        )}
+
+        {/* ================= TAB 3.5: NAVIGATION MENU MANAGER ================= */}
+        {activeTab === 'menus' && (
+          <MenuManagerTab
+            token={token}
+            pages={pages}
+            onMenuUpdated={() => {
+              fetchMenu()
+                .then((updatedMenu) => {
+                  if (Array.isArray(updatedMenu)) {
+                    setNavMenuParents(
+                      updatedMenu
+                        .filter((item) => item && item.id)
+                        .map((item) => ({
+                          id: item.id,
+                          title: item.title || item.id,
+                          type: item.type || 'route',
+                        }))
+                    );
+                  }
+                })
+                .catch(() => {});
+            }}
           />
         )}
 

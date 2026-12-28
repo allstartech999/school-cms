@@ -81,34 +81,31 @@ export default function AdaptiveBottomNav({
   if (!isMobile || isForcedDesktop) return null;
 
   // 1. Filter items from menuItems that have show_in_bottom_nav === true
-  let selectedItems = (Array.isArray(menuItems) ? menuItems : []).filter(
-    (item) => item && item.show_in_bottom_nav === true
-  );
+  const hasMenuData = Array.isArray(menuItems) && menuItems.length > 0;
+  let selectedItems = hasMenuData
+    ? menuItems.filter((item) => item && item.show_in_bottom_nav === true)
+    : [];
 
-  // If none explicitly marked, fallback to the top 4 default items
+  // Only fallback to 4 essential defaults when menuItems hasn't loaded yet or none are explicitly pinned
   if (selectedItems.length === 0) {
-    const defaults = ['home', 'news', 'eservice', 'about'];
-    selectedItems = defaults.map((id) => {
-      const found = (menuItems || []).find((m) => m.id === id || m.path === id);
-      if (found) return found;
-      if (id === 'home') return { id: 'home', title: 'หน้าแรก', path: 'home', icon: 'Home' };
-      if (id === 'news') return { id: 'news', title: 'ข่าวสาร', path: 'news', icon: 'Newspaper' };
-      if (id === 'eservice') return { id: 'eservice', title: 'E-Service', path: 'eservice', icon: 'Sparkles' };
-      if (id === 'about') return { id: 'about', title: 'เกี่ยวกับเรา', path: 'about', icon: 'Building2' };
-      return null;
-    }).filter(Boolean);
+    const defaults = ['home', 'about', 'eservice', 'news'];
+    selectedItems = defaults
+      .map((id) => {
+        const found = (menuItems || []).find((m) => m.id === id || m.path === id);
+        if (found) return found;
+        if (!hasMenuData) {
+          if (id === 'home') return { id: 'home', title: 'หน้าแรก', path: 'home', icon: 'Home' };
+          if (id === 'about') return { id: 'about', title: 'เกี่ยวกับ', path: 'about', icon: 'Building2' };
+          if (id === 'eservice') return { id: 'eservice', title: 'E-Service', path: 'eservice', icon: 'Sparkles' };
+          if (id === 'news') return { id: 'news', title: 'ข่าวสาร', path: 'news', icon: 'Newspaper' };
+        }
+        return null;
+      })
+      .filter(Boolean);
   }
 
-  // Keep maximum 3 items from site navigation so bottom bar stays balanced (3 + Feedback + Admin = 5)
-  const siteNavItems = selectedItems.slice(0, 3);
-
-  const feedbackItem = {
-    id: 'feedback',
-    title: 'ข้อเสนอแนะ',
-    path: 'feedback',
-    icon: MessageSquareHeart,
-    isFeedback: true,
-  };
+  // Keep maximum 4 items from site navigation so bottom bar stays balanced (4 + Admin = 5)
+  const siteNavItems = selectedItems.slice(0, 4);
 
   // Last item is always Admin / Login
   const adminItem = {
@@ -119,7 +116,7 @@ export default function AdaptiveBottomNav({
     isAdmin: true,
   };
 
-  const navItems = [...siteNavItems, feedbackItem, adminItem];
+  const navItems = [...siteNavItems, adminItem];
 
   const checkIsActive = (item) => {
     if (item.isAdmin || item.id === 'admin') {

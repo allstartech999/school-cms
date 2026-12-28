@@ -133,3 +133,52 @@ func TestApplyHomepageConfigDefaults(t *testing.T) {
 		t.Errorf("Expected explicit true ShowCampusExplorer to be preserved")
 	}
 }
+
+func TestBuildDefaultNavigationMenuOmitsMissingAboutPages(t *testing.T) {
+	// Fresh install with no published pages should NOT have ghost /page/* children under "about"
+	menu := buildDefaultNavigationMenu(nil)
+	var about *models.MenuItem
+	for i := range menu {
+		if menu[i].ID == "about" {
+			about = &menu[i]
+			break
+		}
+	}
+	if about == nil {
+		t.Fatalf("Expected default 'about' menu item to exist")
+	}
+	if len(about.Children) != 0 {
+		t.Errorf("Expected 0 children under 'about' when no pages exist, got %d: %+v", len(about.Children), about.Children)
+	}
+	bottomNavCount := 0
+	for _, m := range menu {
+		if m.ShowInBottomNav {
+			bottomNavCount++
+		}
+	}
+	if bottomNavCount != 4 {
+		t.Errorf("Expected exactly 4 default items pinned to public bottom nav, got %d", bottomNavCount)
+	}
+
+	// When "history" and "personnel" are published with show_in_menu=true, only those appear under "about"
+	menuWithPages := buildDefaultNavigationMenu([]models.Page{
+		{Slug: "personnel", Title: "บุคลากร", Status: "published", ShowInMenu: true},
+		{Slug: "history", Title: "ประวัติ", MenuTitle: "ประวัติโรงเรียนเรา", Status: "published", ShowInMenu: true},
+	})
+	about = nil
+	for i := range menuWithPages {
+		if menuWithPages[i].ID == "about" {
+			about = &menuWithPages[i]
+			break
+		}
+	}
+	if about == nil || len(about.Children) != 2 {
+		t.Fatalf("Expected 2 children under 'about', got %+v", about)
+	}
+	if about.Children[0].Path != "/page/history" || about.Children[0].Title != "ประวัติโรงเรียนเรา" {
+		t.Errorf("Expected first child to be custom-titled history, got %+v", about.Children[0])
+	}
+	if about.Children[1].Path != "/page/personnel" {
+		t.Errorf("Expected second child to be personnel, got %+v", about.Children[1])
+	}
+}

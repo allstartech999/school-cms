@@ -41,6 +41,7 @@ export default function Modal({
   footer = null,
   ariaLabel,
   zIndexClass = 'z-50',
+  bodyClassName = 'flex-1 overflow-y-auto',
 }) {
   const containerRef = useRef(null);
   const previousFocusRef = useRef(null);
@@ -166,7 +167,7 @@ export default function Modal({
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto">
+          <div className={bodyClassName}>
             {children}
           </div>
 

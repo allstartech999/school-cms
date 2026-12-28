@@ -620,6 +620,7 @@ export default function VisualBlockEditor({
   linkTargets = [],
   previewTitle = '',
   previewKind = 'page',
+  seamless = false,
 }) {
   const [mode, setMode] = useState('visual'); // 'visual' | 'preview' | 'json'
   const [blocks, setBlocks] = useState(() => safeParseBlocks(value));
@@ -965,7 +966,8 @@ export default function VisualBlockEditor({
                 onMediaUploaded={onMediaUploaded}
                 showNotification={showNotification}
                 linkTargets={linkTargets}
-                placeholder='กดปุ่ม "+ เพิ่มบล็อก" เพื่อเพิ่มย่อหน้า หัวข้อ รายการ รูปภาพ หรือเอกสาร PDF'
+                embedded={true}
+                placeholder='เริ่มพิมพ์เนื้อหาหรือกด "เพิ่มย่อหน้า/หัวข้อ" ด้านบน'
               />
             </div>
           </div>
@@ -1015,7 +1017,8 @@ export default function VisualBlockEditor({
                 onMediaUploaded={onMediaUploaded}
                 showNotification={showNotification}
                 linkTargets={linkTargets}
-                placeholder='กดปุ่ม "+ เพิ่มบล็อก" เพื่อเพิ่มย่อหน้า หัวข้อ รายการ รูปภาพ หรือเอกสาร PDF'
+                embedded={true}
+                placeholder='เริ่มพิมพ์เนื้อหาหรือกด "เพิ่มย่อหน้า/หัวข้อ" ด้านบน'
               />
             </div>
             <AdminImagePickerField
@@ -3696,7 +3699,8 @@ export default function VisualBlockEditor({
                                     onMediaUploaded={onMediaUploaded}
                                     showNotification={showNotification}
                                     linkTargets={linkTargets}
-                                    placeholder='กดปุ่ม "+ เพิ่มบล็อก" เพื่อใส่เนื้อหาในคอลัมน์นี้'
+                                    embedded={true}
+                                    placeholder='เริ่มพิมพ์เนื้อหาหรือกด "เพิ่มย่อหน้า/หัวข้อ"'
                                   />
                                 </div>
                               ) : (
@@ -3745,7 +3749,13 @@ export default function VisualBlockEditor({
   };
 
   const renderBlockList = () => (
-    <div className="p-3 space-y-2.5 min-h-[260px] max-h-[62vh] overflow-y-auto">
+    <div
+      className={
+        seamless
+          ? 'py-3 space-y-3 min-h-[260px]'
+          : 'p-3 space-y-2.5 min-h-[260px] max-h-[62vh] overflow-y-auto'
+      }
+    >
       {blocks.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-center bg-white rounded-xl border border-dashed border-neutral-300 px-4">
           <Blocks className="w-9 h-9 text-neutral-300 mb-2" />
@@ -4042,7 +4052,13 @@ export default function VisualBlockEditor({
         : 'w-full';
 
     return (
-      <div className="bg-neutral-50/40 overflow-y-auto min-h-[360px] max-h-[68vh] p-4 sm:p-6">
+      <div
+        className={
+          seamless
+            ? 'bg-neutral-50/40 rounded-2xl border border-neutral-200/70 min-h-[360px] p-4 sm:p-6'
+            : 'bg-neutral-50/40 overflow-y-auto min-h-[360px] max-h-[68vh] p-4 sm:p-6'
+        }
+      >
         <div className={deviceWidthCls}>
           {blocks.length === 0 ? (
             <div className="text-center py-16 text-xs text-neutral-400 bg-white">
@@ -4063,9 +4079,21 @@ export default function VisualBlockEditor({
   };
 
   return (
-    <div className="border border-neutral-200 rounded-2xl bg-neutral-50/60 overflow-hidden">
+    <div
+      className={
+        seamless
+          ? 'bg-transparent'
+          : 'border border-neutral-200 rounded-2xl bg-neutral-50/60 overflow-hidden'
+      }
+    >
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border-b border-neutral-200">
+      <div
+        className={
+          seamless
+            ? 'sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 px-1 py-2 bg-white/95 backdrop-blur-xs border-b border-neutral-200/80'
+            : 'flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border-b border-neutral-200'
+        }
+      >
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -4268,10 +4296,12 @@ export default function VisualBlockEditor({
       )}
 
       {/* Footer */}
-      <div className="px-3 py-1.5 bg-neutral-100/70 border-t border-neutral-200 flex items-center justify-between text-[11px] text-neutral-500">
-        <span>{blocks.length} บล็อก • รองรับการแก้ไขร่วมกันระหว่าง GUI และ AI Agent (MCP)</span>
-        <span className="font-mono">layout_type: blocks</span>
-      </div>
+      {!seamless && (
+        <div className="px-3 py-1.5 bg-neutral-100/70 border-t border-neutral-200 flex items-center justify-between text-[11px] text-neutral-500">
+          <span>{blocks.length} บล็อก • รองรับการแก้ไขร่วมกันระหว่าง GUI และ AI Agent (MCP)</span>
+          <span className="font-mono">layout_type: blocks</span>
+        </div>
+      )}
     </div>
   );
 }

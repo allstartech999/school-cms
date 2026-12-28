@@ -240,6 +240,7 @@ export default function VisualContentEditor({
   showNotification,
   linkTargets = [],
   placeholder = 'กดปุ่ม "+ เพิ่มบล็อก" หรือเริ่มพิมพ์เนื้อหาได้ที่นี่...',
+  embedded = false,
 }) {
   const [mode, setMode] = useState('visual'); // 'visual' | 'preview' | 'code'
   const [blocks, setBlocks] = useState(() => parseMarkdownToBlocks(value));
@@ -561,7 +562,11 @@ export default function VisualContentEditor({
 
   return (
     <div
-      className="relative border border-neutral-200 rounded-2xl bg-neutral-50/60 overflow-hidden"
+      className={
+        embedded
+          ? 'relative bg-transparent overflow-hidden'
+          : 'relative border border-neutral-200 rounded-2xl bg-neutral-50/60 overflow-hidden'
+      }
       onDragOver={(e) => {
         if (Array.from(e.dataTransfer?.types || []).includes('Files')) {
           e.preventDefault();
@@ -610,7 +615,13 @@ export default function VisualContentEditor({
       />
 
       {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border-b border-neutral-200">
+      <div
+        className={
+          embedded
+            ? 'flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 bg-neutral-50/70 border border-neutral-200/70 rounded-xl mb-2'
+            : 'flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border-b border-neutral-200'
+        }
+      >
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Quick Add Block */}
           <button
@@ -619,10 +630,14 @@ export default function VisualContentEditor({
               if (mode !== 'visual') setMode('visual');
               setInserterOpen((prev) => !prev);
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-2xs"
+            className={
+              embedded
+                ? 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-white hover:bg-emerald-50 text-neutral-700 hover:text-emerald-700 border border-neutral-200 hover:border-emerald-300 transition cursor-pointer'
+                : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-2xs'
+            }
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>เพิ่มบล็อก</span>
+            <span>{embedded ? 'เพิ่มย่อหน้า/หัวข้อ' : 'เพิ่มบล็อก'}</span>
           </button>
 
           <button
@@ -632,14 +647,18 @@ export default function VisualContentEditor({
               if (mode !== 'visual') setMode('visual');
               quickImgRef.current?.click();
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 transition cursor-pointer disabled:opacity-50"
+            className={
+              embedded
+                ? 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-white text-neutral-600 hover:bg-emerald-50 hover:text-emerald-700 border border-neutral-200 hover:border-emerald-200 transition cursor-pointer disabled:opacity-50'
+                : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 transition cursor-pointer disabled:opacity-50'
+            }
           >
             {uploadingQuick === 'image' ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <ImageIcon className="w-3.5 h-3.5" />
             )}
-            <span>แทรกรูป</span>
+            <span>{embedded ? 'รูป' : 'แทรกรูป'}</span>
           </button>
 
           <button
@@ -649,36 +668,44 @@ export default function VisualContentEditor({
               if (mode !== 'visual') setMode('visual');
               quickPdfRef.current?.click();
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200/80 transition cursor-pointer disabled:opacity-50"
+            className={
+              embedded
+                ? 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-white text-neutral-600 hover:bg-red-50 hover:text-red-700 border border-neutral-200 hover:border-red-200 transition cursor-pointer disabled:opacity-50'
+                : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200/80 transition cursor-pointer disabled:opacity-50'
+            }
           >
             {uploadingQuick === 'pdf' ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <FileText className="w-3.5 h-3.5" />
             )}
-            <span>แนบ PDF</span>
+            <span>{embedded ? 'PDF' : 'แนบ PDF'}</span>
           </button>
 
-          <div className="h-5 w-px bg-neutral-200 mx-0.5 hidden sm:block" />
+          {!embedded && (
+            <>
+              <div className="h-5 w-px bg-neutral-200 mx-0.5 hidden sm:block" />
 
-          <button
-            type="button"
-            disabled={past.length === 0}
-            onClick={handleUndo}
-            title="ย้อนกลับ (Undo)"
-            className="inline-flex items-center justify-center p-1.5 rounded-lg text-neutral-600 hover:bg-neutral-100 border border-neutral-200/80 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-          >
-            <Undo2 className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            disabled={future.length === 0}
-            onClick={handleRedo}
-            title="ทำซ้ำ (Redo)"
-            className="inline-flex items-center justify-center p-1.5 rounded-lg text-neutral-600 hover:bg-neutral-100 border border-neutral-200/80 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-          >
-            <Redo2 className="w-3.5 h-3.5" />
-          </button>
+              <button
+                type="button"
+                disabled={past.length === 0}
+                onClick={handleUndo}
+                title="ย้อนกลับ (Undo)"
+                className="inline-flex items-center justify-center p-1.5 rounded-lg text-neutral-600 hover:bg-neutral-100 border border-neutral-200/80 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={future.length === 0}
+                onClick={handleRedo}
+                title="ทำซ้ำ (Redo)"
+                className="inline-flex items-center justify-center p-1.5 rounded-lg text-neutral-600 hover:bg-neutral-100 border border-neutral-200/80 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+              >
+                <Redo2 className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
         </div>
 
         {/* Mode Switcher */}
@@ -686,7 +713,7 @@ export default function VisualContentEditor({
           <button
             type="button"
             onClick={() => handleModeSwitch('visual')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
               mode === 'visual'
                 ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
                 : 'text-neutral-500 hover:text-neutral-900'
@@ -698,7 +725,7 @@ export default function VisualContentEditor({
           <button
             type="button"
             onClick={() => handleModeSwitch('preview')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
               mode === 'preview'
                 ? 'bg-white text-emerald-700 shadow-2xs font-semibold'
                 : 'text-neutral-500 hover:text-neutral-900'
@@ -710,7 +737,7 @@ export default function VisualContentEditor({
           <button
             type="button"
             onClick={() => handleModeSwitch('code')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
               mode === 'code'
                 ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
                 : 'text-neutral-500 hover:text-neutral-900'
@@ -1315,10 +1342,12 @@ export default function VisualContentEditor({
       )}
 
       {/* Footer status bar */}
-      <div className="px-3 py-1.5 bg-neutral-100/70 border-t border-neutral-200 flex items-center justify-between text-[11px] text-neutral-500">
-        <span>{blocks.length} บล็อกเนื้อหา</span>
-        <span>{value?.length || 0} ตัวอักษร</span>
-      </div>
+      {!embedded && (
+        <div className="px-3 py-1.5 bg-neutral-100/70 border-t border-neutral-200 flex items-center justify-between text-[11px] text-neutral-500">
+          <span>{blocks.length} บล็อกเนื้อหา</span>
+          <span>{value?.length || 0} ตัวอักษร</span>
+        </div>
+      )}
 
       {/* Insert Link Modal */}
       {linkModal && (

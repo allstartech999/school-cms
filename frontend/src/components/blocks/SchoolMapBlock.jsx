@@ -13,6 +13,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import SvgCampusMapView from './SvgCampusMapView';
+import InlineText from '../admin/inline/InlineText';
 import {
   BUILDING_CATEGORIES,
   getCategoryMeta,
@@ -142,7 +143,7 @@ function ImageHotspotMap({ mapImageUrl, buildings, selectedId, onSelect }) {
 }
 
 export default function SchoolMapBlock(props) {
-  const { siteSettings } = props;
+  const { siteSettings, editable = false, onPatchProps } = props;
   const campusMap = useMemo(() => parseCampusMap(props, siteSettings), [props, siteSettings]);
 
   const title = props.title || campusMap.title || 'แผนผังอาคารและสถานที่ภายในโรงเรียน';
@@ -222,10 +223,22 @@ export default function SchoolMapBlock(props) {
             <span>แผนผังสถานศึกษา</span>
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            {title}
+            <InlineText
+              editable={editable}
+              value={title}
+              onChange={(val) => onPatchProps?.({ title: val })}
+              placeholder="แผนผังอาคารและสถานที่ภายในโรงเรียน"
+            />
           </h1>
-          {subtitle && (
-            <p className="text-sm text-slate-600 max-w-2xl">{subtitle}</p>
+          {(subtitle || editable) && (
+            <p className="text-sm text-slate-600 max-w-2xl">
+              <InlineText
+                editable={editable}
+                value={subtitle}
+                onChange={(val) => onPatchProps?.({ subtitle: val })}
+                placeholder="คำอธิบายย่อย (ไม่บังคับ)"
+              />
+            </p>
           )}
         </div>
 

@@ -10,6 +10,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
+import InlineText from '../admin/inline/InlineText';
 
 function parseProfile(siteSettings) {
   if (!siteSettings?.school_profile_json) return {};
@@ -22,7 +23,7 @@ function parseProfile(siteSettings) {
 }
 
 export default function SchoolHistoryBlock(props) {
-  const { siteSettings } = props;
+  const { siteSettings, editable = false, onPatchProps } = props;
   const profile = parseProfile(siteSettings);
   const schoolName = siteSettings?.school_name || profile.schoolFullName || 'สถานศึกษา';
 
@@ -78,6 +79,7 @@ export default function SchoolHistoryBlock(props) {
   const managementModel = props.managementModel || profile.managementModel || null;
 
   const navigateTo = (path) => {
+    if (editable) return;
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (window.history && window.history.pushState) {
       window.history.pushState(null, '', path);
@@ -93,13 +95,29 @@ export default function SchoolHistoryBlock(props) {
       {/* Header Title */}
       <div className="text-center max-w-3xl mx-auto mb-10">
         <span className="inline-block px-3.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider mb-2.5 shadow-2xs">
-          {badge}
+          <InlineText
+            editable={editable}
+            value={badge}
+            onChange={(val) => onPatchProps?.({ badge: val })}
+            placeholder="ป้ายกำกับ"
+          />
         </span>
         <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold site-emerald tracking-tight">
-          {title}
+          <InlineText
+            editable={editable}
+            value={title}
+            onChange={(val) => onPatchProps?.({ title: val })}
+            placeholder="ประวัติความเป็นมาและวิสัยทัศน์"
+          />
         </h1>
         <p className="text-xs sm:text-sm text-[#64748B] mt-2.5 font-medium max-w-xl mx-auto">
-          {subtitle}
+          <InlineText
+            editable={editable}
+            value={subtitle}
+            onChange={(val) => onPatchProps?.({ subtitle: val })}
+            placeholder="คำอธิบายย่อย..."
+            multiline={true}
+          />
         </p>
 
         {/* Sub Navigation Bar to related school info */}

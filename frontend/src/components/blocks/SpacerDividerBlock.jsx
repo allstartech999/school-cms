@@ -1,4 +1,5 @@
 import React from 'react';
+import InlineText from '../admin/inline/InlineText';
 
 const HEIGHT_CLASSES = {
   sm: 'py-3',
@@ -18,6 +19,8 @@ export default function SpacerDividerBlock({
   size = 'md', // 'sm' | 'md' | 'lg' | 'xl'
   style = 'solid', // 'none' | 'solid' | 'dashed' | 'emerald'
   label = '',
+  editable = false,
+  onPatchProps,
 }) {
   const padCls = HEIGHT_CLASSES[size] || HEIGHT_CLASSES.md;
   const lineCls = LINE_CLASSES[style] || LINE_CLASSES.solid;
@@ -25,13 +28,23 @@ export default function SpacerDividerBlock({
   return (
     <div className={`max-w-5xl mx-auto px-4 sm:px-6 ${padCls}`}>
       {style === 'none' ? (
-        <div />
-      ) : label ? (
+        editable ? (
+          <div className="border border-dashed border-neutral-200 rounded-lg py-1 text-center text-[11px] text-neutral-400">
+            เว้นระยะ ({size})
+          </div>
+        ) : (
+          <div />
+        )
+      ) : label || editable ? (
         <div className="flex items-center gap-4">
           <div className={`flex-1 ${lineCls}`} />
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider shrink-0">
-            {label}
-          </span>
+          <InlineText
+            editable={editable}
+            value={label}
+            onChange={(val) => onPatchProps?.({ label: val })}
+            placeholder="ข้อความคั่น (ไม่บังคับ)"
+            className="text-xs font-bold text-slate-400 uppercase tracking-wider shrink-0"
+          />
           <div className={`flex-1 ${lineCls}`} />
         </div>
       ) : (

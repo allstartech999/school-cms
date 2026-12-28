@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Eye, ArrowRight, Newspaper, Loader2 } from 'lucide-react';
 import { fetchPosts } from '../../api';
+import InlineText from '../admin/inline/InlineText';
 
 export default function NewsFeedBlock({
   title = 'ข่าวสารและประชาสัมพันธ์ล่าสุด',
@@ -8,6 +9,8 @@ export default function NewsFeedBlock({
   category = '',
   limit = 6,
   layout = 'grid', // 'grid' | 'list'
+  editable = false,
+  onPatchProps,
 }) {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,6 +40,7 @@ export default function NewsFeedBlock({
   }, [category, limit]);
 
   const navigateToPost = (slugOrId) => {
+    if (editable) return;
     const path = `/post/${slugOrId}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (window.history && window.history.pushState) {
@@ -62,17 +66,29 @@ export default function NewsFeedBlock({
 
   return (
     <section className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-      {(title || subtitle) && (
+      {(title || subtitle || editable) && (
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-          <div>
-            {title && (
+          <div className="flex-1 min-w-0">
+            {(title || editable) && (
               <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
                 <span className="w-2 h-7 bg-emerald-600 rounded-full inline-block shrink-0" />
-                <span>{title}</span>
+                <InlineText
+                  editable={editable}
+                  value={title}
+                  onChange={(val) => onPatchProps?.({ title: val })}
+                  placeholder="หัวข้อข่าวสารล่าสุด..."
+                />
               </h2>
             )}
-            {subtitle && (
-              <p className="mt-1.5 text-sm sm:text-base text-slate-600">{subtitle}</p>
+            {(subtitle || editable) && (
+              <p className="mt-1.5 text-sm sm:text-base text-slate-600">
+                <InlineText
+                  editable={editable}
+                  value={subtitle}
+                  onChange={(val) => onPatchProps?.({ subtitle: val })}
+                  placeholder="คำอธิบายสั้นๆ (ไม่บังคับ)"
+                />
+              </p>
             )}
           </div>
           {category && category !== 'ทั้งหมด' && (

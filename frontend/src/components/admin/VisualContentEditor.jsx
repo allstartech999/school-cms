@@ -709,44 +709,60 @@ export default function VisualContentEditor({
         </div>
 
         {/* Mode Switcher */}
-        <div className="flex items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-[11px]">
+        {embedded ? (
           <button
             type="button"
-            onClick={() => handleModeSwitch('visual')}
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
-              mode === 'visual'
-                ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
-                : 'text-neutral-500 hover:text-neutral-900'
-            }`}
-          >
-            <LayoutList className="w-3 h-3" />
-            <span>แก้ไข</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleModeSwitch('preview')}
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
-              mode === 'preview'
-                ? 'bg-white text-emerald-700 shadow-2xs font-semibold'
-                : 'text-neutral-500 hover:text-neutral-900'
-            }`}
-          >
-            <Eye className="w-3 h-3" />
-            <span>ตัวอย่าง</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleModeSwitch('code')}
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
+            onClick={() => handleModeSwitch(mode === 'code' ? 'visual' : 'code')}
+            title={mode === 'code' ? 'กลับไปแก้ไขแบบบล็อก' : 'สลับไปแก้ไข Markdown'}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
               mode === 'code'
-                ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
-                : 'text-neutral-500 hover:text-neutral-900'
+                ? 'bg-indigo-50 text-indigo-700 border-indigo-200 font-semibold'
+                : 'bg-white text-neutral-500 hover:text-neutral-800 border-neutral-200 hover:bg-neutral-50'
             }`}
           >
-            <Code2 className="w-3 h-3" />
-            <span>Markdown</span>
+            {mode === 'code' ? <LayoutList className="w-3 h-3" /> : <Code2 className="w-3 h-3" />}
+            <span>{mode === 'code' ? 'แก้ไขแบบปกติ' : 'Markdown'}</span>
           </button>
-        </div>
+        ) : (
+          <div className="flex items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-[11px]">
+            <button
+              type="button"
+              onClick={() => handleModeSwitch('visual')}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
+                mode === 'visual'
+                  ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              <LayoutList className="w-3 h-3" />
+              <span>แก้ไข</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleModeSwitch('preview')}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
+                mode === 'preview'
+                  ? 'bg-white text-emerald-700 shadow-2xs font-semibold'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              <Eye className="w-3 h-3" />
+              <span>ตัวอย่าง</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleModeSwitch('code')}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
+                mode === 'code'
+                  ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              <Code2 className="w-3 h-3" />
+              <span>Markdown</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Block Inserter Palette */}
@@ -785,7 +801,7 @@ export default function VisualContentEditor({
 
       {/* Body */}
       {mode === 'visual' && (
-        <div className="p-3 space-y-2.5 min-h-[160px]">
+        <div className={embedded ? 'py-1 space-y-2 min-h-[120px]' : 'p-3 space-y-2.5 min-h-[160px]'}>
           {blocks.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-10 text-center bg-white rounded-xl border border-dashed border-neutral-300 px-4">
               <LayoutList className="w-8 h-8 text-neutral-300 mb-2" />
@@ -844,14 +860,22 @@ export default function VisualContentEditor({
                       setDragBlockIdx(null);
                       setDragOverBlockIdx(null);
                     }}
-                    className={`group bg-white rounded-xl border transition shadow-2xs overflow-hidden ${
+                    className={`group bg-white rounded-xl border transition overflow-hidden ${
                       dragOverBlockIdx === index
                         ? 'border-emerald-500 ring-2 ring-emerald-300'
-                        : 'border-neutral-200 hover:border-emerald-300'
+                        : embedded
+                        ? 'border-neutral-200/70 hover:border-emerald-300 focus-within:border-emerald-400 focus-within:ring-1 focus-within:ring-emerald-200'
+                        : 'border-neutral-200 hover:border-emerald-300 shadow-2xs'
                     } ${dragBlockIdx === index ? 'opacity-60' : ''}`}
                   >
                     {/* Block Header Bar */}
-                    <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-neutral-50/80 border-b border-neutral-100">
+                    <div
+                      className={`flex items-center justify-between gap-2 px-2.5 py-1 border-b ${
+                        embedded
+                          ? 'bg-transparent border-neutral-100/80 group-hover:bg-neutral-50/70 group-focus-within:bg-neutral-50/80 transition-colors'
+                          : 'bg-neutral-50/80 border-neutral-100'
+                      }`}
+                    >
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-600 min-w-0">
                         <span
                           draggable

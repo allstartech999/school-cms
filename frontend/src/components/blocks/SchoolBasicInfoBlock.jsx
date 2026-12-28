@@ -40,6 +40,13 @@ export default function SchoolBasicInfoBlock(props) {
 
   return (
     <div className="space-y-6 py-4">
+      {props.editable && (
+        <div className="max-w-4xl mx-auto px-4 sm:px-6">
+          <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-2">
+            <span>บล็อกข้อมูลโรงเรียนแบบรวม — คลิกปุ่ม &ldquo;แยกเป็นบล็อกย่อย&rdquo; ในแถบตั้งค่าด้านขวาเพื่อแก้ไขทีละส่วนแบบอิสระ</span>
+          </div>
+        </div>
+      )}
       <SchoolIdentityHeaderBlock
         siteSettings={siteSettings}
         badge="ข้อมูลสถานศึกษา"

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Video } from 'lucide-react';
+import InlineText from '../admin/inline/InlineText';
 
 function getEmbedInfo(url = '') {
   const trimmed = String(url).trim();
@@ -43,21 +44,35 @@ export default function VideoEmbedBlock({
   url = '',
   caption = '',
   aspectRatio = '16/9', // '16/9' | '4/3'
+  editable = false,
+  onPatchProps,
 }) {
   const embed = getEmbedInfo(url);
   const ratioCls = aspectRatio === '4/3' ? 'aspect-4/3' : 'aspect-video';
 
   return (
     <section className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      {(title || subtitle) && (
+      {(title || subtitle || editable) && (
         <div className="text-center max-w-2xl mx-auto mb-6 space-y-2">
-          {title && (
+          {(title || editable) && (
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              {title}
+              <InlineText
+                editable={editable}
+                value={title}
+                onChange={(val) => onPatchProps?.({ title: val })}
+                placeholder="หัวข้อวิดีโอ..."
+              />
             </h2>
           )}
-          {subtitle && (
-            <p className="text-sm sm:text-base text-slate-600">{subtitle}</p>
+          {(subtitle || editable) && (
+            <p className="text-sm sm:text-base text-slate-600">
+              <InlineText
+                editable={editable}
+                value={subtitle}
+                onChange={(val) => onPatchProps?.({ subtitle: val })}
+                placeholder="คำอธิบายสั้นๆ (ไม่บังคับ)"
+              />
+            </p>
           )}
         </div>
       )}
@@ -68,7 +83,7 @@ export default function VideoEmbedBlock({
             <iframe
               src={embed.src}
               title={title || 'Embedded video'}
-              className="w-full h-full border-0"
+              className={`w-full h-full border-0 ${editable ? 'pointer-events-none' : ''}`}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
@@ -82,14 +97,19 @@ export default function VideoEmbedBlock({
             <Video className="w-10 h-10 mb-2 opacity-60" />
             <p className="text-xs sm:text-sm font-medium">
               {embed.kind === 'empty'
-                ? 'วางลิงก์ YouTube, Facebook, Vimeo หรือไฟล์ .mp4 เพื่อแสดงวิดีโอ'
+                ? 'วางลิงก์ YouTube, Facebook, Vimeo หรือไฟล์ .mp4 ในแถบตั้งค่าด้านขวา'
                 : 'รูปแบบลิงก์วิดีโอยังไม่รองรับการฝังอัตโนมัติ'}
             </p>
           </div>
         )}
-        {caption && (
+        {(caption || editable) && (
           <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 text-xs sm:text-sm text-slate-600 text-center">
-            {caption}
+            <InlineText
+              editable={editable}
+              value={caption}
+              onChange={(val) => onPatchProps?.({ caption: val })}
+              placeholder="คำบรรยายใต้วิดีโอ (ไม่บังคับ)"
+            />
           </div>
         )}
       </div>

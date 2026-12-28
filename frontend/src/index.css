@@ -282,5 +282,27 @@
   animation-play-state: paused;
 }
 
+/* TipTap Inline Visual Editor */
+.tiptap-visual-editor .tiptap p.is-editor-empty:first-child::before {
+  color: #94a3b8;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.tiptap-visual-editor .tiptap hr {
+  border: 0;
+  border-top: 2px solid #e2e8f0;
+  margin: 1.5rem 0;
+}
+
+.tiptap-visual-editor .tiptap .ProseMirror-selectednode {
+  outline: 2px solid var(--color-emerald-500, #10b981);
+  outline-offset: 2px;
+  border-radius: 0.75rem;
+}
+
+
 
 

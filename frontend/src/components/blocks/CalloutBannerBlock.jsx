@@ -7,6 +7,7 @@ import {
   Sparkles,
   ArrowRight,
 } from 'lucide-react';
+import InlineText from '../admin/inline/InlineText';
 
 const TONES = {
   emerald: {
@@ -68,6 +69,8 @@ export default function CalloutBannerBlock({
   icon = 'Megaphone',
   ctaText = '',
   ctaUrl = '',
+  editable = false,
+  onPatchProps,
 }) {
   const theme = TONES[tone] || TONES.emerald;
   const Icon = ICONS[icon] || Megaphone;
@@ -79,42 +82,67 @@ export default function CalloutBannerBlock({
       <div
         className={`rounded-3xl border p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6 ${theme.wrap}`}
       >
-        <div className="flex items-start gap-4 min-w-0">
+        <div className="flex items-start gap-4 min-w-0 flex-1">
           <div
             className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${theme.iconBg}`}
           >
             <Icon className="w-6 h-6" />
           </div>
-          <div className="space-y-1.5 min-w-0">
-            {badge && (
+          <div className="space-y-1.5 min-w-0 flex-1">
+            {(badge || editable) && (
               <span
                 className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${theme.badge}`}
               >
-                {badge}
+                <InlineText
+                  editable={editable}
+                  value={badge}
+                  onChange={(val) => onPatchProps?.({ badge: val })}
+                  placeholder="ป้ายกำกับ"
+                />
               </span>
             )}
-            {heading && (
-              <h3 className="text-lg sm:text-2xl font-extrabold tracking-tight leading-snug">
-                {heading}
+            {(heading || editable) && (
+              <h3 className="text-lg sm:text-2xl font-extrabold tracking-tight leading-snug text-current">
+                <InlineText
+                  editable={editable}
+                  value={heading}
+                  onChange={(val) => onPatchProps?.({ heading: val })}
+                  placeholder="หัวข้อประกาศสำคัญ..."
+                  multiline={true}
+                  className="text-current"
+                />
               </h3>
             )}
-            {description && (
+            {(description || editable) && (
               <p className={`text-sm leading-relaxed whitespace-pre-line ${theme.sub}`}>
-                {description}
+                <InlineText
+                  editable={editable}
+                  value={description}
+                  onChange={(val) => onPatchProps?.({ description: val })}
+                  placeholder="รายละเอียดข้อความ..."
+                  multiline={true}
+                  className="text-current"
+                />
               </p>
             )}
           </div>
         </div>
 
-        {ctaText && safeHref && (
+        {(ctaText || editable) && (safeHref || editable) && (
           <a
-            href={safeHref}
-            target={isExternal ? '_blank' : undefined}
-            rel={isExternal ? 'noopener noreferrer' : undefined}
+            href={safeHref || '#'}
+            target={isExternal && !editable ? '_blank' : undefined}
+            rel={isExternal && !editable ? 'noopener noreferrer' : undefined}
+            onClick={editable ? (e) => e.preventDefault() : undefined}
             className={`inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-sm font-bold transition shadow-xs shrink-0 ${theme.btn}`}
           >
-            <span>{ctaText}</span>
-            <ArrowRight className="w-4 h-4" />
+            <InlineText
+              editable={editable}
+              value={ctaText}
+              onChange={(val) => onPatchProps?.({ ctaText: val })}
+              placeholder="ข้อความปุ่ม"
+            />
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </a>
         )}
       </div>

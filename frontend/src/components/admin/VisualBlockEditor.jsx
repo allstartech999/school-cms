@@ -52,9 +52,10 @@ import {
   createPreviewChannelId,
   subscribePreviewChannel,
 } from '../../utils/livePreview';
-import BlockRenderer from '../BlockRenderer';
+import BlockRenderer, { BLOCK_COMPONENTS, getBlockWrapperProps } from '../BlockRenderer';
 import AdminImagePickerField from './AdminImagePickerField';
 import VisualContentEditor from './VisualContentEditor';
+import MediaLibraryPickerModal from './inline/MediaLibraryPickerModal';
 import ColorPicker from './ui/ColorPicker';
 import {
   PILLAR_ICON_OPTIONS,
@@ -621,11 +622,19 @@ export default function VisualBlockEditor({
   previewTitle = '',
   previewKind = 'page',
   seamless = false,
+  studioMode = false,
+  canvasHeader = null,
+  documentSidebar = null,
+  documentTabLabel = 'เอกสาร',
+  sidebarOpen = true,
+  onSidebarOpenChange = null,
 }) {
   const [mode, setMode] = useState('visual'); // 'visual' | 'preview' | 'json'
   const [blocks, setBlocks] = useState(() => safeParseBlocks(value));
   const [lastSynced, setLastSynced] = useState(value);
-  const [expandedIndex, setExpandedIndex] = useState(0);
+  const [expandedIndex, setExpandedIndex] = useState(studioMode ? -1 : 0);
+  const [inspectorTab, setInspectorTab] = useState('doc'); // 'doc' | 'block'
+  const [mediaPickerState, setMediaPickerState] = useState({ open: false, onSelect: null });
   const [inserterOpen, setInserterOpen] = useState(false);
   const [insertAtIndex, setInsertAtIndex] = useState(null);
   const [past, setPast] = useState([]);
@@ -761,6 +770,7 @@ export default function VisualBlockEditor({
     }
     commit(next);
     setExpandedIndex(nextExpanded);
+    if (studioMode) setInspectorTab('block');
     setInsertAtIndex(null);
     setInserterOpen(false);
   };
@@ -4077,6 +4087,746 @@ export default function VisualBlockEditor({
       </div>
     );
   };
+
+  const openMediaPicker = (callback) => {
+    setMediaPickerState({ open: true, onSelect: callback });
+  };
+
+  const renderStudioCanvas = () => {
+    const deviceWidthCls =
+      previewDevice === 'mobile'
+        ? 'max-w-[390px] mx-auto rounded-3xl shadow-lg border border-neutral-200/90'
+        : previewDevice === 'tablet'
+        ? 'max-w-[768px] mx-auto rounded-3xl shadow-md border border-neutral-200/90'
+        : 'max-w-[1360px] mx-auto rounded-2xl shadow-xs border border-neutral-200/80';
+
+    const editorContext = {
+      editable: true,
+      token,
+      mediaList,
+      onMediaUploaded,
+      showNotification,
+      linkTargets,
+      openMediaPicker,
+      onPatchBlockProps: (blockIdx, patch) => updateBlockProps(blockIdx, patch),
+    };
+
+    const makeNestedRenderer = () => {
+      const renderNestedBlocks = (nestedBlocks, depth = 1, nestedOpts = null) => {
+        if (depth > 3 || !Array.isArray(nestedBlocks)) return null;
+        return nestedBlocks.map((child, childIdx) => {
+          const ChildComp = BLOCK_COMPONENTS[child?.type];
+          if (!ChildComp) return null;
+          const childWrapper = getBlockWrapperProps(child?.style);
+          const childOnPatch = nestedOpts?.onPatchChild
+            ? (patch) => nestedOpts.onPatchChild(childIdx, patch)
+            : undefined;
+          const childEl = (
+            <ChildComp
+              key={childIdx}
+              siteSettings={siteSettings}
+              editable={true}
+              onPatchProps={childOnPatch}
+              editorContext={editorContext}
+              renderNestedBlocks={(nb, nextOpts) =>
+                renderNestedBlocks(nb, depth + 1, nextOpts || nestedOpts)
+              }
+              {...(child.props || {})}
+            />
+          );
+          if (!childWrapper) return childEl;
+          return (
+            <div key={childIdx} id={childWrapper.id} className={childWrapper.className}>
+              {childEl}
+            </div>
+          );
+        });
+      };
+      return renderNestedBlocks;
+    };
+
+    return (
+      <div
+        className="flex-1 min-w-0 overflow-y-auto bg-neutral-100/80 px-3 sm:px-6 lg:px-8 py-4 sm:py-6"
+        onClick={() => {
+          setExpandedIndex(-1);
+          setInspectorTab('doc');
+        }}
+      >
+        <div
+          className={`w-full bg-white px-4 sm:px-8 lg:px-10 py-6 sm:py-8 min-h-[calc(100vh-140px)] transition-all duration-200 ${deviceWidthCls}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Optional Document Hero Header (Title / Cover Image) */}
+          {canvasHeader && (
+            <div
+              className="mb-4"
+              onClick={() => {
+                setExpandedIndex(-1);
+                setInspectorTab('doc');
+              }}
+            >
+              {typeof canvasHeader === 'function' ? canvasHeader({ openMediaPicker }) : canvasHeader}
+            </div>
+          )}
+
+          {/* Top Insert Between Trigger */}
+          {blocks.length > 0 && (
+            <div className="group/insert flex items-center justify-center h-4 -my-1 relative z-10">
+              <div className="absolute inset-x-0 top-1/2 h-px bg-emerald-400/0 group-hover/insert:bg-emerald-400/70 transition-colors" />
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setInsertAtIndex(0);
+                  setInserterOpen(true);
+                }}
+                className="relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white text-emerald-700 border border-emerald-300 shadow-2xs opacity-0 group-hover/insert:opacity-100 transition cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> แทรกบล็อกตรงนี้
+              </button>
+            </div>
+          )}
+
+          {blocks.length === 0 ? (
+            <div className="py-16 px-6 text-center border-2 border-dashed border-neutral-200 rounded-3xl bg-neutral-50/50 space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                <Blocks className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-base font-bold text-neutral-800">เริ่มสร้างเนื้อหาบนหน้านี้</p>
+                <p className="text-sm text-neutral-500 mt-1">
+                  คลิกปุ่มด้านล่างเพื่อเพิ่มบล็อก แล้วคลิกแก้ไขข้อความและรูปภาพได้ทันทีบนหน้าจอจริง
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInsertAtIndex(0);
+                    addBlock('rich_text');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs cursor-pointer transition"
+                >
+                  <Type className="w-4 h-4" /> เพิ่มเนื้อหาบทความ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInsertAtIndex(0);
+                    addBlock('hero_banner');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-sm font-semibold cursor-pointer transition"
+                >
+                  <Sparkles className="w-4 h-4" /> เพิ่มแบนเนอร์หัวข้อ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInsertAtIndex(null);
+                    setInserterOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-sm font-semibold cursor-pointer transition"
+                >
+                  <Plus className="w-4 h-4" /> เลือกบล็อกทั้งหมด
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {blocks.map((block, idx) => {
+                const Comp = BLOCK_COMPONENTS[block.type];
+                const def = BLOCK_MAP[block.type];
+                const isSelected = expandedIndex === idx;
+                const wrapper = getBlockWrapperProps(block.style);
+                const BlockIcon = def?.icon || Blocks;
+
+                const renderedBlock = Comp ? (
+                  <Comp
+                    siteSettings={siteSettings}
+                    editable={true}
+                    onPatchProps={(patch) => updateBlockProps(idx, patch)}
+                    editorContext={editorContext}
+                    renderNestedBlocks={makeNestedRenderer()}
+                    {...(block.props || {})}
+                  />
+                ) : (
+                  <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                    ไม่พบคอมโพเนนต์สำหรับบล็อกประเภท <code>{block.type}</code>
+                  </div>
+                );
+
+                return (
+                  <React.Fragment key={idx}>
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setExpandedIndex(idx);
+                        setInspectorTab('block');
+                      }}
+                      onDragOver={(e) => {
+                        if (dragIdx !== null && dragIdx !== idx) {
+                          e.preventDefault();
+                          setDragOverIdx(idx);
+                        }
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverIdx === idx) setDragOverIdx(null);
+                      }}
+                      onDrop={(e) => {
+                        if (dragIdx !== null) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          reorderBlock(dragIdx, idx);
+                        }
+                        setDragIdx(null);
+                        setDragOverIdx(null);
+                      }}
+                      className={`relative group/block rounded-2xl transition-all ${
+                        dragOverIdx === idx
+                          ? 'ring-2 ring-emerald-500 ring-offset-2 bg-emerald-50/20'
+                          : isSelected
+                          ? 'ring-2 ring-emerald-500/90 ring-offset-2'
+                          : 'hover:ring-1 hover:ring-dashed hover:ring-emerald-400/90 hover:ring-offset-1'
+                      } ${dragIdx === idx ? 'opacity-50' : ''}`}
+                    >
+                      {/* Floating Label & Drag Handle (Top-Left) */}
+                      <div
+                        className={`absolute -top-3.5 left-3 z-30 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold shadow-sm border transition-opacity ${
+                          isSelected
+                            ? 'bg-emerald-600 text-white border-emerald-600 opacity-100'
+                            : 'bg-white text-neutral-700 border-neutral-200 opacity-0 group-hover/block:opacity-100'
+                        }`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <span
+                          draggable
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            setDragIdx(idx);
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', String(idx));
+                          }}
+                          onDragEnd={() => {
+                            setDragIdx(null);
+                            setDragOverIdx(null);
+                          }}
+                          title="ลากเพื่อย้ายลำดับบล็อก"
+                          className="cursor-grab active:cursor-grabbing"
+                        >
+                          <GripVertical className="w-3 h-3" />
+                        </span>
+                        <BlockIcon className="w-3 h-3 shrink-0" />
+                        <span>{def?.label || block.type}</span>
+                      </div>
+
+                      {/* Floating Block Action Toolbar (Top-Right) */}
+                      <div
+                        className={`absolute -top-3.5 right-3 z-30 inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full bg-white border border-neutral-200 shadow-sm transition-opacity ${
+                          isSelected
+                            ? 'opacity-100'
+                            : 'opacity-0 group-hover/block:opacity-100 focus-within:opacity-100'
+                        }`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveBlock(idx, -1)}
+                          title="เลื่อนบล็อกขึ้น"
+                          className="p-1 rounded-full text-neutral-600 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === blocks.length - 1}
+                          onClick={() => moveBlock(idx, 1)}
+                          title="เลื่อนบล็อกลง"
+                          className="p-1 rounded-full text-neutral-600 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => duplicateBlock(idx)}
+                          title="ทำซ้ำบล็อก"
+                          className="p-1 rounded-full text-neutral-600 hover:bg-neutral-100 cursor-pointer"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExpandedIndex(idx);
+                            setInspectorTab('block');
+                            onSidebarOpenChange?.(true);
+                          }}
+                          title="ตั้งค่าบล็อก"
+                          className="p-1 rounded-full text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                        >
+                          <Paintbrush className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteBlock(idx)}
+                          title="ลบบล็อก"
+                          className="p-1 rounded-full text-neutral-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {/* Actual Block Output */}
+                      <div className={wrapper ? wrapper.className : undefined} id={wrapper?.id}>
+                        {renderedBlock}
+                      </div>
+                    </div>
+
+                    {/* Insert Between Divider */}
+                    <div className="group/insert flex items-center justify-center h-4 -my-1 relative z-10">
+                      <div className="absolute inset-x-0 top-1/2 h-px bg-emerald-400/0 group-hover/insert:bg-emerald-400/70 transition-colors" />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInsertAtIndex(idx + 1);
+                          setInserterOpen(true);
+                        }}
+                        className="relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white text-emerald-700 border border-emerald-300 shadow-2xs opacity-0 group-hover/insert:opacity-100 transition cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" /> แทรกบล็อกตรงนี้
+                      </button>
+                    </div>
+                  </React.Fragment>
+                );
+              })}
+
+              {/* Bottom Add Block CTA */}
+              <div className="pt-4 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInsertAtIndex(null);
+                    setInserterOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-dashed border-neutral-300 hover:border-emerald-400 hover:bg-emerald-50/50 text-neutral-500 hover:text-emerald-700 text-sm font-semibold transition cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>เพิ่มบล็อกใหม่</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderStudioInspector = () => {
+    const selectedBlock =
+      expandedIndex >= 0 && expandedIndex < blocks.length ? blocks[expandedIndex] : null;
+    const selectedDef = selectedBlock ? BLOCK_MAP[selectedBlock.type] : null;
+    const st = selectedBlock?.style || {};
+    const selCls =
+      'w-full py-1.5 px-2.5 bg-white rounded-lg border border-neutral-200 text-xs focus:border-emerald-500 outline-none';
+
+    return (
+      <aside className="fixed lg:static right-0 top-16 bottom-0 z-30 w-[320px] sm:w-[340px] lg:w-[340px] xl:w-[380px] shrink-0 bg-neutral-50 border-l border-neutral-200 flex flex-col overflow-hidden shadow-xl lg:shadow-none">
+        {/* 2-Tab Inspector Header */}
+        <div className="flex items-center border-b border-neutral-200 bg-white px-2 pt-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setInspectorTab('doc')}
+            className={`flex-1 pb-2.5 px-2 text-xs font-bold border-b-2 transition cursor-pointer ${
+              inspectorTab === 'doc'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-neutral-500 hover:text-neutral-800'
+            }`}
+          >
+            {documentTabLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => setInspectorTab('block')}
+            className={`flex-1 pb-2.5 px-2 text-xs font-bold border-b-2 transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              inspectorTab === 'block'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-neutral-500 hover:text-neutral-800'
+            }`}
+          >
+            <span>บล็อก</span>
+            {selectedBlock && (
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            )}
+          </button>
+          {onSidebarOpenChange && (
+            <button
+              type="button"
+              onClick={() => onSidebarOpenChange(false)}
+              title="ซ่อนแถบตั้งค่า"
+              className="lg:hidden p-1.5 mb-1.5 rounded-lg hover:bg-neutral-100 text-neutral-500 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Tab Body */}
+        <div className="flex-1 overflow-y-auto">
+          {inspectorTab === 'doc' ? (
+            documentSidebar
+          ) : !selectedBlock ? (
+            <div className="p-8 text-center space-y-2 text-neutral-400">
+              <Paintbrush className="w-8 h-8 mx-auto opacity-40" />
+              <p className="text-sm font-semibold text-neutral-600">ยังไม่ได้เลือกบล็อก</p>
+              <p className="text-xs leading-relaxed">
+                คลิกที่บล็อกใดก็ได้บนหน้าจอเพื่อปรับตั้งค่ารายละเอียด สี พื้นหลัง หรือระยะห่าง
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-neutral-200/80">
+              <div className="p-4 bg-white flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-neutral-900 truncate">
+                    {selectedDef?.label || selectedBlock.type}
+                  </p>
+                  <p className="text-[11px] text-neutral-400 truncate">
+                    บล็อกลำดับที่ {expandedIndex + 1}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => duplicateBlock(expandedIndex)}
+                    title="ทำซ้ำ"
+                    className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-600 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteBlock(expandedIndex)}
+                    title="ลบบล็อก"
+                    className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-4 space-y-3 bg-white">
+                <h4 className="text-[11px] font-bold text-neutral-500 uppercase tracking-wide">
+                  การตั้งค่าบล็อก
+                </h4>
+                {renderBlockFields(selectedBlock, expandedIndex)}
+              </div>
+
+              <div className="p-4 space-y-3 bg-neutral-50">
+                <h4 className="text-[11px] font-bold text-neutral-500 uppercase tracking-wide">
+                  รูปแบบและระยะห่าง
+                </h4>
+                <div className="space-y-2.5">
+                  <div>
+                    <label className="block text-[11px] font-medium text-neutral-600 mb-1">พื้นหลัง</label>
+                    <select
+                      value={st.bg || 'none'}
+                      onChange={(e) => updateBlockStyle(expandedIndex, { bg: e.target.value })}
+                      className={selCls}
+                    >
+                      <option value="none">ปกติ (None)</option>
+                      <option value="white">ขาวมีกรอบ (White)</option>
+                      <option value="soft">เทาอ่อน (Soft)</option>
+                      <option value="emerald">เขียวอ่อน (Emerald)</option>
+                      <option value="gradient">ไล่สีเขียว (Gradient)</option>
+                      <option value="dark">เข้ม (Dark)</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-medium text-neutral-600 mb-1">ความกว้าง</label>
+                      <select
+                        value={st.width || 'default'}
+                        onChange={(e) => updateBlockStyle(expandedIndex, { width: e.target.value })}
+                        className={selCls}
+                      >
+                        <option value="default">ค่าเริ่มต้น</option>
+                        <option value="narrow">แคบอ่านง่าย</option>
+                        <option value="normal">ปกติ</option>
+                        <option value="wide">กว้าง</option>
+                        <option value="full">เต็มจอ</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-neutral-600 mb-1">ระยะบน–ล่าง</label>
+                      <select
+                        value={st.padding || 'default'}
+                        onChange={(e) => updateBlockStyle(expandedIndex, { padding: e.target.value })}
+                        className={selCls}
+                      >
+                        <option value="default">ค่าเริ่มต้น</option>
+                        <option value="none">ไม่มี</option>
+                        <option value="sm">เล็ก</option>
+                        <option value="md">กลาง</option>
+                        <option value="lg">ใหญ่</option>
+                        <option value="xl">ใหญ่มาก</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-neutral-600 mb-1">Anchor ID (#id)</label>
+                    <input
+                      type="text"
+                      placeholder="เช่น admission"
+                      value={st.anchorId || ''}
+                      onChange={(e) => updateBlockStyle(expandedIndex, { anchorId: e.target.value })}
+                      className={`${selCls} font-mono`}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-3 pt-1 text-xs text-neutral-700">
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(st.hideOnMobile)}
+                        onChange={(e) =>
+                          updateBlockStyle(expandedIndex, { hideOnMobile: e.target.checked })
+                        }
+                        className="rounded text-emerald-600"
+                      />
+                      <span>ซ่อนบนมือถือ</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(st.hideOnDesktop)}
+                        onChange={(e) =>
+                          updateBlockStyle(expandedIndex, { hideOnDesktop: e.target.checked })
+                        }
+                        className="rounded text-emerald-600"
+                      />
+                      <span>ซ่อนบนเดสก์ท็อป</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
+    );
+  };
+
+  if (studioMode) {
+    return (
+      <div className="flex flex-col flex-1 min-h-0 h-full overflow-hidden">
+        {/* Studio Top Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-2 bg-white border-b border-neutral-200 shrink-0 z-20">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (mode !== 'visual') setMode('visual');
+                setInsertAtIndex(null);
+                setInserterOpen((prev) => !prev);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-2xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>เพิ่มบล็อก</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={past.length === 0}
+              onClick={handleUndo}
+              title="ย้อนกลับ (Undo)"
+              className="inline-flex items-center justify-center p-2 rounded-lg text-neutral-600 hover:bg-neutral-100 border border-neutral-200/80 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+            >
+              <Undo2 className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              disabled={future.length === 0}
+              onClick={handleRedo}
+              title="ทำซ้ำ (Redo)"
+              className="inline-flex items-center justify-center p-2 rounded-lg text-neutral-600 hover:bg-neutral-100 border border-neutral-200/80 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+            >
+              <Redo2 className="w-4 h-4" />
+            </button>
+
+            <div className="hidden sm:flex items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 ml-1">
+              {[
+                { key: 'desktop', icon: Monitor, title: 'คอมพิวเตอร์ (Desktop)' },
+                { key: 'tablet', icon: Tablet, title: 'แท็บเล็ต (Tablet)' },
+                { key: 'mobile', icon: Smartphone, title: 'มือถือ (Mobile)' },
+              ].map((d) => {
+                const DevIcon = d.icon;
+                return (
+                  <button
+                    key={d.key}
+                    type="button"
+                    onClick={() => setPreviewDevice(d.key)}
+                    title={d.title}
+                    className={`p-1.5 rounded-md transition cursor-pointer ${
+                      previewDevice === d.key
+                        ? 'bg-white text-emerald-700 shadow-2xs'
+                        : 'text-neutral-500 hover:text-neutral-900'
+                    }`}
+                  >
+                    <DevIcon className="w-3.5 h-3.5" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-xs">
+              <button
+                type="button"
+                onClick={() => setMode('visual')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+                  mode === 'visual'
+                    ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
+                    : 'text-neutral-500 hover:text-neutral-900'
+                }`}
+              >
+                <Paintbrush className="w-3.5 h-3.5" />
+                <span>แก้ไขหน้าเว็บ</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('json')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+                  mode === 'json'
+                    ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
+                    : 'text-neutral-500 hover:text-neutral-900'
+                }`}
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                <span>ขั้นสูง (โค้ด)</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleOpenLivePreviewTab}
+              title="เปิดหน้าตัวอย่างในแท็บใหม่ และอัปเดตทันทีเมื่อแก้ไข"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer"
+            >
+              {previewTabConnected && (
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+              )}
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">เปิดตัวอย่างแท็บใหม่</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Block Inserter Drawer */}
+        {mode === 'visual' && inserterOpen && (
+          <div className="p-4 bg-white border-b border-neutral-200 space-y-3 max-h-[45vh] overflow-y-auto shadow-md z-20 shrink-0">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-neutral-800">
+                {insertAtIndex !== null
+                  ? `เลือกบล็อกที่จะแทรกตำแหน่งที่ ${insertAtIndex + 1}`
+                  : 'เลือกบล็อกที่ต้องการวางบนหน้าเว็บ'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setInsertAtIndex(null);
+                  setInserterOpen(false);
+                }}
+                className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {groups.map((grp) => (
+              <div key={grp}>
+                <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider mb-1.5">
+                  {grp}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {BLOCK_DEFS.filter((d) => d.group === grp).map((def) => {
+                    const Icon = def.icon;
+                    return (
+                      <button
+                        key={def.type}
+                        type="button"
+                        onClick={() => addBlock(def.type)}
+                        className="flex items-start gap-2.5 p-2.5 rounded-xl border border-neutral-200 bg-neutral-50 hover:bg-emerald-50 hover:border-emerald-300 text-left transition cursor-pointer"
+                      >
+                        <div className="w-8 h-8 rounded-lg bg-white border border-neutral-200 flex items-center justify-center shrink-0">
+                          <Icon className="w-4 h-4 text-emerald-600" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-neutral-800 truncate">
+                            {def.label}
+                          </div>
+                          <div className="text-[10px] text-neutral-500 leading-snug line-clamp-2">
+                            {def.description}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Main 2-Column Studio Body */}
+        <div className="relative flex flex-1 min-h-0 overflow-hidden">
+          {mode === 'visual' ? (
+            renderStudioCanvas()
+          ) : (
+            <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 bg-white space-y-2">
+              {jsonError && (
+                <div className="flex items-start gap-2 p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{jsonError}</span>
+                </div>
+              )}
+              <textarea
+                rows={24}
+                value={jsonText}
+                onChange={(e) => handleJsonChange(e.target.value)}
+                className="w-full py-3 px-4 bg-neutral-50 rounded-xl border border-neutral-200 text-xs focus:bg-white focus:border-indigo-500 outline-none leading-relaxed font-mono"
+                spellCheck={false}
+              />
+              <p className="text-[11px] text-neutral-400">
+                ข้อมูลนี้ใช้โครงสร้างเดียวกับ MCP tool <code>create_or_update_page</code> (ฟิลด์{' '}
+                <code>layout_data</code>) โดยตรง
+              </p>
+            </div>
+          )}
+
+          {/* Mobile backdrop for sidebar */}
+          {sidebarOpen && onSidebarOpenChange && (
+            <button
+              type="button"
+              aria-label="ปิดแถบตั้งค่า"
+              onClick={() => onSidebarOpenChange(false)}
+              className="lg:hidden fixed inset-0 top-16 z-20 bg-black/30 cursor-pointer"
+            />
+          )}
+
+          {sidebarOpen && renderStudioInspector()}
+        </div>
+
+        {/* Shared Media Library Picker Modal (above fullscreen editor z-50) */}
+        <MediaLibraryPickerModal
+          open={mediaPickerState.open}
+          onClose={() => setMediaPickerState({ open: false, onSelect: null })}
+          mediaList={mediaList}
+          onSelect={(url) => mediaPickerState.onSelect?.(url)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div

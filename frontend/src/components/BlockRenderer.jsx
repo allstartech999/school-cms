@@ -28,7 +28,7 @@ import SpacerDividerBlock from './blocks/SpacerDividerBlock';
 import ColumnsBlock from './blocks/ColumnsBlock';
 import AdaptiveContainer from './adaptive/AdaptiveContainer';
 
-const BLOCK_COMPONENTS = {
+export const BLOCK_COMPONENTS = {
   hero_banner: HeroBannerBlock,
   stats_bar: StatsBarBlock,
   feature_grid: FeatureGridBlock,
@@ -84,7 +84,7 @@ const WIDTH_CLASSES = {
   full: 'w-full',
 };
 
-function getBlockWrapperProps(style) {
+export function getBlockWrapperProps(style) {
   if (!style || typeof style !== 'object') return null;
   const bgCls = BG_CLASSES[style.bg] || '';
   const padCls = PAD_CLASSES[style.padding] || '';
@@ -109,7 +109,7 @@ function getBlockWrapperProps(style) {
   };
 }
 
-export default function BlockRenderer({ blocks, pageId, onPageUpdated, siteSettings }) {
+export default function BlockRenderer({ blocks, pageId, onPageUpdated, siteSettings, editorContext = null }) {
   if (!blocks) return null;
 
   let parsedBlocks = blocks;
@@ -126,6 +126,8 @@ export default function BlockRenderer({ blocks, pageId, onPageUpdated, siteSetti
     return null;
   }
 
+  const isEditable = Boolean(editorContext?.editable);
+
   return (
     <AdaptiveContainer className="w-full space-y-6">
       {parsedBlocks.map((block, index) => {
@@ -135,36 +137,44 @@ export default function BlockRenderer({ blocks, pageId, onPageUpdated, siteSetti
           return null;
         }
 
-        const renderNestedBlocks = (nestedBlocks, depth = 1) => {
+        const renderNestedBlocks = (nestedBlocks, depth = 1, nestedOpts = null) => {
           if (depth > 3 || !Array.isArray(nestedBlocks)) return null;
           return nestedBlocks.map((child, childIdx) => {
             const ChildComp = BLOCK_COMPONENTS[child?.type];
             if (!ChildComp) return null;
             const childWrapper = getBlockWrapperProps(child?.style);
+            const childOnPatch =
+              isEditable && nestedOpts?.onPatchChild
+                ? (patch) => nestedOpts.onPatchChild(childIdx, patch)
+                : undefined;
             const childEl = (
               <ChildComp
                 key={childIdx}
                 pageId={pageId}
                 siteSettings={siteSettings}
                 onUpdateSuccess={onPageUpdated}
-                renderNestedBlocks={(nb) => renderNestedBlocks(nb, depth + 1)}
+                editable={isEditable}
+                onPatchProps={childOnPatch}
+                editorContext={editorContext}
+                renderNestedBlocks={(nb, nextOpts) =>
+                  renderNestedBlocks(nb, depth + 1, nextOpts || nestedOpts)
+                }
                 {...(child.props || {})}
               />
             );
             if (!childWrapper) return childEl;
             return (
               <div key={childIdx} id={childWrapper.id} className={childWrapper.className}>
-                <ChildComp
-                  pageId={pageId}
-                  siteSettings={siteSettings}
-                  onUpdateSuccess={onPageUpdated}
-                  renderNestedBlocks={(nb) => renderNestedBlocks(nb, depth + 1)}
-                  {...(child.props || {})}
-                />
+                {childEl}
               </div>
             );
           });
         };
+
+        const blockOnPatch =
+          isEditable && editorContext?.onPatchBlockProps
+            ? (patch) => editorContext.onPatchBlockProps(index, patch)
+            : undefined;
 
         const rendered = (
           <Component
@@ -172,7 +182,10 @@ export default function BlockRenderer({ blocks, pageId, onPageUpdated, siteSetti
             pageId={pageId}
             siteSettings={siteSettings}
             onUpdateSuccess={onPageUpdated}
-            renderNestedBlocks={(nb) => renderNestedBlocks(nb, 1)}
+            editable={isEditable}
+            onPatchProps={blockOnPatch}
+            editorContext={editorContext}
+            renderNestedBlocks={(nb, nestedOpts) => renderNestedBlocks(nb, 1, nestedOpts)}
             {...(block.props || {})}
           />
         );
@@ -181,13 +194,7 @@ export default function BlockRenderer({ blocks, pageId, onPageUpdated, siteSetti
         if (!wrapper) return rendered;
         return (
           <div key={index} id={wrapper.id} className={wrapper.className}>
-            <Component
-              pageId={pageId}
-              siteSettings={siteSettings}
-              onUpdateSuccess={onPageUpdated}
-              renderNestedBlocks={(nb) => renderNestedBlocks(nb, 1)}
-              {...(block.props || {})}
-            />
+            {rendered}
           </div>
         );
       })}

@@ -1,5 +1,7 @@
 import React from 'react';
 import { FileText, Download, ExternalLink, Calendar, Folder } from 'lucide-react';
+import InlineText from '../admin/inline/InlineText';
+import { InlineItemToolbar, InlineAddButton, moveArrayItem } from '../admin/inline/InlineListControls';
 
 function sanitizeUrl(url) {
   if (!url) return '';
@@ -12,21 +14,42 @@ export default function DocumentListBlock({
   subtitle = '',
   layout = 'list', // 'list' | 'grid'
   items = [],
+  editable = false,
+  onPatchProps,
 }) {
-  if (!Array.isArray(items) || items.length === 0) return null;
+  const safeItems = Array.isArray(items) ? items : [];
+  if (!editable && safeItems.length === 0) return null;
+
+  const updateItem = (idx, patch) => {
+    onPatchProps?.({
+      items: safeItems.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
+    });
+  };
 
   return (
     <section className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      {(title || subtitle) && (
+      {(title || subtitle || editable) && (
         <div className="mb-6">
-          {title && (
+          {(title || editable) && (
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
               <span className="w-2 h-7 bg-emerald-600 rounded-full inline-block shrink-0" />
-              <span>{title}</span>
+              <InlineText
+                editable={editable}
+                value={title}
+                onChange={(val) => onPatchProps?.({ title: val })}
+                placeholder="หัวข้อรายการเอกสาร..."
+              />
             </h2>
           )}
-          {subtitle && (
-            <p className="mt-2 text-sm sm:text-base text-slate-600">{subtitle}</p>
+          {(subtitle || editable) && (
+            <p className="mt-2 text-sm sm:text-base text-slate-600">
+              <InlineText
+                editable={editable}
+                value={subtitle}
+                onChange={(val) => onPatchProps?.({ subtitle: val })}
+                placeholder="คำอธิบายสั้นๆ (ไม่บังคับ)"
+              />
+            </p>
           )}
         </div>
       )}
@@ -38,19 +61,30 @@ export default function DocumentListBlock({
             : 'divide-y divide-slate-200/80 bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden'
         }
       >
-        {items.map((doc, idx) => {
+        {safeItems.map((doc, idx) => {
           const href = sanitizeUrl(doc.url);
           const isPdf = /\.pdf(\?.*)?$/i.test(href);
           return (
             <div
               key={idx}
-              className={
+              className={`relative group/item ${
                 layout === 'grid'
                   ? 'bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs hover:border-emerald-300 hover:shadow-md transition flex flex-col justify-between gap-4'
                   : 'p-4 sm:p-5 hover:bg-emerald-50/40 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4'
-              }
+              }`}
             >
-              <div className="flex items-start gap-3.5 min-w-0">
+              {editable && (
+                <div className="absolute top-2 right-2">
+                  <InlineItemToolbar
+                    index={idx}
+                    total={safeItems.length}
+                    onMoveUp={(i) => onPatchProps?.({ items: moveArrayItem(safeItems, i, -1) })}
+                    onMoveDown={(i) => onPatchProps?.({ items: moveArrayItem(safeItems, i, 1) })}
+                    onDelete={(i) => onPatchProps?.({ items: safeItems.filter((_, j) => j !== i) })}
+                  />
+                </div>
+              )}
+              <div className="flex items-start gap-3.5 min-w-0 flex-1">
                 <div
                   className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
                     isPdf
@@ -60,27 +94,48 @@ export default function DocumentListBlock({
                 >
                   <FileText className="w-5 h-5" />
                 </div>
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 space-y-1 flex-1">
                   <div className="font-bold text-slate-900 text-sm sm:text-base leading-snug">
-                    {doc.title || `เอกสารที่ ${idx + 1}`}
+                    <InlineText
+                      editable={editable}
+                      value={doc.title || ''}
+                      onChange={(val) => updateItem(idx, { title: val })}
+                      placeholder={`ชื่อเอกสารที่ ${idx + 1}`}
+                    />
                   </div>
-                  {doc.description && (
+                  {(doc.description || editable) && (
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                      {doc.description}
+                      <InlineText
+                        editable={editable}
+                        value={doc.description || ''}
+                        onChange={(val) => updateItem(idx, { description: val })}
+                        placeholder="คำอธิบายเอกสาร (ไม่บังคับ)"
+                        multiline={true}
+                      />
                     </p>
                   )}
-                  {(doc.category || doc.date) && (
+                  {(doc.category || doc.date || editable) && (
                     <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] text-slate-500">
-                      {doc.category && (
+                      {(doc.category || editable) && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
-                          <Folder className="w-3 h-3" />
-                          {doc.category}
+                          <Folder className="w-3 h-3 shrink-0" />
+                          <InlineText
+                            editable={editable}
+                            value={doc.category || ''}
+                            onChange={(val) => updateItem(idx, { category: val })}
+                            placeholder="หมวด"
+                          />
                         </span>
                       )}
-                      {doc.date && (
+                      {(doc.date || editable) && (
                         <span className="inline-flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
-                          {doc.date}
+                          <Calendar className="w-3 h-3 shrink-0" />
+                          <InlineText
+                            editable={editable}
+                            value={doc.date || ''}
+                            onChange={(val) => updateItem(idx, { date: val })}
+                            placeholder="วันที่"
+                          />
                         </span>
                       )}
                     </div>
@@ -94,6 +149,7 @@ export default function DocumentListBlock({
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={editable ? (e) => e.preventDefault() : undefined}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -102,6 +158,7 @@ export default function DocumentListBlock({
                   <a
                     href={href}
                     download
+                    onClick={editable ? (e) => e.preventDefault() : undefined}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-2xs"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -113,6 +170,22 @@ export default function DocumentListBlock({
           );
         })}
       </div>
+
+      {editable && (
+        <div className="mt-4 flex justify-center">
+          <InlineAddButton
+            label="เพิ่มรายการเอกสาร"
+            onClick={() =>
+              onPatchProps?.({
+                items: [
+                  ...safeItems,
+                  { title: 'เอกสารใหม่', description: '', category: '', date: '', url: '' },
+                ],
+              })
+            }
+          />
+        </div>
+      )}
     </section>
   );
 }

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronRight,
 } from 'lucide-react';
+import InlineText from '../admin/inline/InlineText';
 
 function parsePersonnel(siteSettings) {
   if (!siteSettings?.personnel_json) return {};
@@ -20,7 +21,7 @@ function parsePersonnel(siteSettings) {
 }
 
 export default function SchoolPersonnelBlock(props) {
-  const { siteSettings } = props;
+  const { siteSettings, editable = false, onPatchProps } = props;
   const saved = parsePersonnel(siteSettings);
 
   const schoolName = siteSettings?.school_name || 'สถานศึกษา';
@@ -43,6 +44,7 @@ export default function SchoolPersonnelBlock(props) {
   const [facultyCategoryFilter, setFacultyCategoryFilter] = useState('all');
 
   const navigateTo = (path) => {
+    if (editable) return;
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (window.history && window.history.pushState) {
       window.history.pushState(null, '', path);
@@ -60,13 +62,29 @@ export default function SchoolPersonnelBlock(props) {
       {/* Header Title */}
       <div className="text-center max-w-3xl mx-auto mb-12">
         <span className="inline-block px-3.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider mb-2.5 shadow-2xs">
-          {badge}
+          <InlineText
+            editable={editable}
+            value={badge}
+            onChange={(val) => onPatchProps?.({ badge: val })}
+            placeholder="ป้ายกำกับ"
+          />
         </span>
         <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold site-emerald tracking-tight">
-          {title}
+          <InlineText
+            editable={editable}
+            value={title}
+            onChange={(val) => onPatchProps?.({ title: val })}
+            placeholder="โครงสร้างการบริหารและทำเนียบบุคลากร"
+          />
         </h1>
         <p className="text-xs sm:text-sm text-[#64748B] mt-2.5 font-medium max-w-xl mx-auto">
-          {subtitle}
+          <InlineText
+            editable={editable}
+            value={subtitle}
+            onChange={(val) => onPatchProps?.({ subtitle: val })}
+            placeholder="คำอธิบายย่อย..."
+            multiline={true}
+          />
         </p>
 
         {/* Fast Anchor Navigation Bar */}

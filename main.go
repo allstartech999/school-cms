@@ -46,6 +46,16 @@ func main() {
 	// Ensure standalone release binaries keep data/ and uploads/ in a writable folder
 	ensureWorkingDir()
 
+	// Auto-rollback if a previous self-update failed to start cleanly
+	if rolledBack, msg, err := handlers.HandlePendingUpdateOnStartup(); err != nil {
+		log.Printf("⚠️ Self-update startup check error: %v", err)
+	} else if rolledBack {
+		log.Printf("🔄 %s. Exiting so supervisor restarts the previous version.", msg)
+		os.Exit(1)
+	} else if msg != "" {
+		log.Printf("ℹ️ %s", msg)
+	}
+
 	// Load .env file if it exists
 	if err := godotenv.Load(); err != nil {
 		log.Println("No .env file found, using system environment variables")
@@ -372,6 +382,8 @@ func main() {
 	if !multiTenant && canAutoOpenBrowser(runtime.GOOS, handlers.DetectDeployMode(), handlers.IsReleaseBuild(), *noOpenBrowserFlag, *openBrowserFlag) {
 		openBrowserAsync(launchURL)
 	}
+
+	handlers.VerifySelfUpdateAsync(port)
 
 	if err := server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("Server failed: %v", err)

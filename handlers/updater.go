@@ -913,9 +913,19 @@ func ApplySystemUpdate(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, msg)
 		return
 	}
+	if err := writePendingUpdateMarker(exePath, pendingUpdateMarker{
+		PreviousVersion: buildVersion,
+		TargetVersion:   rel.TagName,
+		BackupExePath:   prevBackupExe,
+		StartedAt:       time.Now().Format(time.RFC3339),
+		Attempts:        0,
+	}); err != nil {
+		log.Printf("⚠️ failed to write pending update marker: %v", err)
+	}
 	if err := os.Rename(tmpPath, exePath); err != nil {
 		// Rollback immediately
 		_ = os.Rename(prevBackupExe, exePath)
+		_ = removePendingUpdateMarker(exePath)
 		_ = os.Remove(tmpPath)
 		msg := "แทนที่ไฟล์โปรแกรมใหม่ไม่สำเร็จ (กู้คืนไฟล์เดิมแล้ว): " + err.Error()
 		setUpdateStatus("error", msg, rel.TagName, backupPath)
@@ -936,4 +946,159 @@ func ApplySystemUpdate(w http.ResponseWriter, r *http.Request) {
 		"binary_backup":    prevBackupExe,
 		"restarting":       true,
 	})
+}
+
+const maxPendingUpdateAttempts = 2
+
+type pendingUpdateMarker struct {
+	PreviousVersion string `json:"previous_version"`
+	TargetVersion   string `json:"target_version"`
+	BackupExePath   string `json:"backup_exe_path"`
+	StartedAt       string `json:"started_at"`
+	Attempts        int    `json:"attempts"`
+}
+
+func pendingUpdateMarkerPath(exePath string) string {
+	return exePath + ".update-pending.json"
+}
+
+func resolveExecutablePath() (string, error) {
+	exePath, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if resolved, err := filepath.EvalSymlinks(exePath); err == nil {
+		exePath = resolved
+	}
+	return exePath, nil
+}
+
+func writePendingUpdateMarker(exePath string, m pendingUpdateMarker) error {
+	data, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(pendingUpdateMarkerPath(exePath), data, 0o644)
+}
+
+func readPendingUpdateMarker(exePath string) (*pendingUpdateMarker, error) {
+	data, err := os.ReadFile(pendingUpdateMarkerPath(exePath))
+	if err != nil {
+		return nil, err
+	}
+	var m pendingUpdateMarker
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+func removePendingUpdateMarker(exePath string) error {
+	err := os.Remove(pendingUpdateMarkerPath(exePath))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	return err
+}
+
+func handlePendingUpdateOnStartupForExe(exePath string) (rolledBack bool, msg string, err error) {
+	m, readErr := readPendingUpdateMarker(exePath)
+	if readErr != nil {
+		if os.IsNotExist(readErr) {
+			return false, "", nil
+		}
+		_ = removePendingUpdateMarker(exePath)
+		return false, "", fmt.Errorf("read pending update marker: %w", readErr)
+	}
+
+	m.Attempts++
+	if m.Attempts < maxPendingUpdateAttempts {
+		if err := writePendingUpdateMarker(exePath, *m); err != nil {
+			return false, "", err
+		}
+		return false, fmt.Sprintf("verifying newly updated version %s (attempt %d/%d)", m.TargetVersion, m.Attempts, maxPendingUpdateAttempts), nil
+	}
+
+	// New binary failed to reach healthy state on previous attempt(s); restore backup binary.
+	backupPath := m.BackupExePath
+	if backupPath == "" {
+		backupPath = exePath + ".bak"
+	}
+	if _, statErr := os.Stat(backupPath); statErr != nil {
+		_ = removePendingUpdateMarker(exePath)
+		return false, "", fmt.Errorf("auto-rollback failed: backup binary %s not found: %w", backupPath, statErr)
+	}
+
+	failedPath := exePath + ".failed"
+	_ = os.Remove(failedPath)
+	if err := os.Rename(exePath, failedPath); err != nil {
+		return false, "", fmt.Errorf("auto-rollback failed moving broken binary: %w", err)
+	}
+	if err := os.Rename(backupPath, exePath); err != nil {
+		// Restore broken binary so we don't leave exePath missing
+		_ = os.Rename(failedPath, exePath)
+		return false, "", fmt.Errorf("auto-rollback failed restoring backup binary: %w", err)
+	}
+	_ = os.Remove(failedPath)
+	_ = removePendingUpdateMarker(exePath)
+
+	return true, fmt.Sprintf("auto-rolled back from %s to %s after failed startup", m.TargetVersion, m.PreviousVersion), nil
+}
+
+// HandlePendingUpdateOnStartup checks whether a previous self-update failed to start cleanly.
+// If the new binary failed to confirm health on its first boot, it automatically restores the .bak binary.
+func HandlePendingUpdateOnStartup() (rolledBack bool, msg string, err error) {
+	exePath, err := resolveExecutablePath()
+	if err != nil {
+		return false, "", err
+	}
+	return handlePendingUpdateOnStartupForExe(exePath)
+}
+
+// ConfirmPendingUpdateHealthy marks a pending self-update as healthy by removing its marker file.
+func ConfirmPendingUpdateHealthy() error {
+	exePath, err := resolveExecutablePath()
+	if err != nil {
+		return err
+	}
+	m, err := readPendingUpdateMarker(exePath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if err := removePendingUpdateMarker(exePath); err != nil {
+		return err
+	}
+	log.Printf("✅ Self-update verified healthy: %s -> %s", m.PreviousVersion, m.TargetVersion)
+	return nil
+}
+
+// VerifySelfUpdateAsync probes the local health endpoint after startup and clears the pending update marker once healthy.
+func VerifySelfUpdateAsync(port string) {
+	exePath, err := resolveExecutablePath()
+	if err != nil {
+		return
+	}
+	if _, err := os.Stat(pendingUpdateMarkerPath(exePath)); err != nil {
+		return
+	}
+	go func() {
+		client := &http.Client{Timeout: 2 * time.Second}
+		healthURL := fmt.Sprintf("http://127.0.0.1:%s/api/v1/health", port)
+		for i := 0; i < 10; i++ {
+			time.Sleep(500 * time.Millisecond)
+			resp, err := client.Get(healthURL)
+			if err != nil {
+				continue
+			}
+			_ = resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				_ = ConfirmPendingUpdateHealthy()
+				return
+			}
+		}
+		log.Printf("⚠️ Self-update health check did not pass within timeout; keeping pending marker for auto-rollback on next restart")
+	}()
 }

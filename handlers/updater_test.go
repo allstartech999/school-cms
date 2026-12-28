@@ -343,3 +343,63 @@ func TestManagedModeDisablesSelfUpdate(t *testing.T) {
 		t.Fatalf("expected 403 when DISABLE_SELF_UPDATE=true, got %d: %s", w.Code, w.Body.String())
 	}
 }
+
+func TestHandlePendingUpdateOnStartup_AutoRollback(t *testing.T) {
+	dir := t.TempDir()
+	exePath := filepath.Join(dir, "school-cms")
+	bakPath := exePath + ".bak"
+
+	if err := os.WriteFile(exePath, []byte("broken-v2-binary"), 0o755); err != nil {
+		t.Fatalf("write exe: %v", err)
+	}
+	if err := os.WriteFile(bakPath, []byte("good-v1-binary"), 0o755); err != nil {
+		t.Fatalf("write bak: %v", err)
+	}
+	if err := writePendingUpdateMarker(exePath, pendingUpdateMarker{
+		PreviousVersion: "v1.0.0",
+		TargetVersion:   "v2.0.0",
+		BackupExePath:   bakPath,
+		StartedAt:       "2026-12-28T00:00:00Z",
+		Attempts:        0,
+	}); err != nil {
+		t.Fatalf("write marker: %v", err)
+	}
+
+	// First startup: increments attempts to 1, does not roll back yet.
+	rolledBack, msg, err := handlePendingUpdateOnStartupForExe(exePath)
+	if err != nil {
+		t.Fatalf("first startup err: %v", err)
+	}
+	if rolledBack || !strings.Contains(msg, "attempt 1/2") {
+		t.Fatalf("expected attempt 1/2 without rollback, got rolledBack=%v msg=%q", rolledBack, msg)
+	}
+
+	// Second startup (simulating crash before health check cleared the marker): triggers auto-rollback.
+	rolledBack, msg, err = handlePendingUpdateOnStartupForExe(exePath)
+	if err != nil {
+		t.Fatalf("second startup err: %v", err)
+	}
+	if !rolledBack || !strings.Contains(msg, "v1.0.0") {
+		t.Fatalf("expected auto-rollback to v1.0.0, got rolledBack=%v msg=%q", rolledBack, msg)
+	}
+
+	got, err := os.ReadFile(exePath)
+	if err != nil {
+		t.Fatalf("read restored exe: %v", err)
+	}
+	if string(got) != "good-v1-binary" {
+		t.Fatalf("expected restored binary content, got %q", string(got))
+	}
+	if _, err := os.Stat(pendingUpdateMarkerPath(exePath)); !os.IsNotExist(err) {
+		t.Fatalf("expected pending marker to be removed after rollback")
+	}
+}
+
+func TestHandlePendingUpdateOnStartup_NoMarker(t *testing.T) {
+	dir := t.TempDir()
+	exePath := filepath.Join(dir, "school-cms")
+	rolledBack, msg, err := handlePendingUpdateOnStartupForExe(exePath)
+	if err != nil || rolledBack || msg != "" {
+		t.Fatalf("expected no-op without marker, got rolledBack=%v msg=%q err=%v", rolledBack, msg, err)
+	}
+}

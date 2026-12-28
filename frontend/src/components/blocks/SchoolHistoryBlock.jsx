@@ -92,6 +92,14 @@ export default function SchoolHistoryBlock(props) {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 animate-in fade-in duration-200">
 
+      {editable && (
+        <div className="max-w-4xl mx-auto mb-6">
+          <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-2">
+            <span>บล็อกประวัติโรงเรียนแบบรวม — คลิกปุ่ม &ldquo;แยกเป็นบล็อกย่อย&rdquo; ในแถบตั้งค่าด้านขวาเพื่อแก้ไขทีละส่วนแบบอิสระ</span>
+          </div>
+        </div>
+      )}
+
       {/* Header Title */}
       <div className="text-center max-w-3xl mx-auto mb-10">
         <span className="inline-block px-3.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider mb-2.5 shadow-2xs">

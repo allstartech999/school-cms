@@ -13,6 +13,8 @@ import SchoolEmblemsBlock from './blocks/SchoolEmblemsBlock';
 import SchoolIdentityTableBlock from './blocks/SchoolIdentityTableBlock';
 import SchoolServiceAreaBlock from './blocks/SchoolServiceAreaBlock';
 import SchoolHistoryBlock from './blocks/SchoolHistoryBlock';
+import SchoolHistoryStoryBlock from './blocks/SchoolHistoryStoryBlock';
+import SchoolVisionMissionBlock from './blocks/SchoolVisionMissionBlock';
 import SchoolPersonnelBlock from './blocks/SchoolPersonnelBlock';
 import SchoolMapBlock from './blocks/SchoolMapBlock';
 import DocumentListBlock from './blocks/DocumentListBlock';
@@ -54,6 +56,8 @@ export const BLOCK_COMPONENTS = {
   school_identity_table: SchoolIdentityTableBlock,
   school_service_area: SchoolServiceAreaBlock,
   school_history: SchoolHistoryBlock,
+  school_history_story: SchoolHistoryStoryBlock,
+  school_vision_mission: SchoolVisionMissionBlock,
   school_personnel: SchoolPersonnelBlock,
   school_map: SchoolMapBlock,
 };

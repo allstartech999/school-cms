@@ -16,6 +16,10 @@ export default defineConfig(({ mode }) => {
       outDir: '../dist',
       emptyOutDir: true,
     },
+    test: {
+      environment: 'jsdom',
+      globals: true,
+    },
     server: {
       host: true,
       port: 8082,

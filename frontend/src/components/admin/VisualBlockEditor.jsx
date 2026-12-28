@@ -64,6 +64,7 @@ import {
   normalizeColorSwatches,
   parseSchoolProfile,
   splitSchoolBasicInfoBlock,
+  splitSchoolHistoryBlock,
 } from '../blocks/schoolProfileUtils';
 
 const BLOCK_DEFS = [
@@ -232,10 +233,26 @@ const BLOCK_DEFS = [
     defaultProps: {},
   },
   {
+    type: 'school_history_story',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'ประวัติการก่อตั้ง & ไทม์ไลน์',
+    description: 'ย่อหน้าประวัติ หมุดหมายสำคัญ และป้ายสรุป แก้ไขได้ทีละส่วน',
+    icon: BookOpen,
+    defaultProps: {},
+  },
+  {
+    type: 'school_vision_mission',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'วิสัยทัศน์ พันธกิจ และคำขวัญ',
+    description: 'วิสัยทัศน์ พันธกิจ คำขวัญ ปรัชญา และโมเดลการบริหาร',
+    icon: Sparkles,
+    defaultProps: {},
+  },
+  {
     type: 'school_history',
     group: 'ข้อมูลโรงเรียนอัตโนมัติ',
-    label: 'ประวัติโรงเรียน',
-    description: 'แสดงประวัติความเป็นมาจากข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'ประวัติโรงเรียน (รวมชุดเดิม)',
+    description: 'แสดงประวัติความเป็นมารวมก้อนเดียว (แนะนำให้แยกเป็นบล็อกย่อย)',
     icon: BookOpen,
     defaultProps: {},
   },
@@ -2544,6 +2561,28 @@ export default function VisualBlockEditor({
               </button>
             </div>
 
+            <div className="pt-2 border-t border-neutral-100 rounded-xl bg-amber-50/70 border border-amber-200/70 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="text-[11px] text-amber-900">
+                <div className="font-bold">ต้องการแยกแก้ไขประวัติ วิสัยทัศน์ และจัดลำดับอิสระ?</div>
+                <div className="text-amber-800/80">แยกบล็อกรวมนี้เป็นบล็อกย่อย 3 บล็อกได้ทันที (กดย้อนกลับได้)</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const splitBlocks = splitSchoolHistoryBlock(p, siteSettings);
+                  const next = [...blocks];
+                  next.splice(idx, 1, ...splitBlocks);
+                  commit(next);
+                  setExpandedIndex(idx);
+                  showNotification?.(`แยกเป็น ${splitBlocks.length} บล็อกย่อยเรียบร้อยแล้ว`, 'success');
+                }}
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <Blocks className="w-3.5 h-3.5" />
+                <span>แยกเป็นบล็อกย่อยอิสระ</span>
+              </button>
+            </div>
+
             {onNavigateSchoolData && (
               <div className="pt-2 border-t border-neutral-100 flex items-center justify-end">
                 <button
@@ -2559,6 +2598,28 @@ export default function VisualBlockEditor({
           </div>
         );
       }
+
+      case 'school_history_story':
+      case 'school_vision_mission':
+        return (
+          <div className="space-y-3 text-sm text-neutral-600">
+            <p className="text-xs leading-relaxed">
+              สามารถคลิกแก้ไขหัวข้อ ย่อหน้า รายการหมุดหมาย วิสัยทัศน์ พันธกิจ คำขวัญ และสลับลำดับรายการได้โดยตรงบนหน้าเว็บ (Inline Edit)
+            </p>
+            {onNavigateSchoolData && (
+              <div className="pt-2 border-t border-neutral-100 flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => onNavigateSchoolData('profile')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold cursor-pointer"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span>แก้ไขข้อมูลกลางโรงเรียน</span>
+                </button>
+              </div>
+            )}
+          </div>
+        );
 
       case 'school_personnel':
       case 'school_map': {

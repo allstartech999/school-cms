@@ -238,3 +238,88 @@ export function splitSchoolBasicInfoBlock(props = {}, siteSettings = {}) {
 
   return blocks;
 }
+
+export function splitSchoolHistoryBlock(props = {}, siteSettings = {}) {
+  const profile = parseSchoolProfile(siteSettings);
+  const schoolName = siteSettings?.school_name || profile.schoolFullName || 'สถานศึกษา';
+
+  const badge = props.badge || profile.badge || `ข้อมูลสถานศึกษา • ${schoolName}`;
+  const title = props.title || 'ประวัติความเป็นมาและวิสัยทัศน์';
+  const subtitle =
+    props.subtitle ||
+    profile.historySubtitle ||
+    `รากฐานการศึกษา ภารกิจ อัตลักษณ์ และทิศทางการพัฒนา${schoolName}`;
+
+  const paragraphs = Array.isArray(props.historyParagraphs)
+    ? [...props.historyParagraphs]
+    : Array.isArray(profile.historyParagraphs)
+    ? [...profile.historyParagraphs]
+    : [
+        `${schoolName} มุ่งมั่นจัดการศึกษาที่มีคุณภาพ พัฒนาผู้เรียนให้มีสมรรถนะตามมาตรฐานการศึกษาขั้นพื้นฐาน ควบคู่คุณธรรมจริยธรรมและทักษะในศตวรรษที่ 21`,
+      ];
+
+  const milestones = Array.isArray(props.milestones)
+    ? [...props.milestones]
+    : Array.isArray(profile.milestones)
+    ? [...profile.milestones]
+    : [];
+
+  const summaryBadges = Array.isArray(props.summaryBadges)
+    ? [...props.summaryBadges]
+    : Array.isArray(profile.summaryBadges)
+    ? [...profile.summaryBadges]
+    : [];
+
+  const vision =
+    props.vision ||
+    profile.vision ||
+    siteSettings?.school_vision ||
+    'มุ่งพัฒนาผู้เรียนให้มีความรู้คู่คุณธรรม มีทักษะแห่งอนาคต และพร้อมเติบโตเป็นพลเมืองที่มีคุณภาพ';
+
+  const missions = Array.isArray(props.missions)
+    ? [...props.missions]
+    : Array.isArray(profile.missions)
+    ? [...profile.missions]
+    : [
+        'จัดการเรียนรู้เชิงรุก (Active Learning) เพื่อพัฒนาศักยภาพผู้เรียนอย่างรอบด้าน',
+        'ส่งเสริมคุณธรรม จริยธรรม และความเป็นพลเมืองที่ดีของสังคม',
+      ];
+
+  return [
+    {
+      type: 'school_identity_header',
+      props: {
+        badge,
+        title,
+        subtitle,
+        align: 'center',
+      },
+    },
+    {
+      type: 'school_history_story',
+      props: {
+        heading: 'ประวัติการก่อตั้งสถานศึกษา',
+        subtitle:
+          props.historyOriginSubtitle ||
+          profile.historyOriginSubtitle ||
+          `จุดเริ่มต้นและวิวัฒนาการของ${schoolName}`,
+        paragraphs,
+        milestones,
+        summaryBadges,
+      },
+    },
+    {
+      type: 'school_vision_mission',
+      props: {
+        heading: 'วิสัยทัศน์ พันธกิจ และคำขวัญ',
+        subtitle: 'ทิศทาง กลยุทธ์ และเป้าหมายการพัฒนาคุณภาพการศึกษา',
+        vision,
+        visionDesc: props.visionDesc || profile.visionDesc || '',
+        missions,
+        motto: props.motto || profile.motto || siteSettings?.school_motto || '',
+        paliMotto: props.paliMotto || profile.paliMotto || null,
+        managementModel: props.managementModel || profile.managementModel || null,
+      },
+    },
+  ];
+}

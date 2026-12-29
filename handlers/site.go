@@ -35,6 +35,8 @@ const (
   "show_director": true,
   "show_campus_explorer": false,
   "show_spatial_story": false,
+  "intro_animation": "none",
+  "intro_once_per_session": true,
   "custom_blocks": "[]"
 }`
 )
@@ -67,6 +69,15 @@ func applyHomepageConfigDefaults(cfg *models.HomepageConfig) {
 	}
 	if cfg.ShowSpatialStory == nil {
 		cfg.ShowSpatialStory = boolPtr(false)
+	}
+	if cfg.IntroOncePerSession == nil {
+		cfg.IntroOncePerSession = boolPtr(true)
+	}
+	switch strings.TrimSpace(cfg.IntroAnimation) {
+	case "curtain", "iris", "prism", "aurora", "origami", "kinetic":
+		cfg.IntroAnimation = strings.TrimSpace(cfg.IntroAnimation)
+	default:
+		cfg.IntroAnimation = "none"
 	}
 	if cfg.Hero.ShowChips == nil {
 		cfg.Hero.ShowChips = boolPtr(true)
@@ -133,6 +144,12 @@ func UpdateHomepageConfig(w http.ResponseWriter, r *http.Request) {
 			full := 100
 			req.Hero.OverlayOpacity = &full
 		}
+	}
+	switch strings.TrimSpace(req.IntroAnimation) {
+	case "curtain", "iris", "prism", "aurora", "origami", "kinetic":
+		req.IntroAnimation = strings.TrimSpace(req.IntroAnimation)
+	default:
+		req.IntroAnimation = "none"
 	}
 
 	dataBytes, err := json.Marshal(req)

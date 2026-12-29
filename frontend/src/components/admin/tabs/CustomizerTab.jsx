@@ -1,15 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Ban,
   Check,
+  Play,
   Plus,
   RotateCcw,
   Save,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import AdminImagePickerField from '../AdminImagePickerField';
 import IconPicker from '../ui/IconPicker';
+import IntroAnimation, { INTRO_ANIMATION_STYLES, normalizeIntroAnimation } from '../../home/IntroAnimation';
 
 const HERO_LAYOUTS = [
   {
@@ -143,6 +147,13 @@ export default function CustomizerTab({
   onMediaUploaded,
   showNotification,
 }) {
+  const [previewIntroVariant, setPreviewIntroVariant] = useState(null);
+  const [previewIntroRunId, setPreviewIntroRunId] = useState(0);
+
+  const openIntroPreview = (variantId) => {
+    setPreviewIntroVariant(variantId);
+    setPreviewIntroRunId((n) => n + 1);
+  };
   const quickLinkOptions = [
     { label: 'เลือกปลายทางด่วน...', value: '' },
     { label: 'บริการออนไลน์ (E-Service)', value: 'eservice' },
@@ -731,6 +742,176 @@ export default function CustomizerTab({
             </div>
           </div>
 
+          {/* Intro Animation Picker */}
+          {(() => {
+            const selectedIntro = normalizeIntroAnimation(homepageConfig.intro_animation);
+            const showOnce = homepageConfig.intro_once_per_session !== false;
+            return (
+              <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-3.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-neutral-900 text-sm flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-emerald-600" />
+                      <span>อนิเมชันเปิดตัวหน้าแรก</span>
+                    </h4>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      เลือกเอฟเฟกต์ตอนเปิดเข้าเว็บไซต์ครั้งแรก ใช้สีธีมและโลโก้ของโรงเรียนอัตโนมัติ
+                    </p>
+                  </div>
+                  {selectedIntro !== 'none' && (
+                    <button
+                      type="button"
+                      onClick={() => openIntroPreview(selectedIntro)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition cursor-pointer shrink-0"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <span>ทดลองเล่นตัวอย่าง</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {INTRO_ANIMATION_STYLES.map((style) => {
+                    const isSelected = selectedIntro === style.id;
+                    return (
+                      <div
+                        key={style.id}
+                        className={`relative rounded-xl border p-2.5 transition flex flex-col gap-2 ${
+                          isSelected
+                            ? 'bg-emerald-50/70 border-emerald-500 ring-2 ring-emerald-500/20'
+                            : 'bg-white border-neutral-200 hover:border-emerald-300'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setHomepageConfigState({
+                              ...homepageConfig,
+                              intro_animation: style.id,
+                            })
+                          }
+                          className="text-left flex flex-col gap-2 cursor-pointer flex-1"
+                        >
+                          {isSelected && (
+                            <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                              <Check className="w-3 h-3" />
+                            </span>
+                          )}
+                          {/* Mini Preview Thumbnail */}
+                          <div className="w-full aspect-[16/8] rounded-lg overflow-hidden relative flex items-center justify-center border border-black/5">
+                            {style.id === 'none' && (
+                              <div className="w-full h-full bg-neutral-100 flex items-center justify-center gap-1.5 text-neutral-400">
+                                <Ban className="w-4 h-4" />
+                                <span className="text-xs font-medium">ไม่แสดงอนิเมชัน</span>
+                              </div>
+                            )}
+                            {style.id === 'curtain' && (
+                              <div className="w-full h-full flex relative">
+                                <div className="w-1/2 h-full bg-gradient-to-r from-emerald-950 to-emerald-800 border-r border-amber-300" />
+                                <div className="w-1/2 h-full bg-gradient-to-l from-emerald-950 to-emerald-800 border-l border-amber-300" />
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                  <div className="w-6 h-6 rounded-full bg-white shadow-md ring-2 ring-amber-200/70" />
+                                </div>
+                              </div>
+                            )}
+                            {style.id === 'iris' && (
+                              <div className="w-full h-full bg-[radial-gradient(circle,var(--color-emerald-700,#047857),var(--color-emerald-950,#022c22))] flex items-center justify-center relative">
+                                <div className="w-14 h-14 rounded-full border border-emerald-300/35" />
+                                <div className="w-10 h-10 rounded-full border border-dashed border-white/40 absolute" />
+                                <div className="w-5 h-5 rounded-full bg-white shadow-md absolute" />
+                              </div>
+                            )}
+                            {style.id === 'prism' && (
+                              <div className="w-full h-full flex relative">
+                                {[0, 1, 2, 3, 4, 5].map((i) => (
+                                  <div
+                                    key={i}
+                                    className="flex-1 h-full border-r border-white/10 last:border-r-0"
+                                    style={{
+                                      background:
+                                        i % 2 === 0
+                                          ? 'linear-gradient(180deg, var(--color-emerald-950,#022c22), var(--color-emerald-700,#047857))'
+                                          : 'linear-gradient(180deg, var(--color-emerald-950,#022c22), var(--color-teal-700,#0f766e))',
+                                      transform: i % 2 === 0 ? 'translateY(-3px)' : 'translateY(3px)',
+                                    }}
+                                  />
+                                ))}
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                  <div className="w-5 h-5 rounded-full bg-white shadow-md" />
+                                </div>
+                              </div>
+                            )}
+                            {style.id === 'aurora' && (
+                              <div className="w-full h-full bg-[#040d12] flex items-center justify-center relative overflow-hidden">
+                                <div className="absolute -left-3 -top-3 w-14 h-14 rounded-full bg-emerald-500/70 blur-md" />
+                                <div className="absolute -right-3 -bottom-3 w-14 h-14 rounded-full bg-teal-400/70 blur-md" />
+                                <span className="absolute left-4 top-3 w-1 h-1 rounded-full bg-white" />
+                                <span className="absolute right-5 top-4 w-1 h-1 rounded-full bg-white/80" />
+                                <span className="absolute left-6 bottom-3 w-1 h-1 rounded-full bg-white/75" />
+                                <div className="relative w-5 h-5 rounded-full bg-white shadow-lg" />
+                              </div>
+                            )}
+                            {style.id === 'origami' && (
+                              <div className="w-full h-full bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 flex items-center justify-center relative">
+                                <div className="w-10 h-10 border border-white/25 rotate-45 bg-white/5 rounded-sm" />
+                                <div className="absolute inset-2.5 rounded-md border border-emerald-300/60" />
+                                <div className="absolute w-5 h-5 rounded-full bg-white shadow-md" />
+                              </div>
+                            )}
+                            {style.id === 'kinetic' && (
+                              <div className="w-full h-full bg-gradient-to-br from-[#071412] via-emerald-950 to-emerald-900 flex flex-col items-center justify-center gap-1.5 px-4">
+                                <div className="w-4 h-4 rounded-md bg-white/95" />
+                                <div className="h-1.5 w-16 rounded-full bg-white" />
+                                <div className="h-0.5 w-12 rounded-full bg-gradient-to-r from-emerald-400 via-white to-teal-300" />
+                              </div>
+                            )}
+                          </div>
+                          <div>
+                            <div className={`text-xs font-bold leading-tight ${isSelected ? 'text-emerald-900' : 'text-neutral-800'}`}>
+                              {style.title}
+                            </div>
+                            <div className="text-[11px] text-neutral-500 leading-snug mt-0.5">
+                              {style.desc}
+                            </div>
+                          </div>
+                        </button>
+                        {style.id !== 'none' && (
+                          <button
+                            type="button"
+                            onClick={() => openIntroPreview(style.id)}
+                            className="w-full inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-xs font-medium text-emerald-700 bg-white hover:bg-emerald-50 border border-emerald-200 transition cursor-pointer"
+                          >
+                            <Play className="w-3 h-3 fill-current" />
+                            <span>ดูตัวอย่าง</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {selectedIntro !== 'none' && (
+                  <label className="flex items-center gap-2.5 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={showOnce}
+                      onChange={(e) =>
+                        setHomepageConfigState({
+                          ...homepageConfig,
+                          intro_once_per_session: e.target.checked,
+                        })
+                      }
+                      className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                    />
+                    <span className="text-neutral-700 font-medium text-xs sm:text-sm">
+                      แสดงเฉพาะครั้งแรกที่เข้าชม (ต่อรอบการเปิดเบราว์เซอร์)
+                    </span>
+                  </label>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Section Visibility Toggles */}
           <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-2.5">
             <h4 className="font-bold text-neutral-900 text-sm mb-2">เปิด/ปิด ส่วนประกอบหน้าแรก</h4>
@@ -799,6 +980,16 @@ export default function CustomizerTab({
         </form>
       ) : (
         <div className="text-center py-8 text-neutral-400">กำลังโหลดข้อมูลหน้าแรก...</div>
+      )}
+
+      {previewIntroVariant && (
+        <IntroAnimation
+          key={`${previewIntroVariant}-${previewIntroRunId}`}
+          variant={previewIntroVariant}
+          siteSettings={siteSettings}
+          previewMode={true}
+          onFinish={() => setPreviewIntroVariant(null)}
+        />
       )}
     </div>
   );

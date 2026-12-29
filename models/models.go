@@ -499,6 +499,8 @@ type HomepageConfig struct {
 	ShowDirector       *bool              `json:"show_director,omitempty"`
 	ShowCampusExplorer *bool              `json:"show_campus_explorer,omitempty"`
 	ShowSpatialStory   *bool              `json:"show_spatial_story,omitempty"`
+	IntroAnimation     string             `json:"intro_animation,omitempty"` // none | curtain | iris | prism | aurora | origami | kinetic
+	IntroOncePerSession *bool             `json:"intro_once_per_session,omitempty"`
 	CustomBlocks       string             `json:"custom_blocks"` // JSON array of blocks to render on home
 }
 

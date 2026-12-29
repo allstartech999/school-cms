@@ -303,6 +303,216 @@
   border-radius: 0.75rem;
 }
 
+/* ========================================================
+   Homepage Intro Animations (Opening Splash Screens)
+   ======================================================== */
+@keyframes intro-brand-in {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.9);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.intro-brand-pop {
+  animation: intro-brand-in 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.7, 0, 0.84, 0);
+}
+.intro-brand-pop.is-exit {
+  opacity: 0;
+  transform: scale(1.06) translateY(-10px);
+}
+
+/* 1. Grand Curtain */
+.intro-curtain-folds {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.08) 0px,
+    rgba(0, 0, 0, 0.16) 28px,
+    rgba(255, 255, 255, 0.06) 56px
+  );
+}
+.intro-curtain-left,
+.intro-curtain-right {
+  transition: transform 0.75s cubic-bezier(0.77, 0, 0.175, 1);
+  will-change: transform;
+}
+.intro-curtain-left.is-exit {
+  transform: translateX(-102%);
+}
+.intro-curtain-right.is-exit {
+  transform: translateX(102%);
+}
+
+/* 2. Cinematic Iris */
+@keyframes intro-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes intro-ring-pulse-anim {
+  0%, 100% { transform: scale(0.96); opacity: 0.45; }
+  50% { transform: scale(1.08); opacity: 0.9; }
+}
+.intro-ring-spin {
+  animation: intro-spin-slow 12s linear infinite;
+}
+.intro-ring-spin-reverse {
+  animation: intro-spin-slow 16s linear infinite reverse;
+}
+.intro-ring-pulse {
+  animation: intro-ring-pulse-anim 1.9s ease-in-out infinite;
+}
+.intro-iris-mask {
+  clip-path: circle(150% at 50% 50%);
+  transition: clip-path 0.7s cubic-bezier(0.77, 0, 0.175, 1), opacity 0.45s ease 0.28s;
+  will-change: clip-path, opacity;
+}
+.intro-iris-mask.is-exit {
+  clip-path: circle(0% at 50% 50%);
+  opacity: 0;
+}
+
+/* 3. Prism Slices */
+@keyframes intro-prism-enter {
+  0% {
+    transform: scaleY(1.05);
+    opacity: 0.92;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+.intro-prism-slice {
+  animation: intro-prism-enter 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.65s cubic-bezier(0.77, 0, 0.175, 1), opacity 0.4s ease 0.25s;
+  will-change: transform, opacity;
+}
+.intro-prism-up.is-exit {
+  transform: translateY(-102%);
+  opacity: 0.2;
+}
+.intro-prism-down.is-exit {
+  transform: translateY(102%);
+  opacity: 0.2;
+}
+
+/* 4. Aurora Bloom */
+@keyframes intro-aurora-drift-1 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(12%, 10%) scale(1.12); }
+}
+@keyframes intro-aurora-drift-2 {
+  0%, 100% { transform: translate(0, 0) scale(1.05); }
+  50% { transform: translate(-10%, -12%) scale(0.95); }
+}
+@keyframes intro-aurora-drift-3 {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(-8%, 8%) rotate(18deg); }
+}
+@keyframes intro-star-twinkle {
+  0%, 100% { opacity: 0.2; transform: translateY(0) scale(0.8); }
+  50% { opacity: 1; transform: translateY(-18px) scale(1.25); }
+}
+.intro-aurora-blob-1 { animation: intro-aurora-drift-1 3.6s ease-in-out infinite; }
+.intro-aurora-blob-2 { animation: intro-aurora-drift-2 4.2s ease-in-out infinite; }
+.intro-aurora-blob-3 { animation: intro-aurora-drift-3 3.8s ease-in-out infinite; }
+.intro-star-float { animation: intro-star-twinkle 2.4s ease-in-out infinite; }
+.intro-aurora-fade {
+  transition: opacity 0.65s cubic-bezier(0.4, 0, 0.2, 1), transform 0.7s ease;
+}
+.intro-aurora-fade.is-exit {
+  opacity: 0;
+  transform: scale(1.06);
+}
+
+/* 5. Origami / Glass Shutters */
+@keyframes intro-diamond-in {
+  0% { transform: rotate(0deg) scale(0.5); opacity: 0; }
+  100% { transform: rotate(45deg) scale(1); opacity: 1; }
+}
+@keyframes intro-stroke-draw {
+  to { stroke-dashoffset: 0; }
+}
+.intro-diamond {
+  border-radius: 28px;
+  animation: intro-diamond-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transition: transform 0.65s cubic-bezier(0.77, 0, 0.175, 1), opacity 0.45s ease;
+}
+.intro-diamond.is-exit {
+  transform: rotate(90deg) scale(1.45);
+  opacity: 0;
+}
+.intro-svg-stroke {
+  stroke-dasharray: 1640;
+  stroke-dashoffset: 1640;
+  animation: intro-stroke-draw 1.15s cubic-bezier(0.4, 0, 0.2, 1) 0.12s forwards;
+}
+.intro-svg-stroke-delayed {
+  stroke-dasharray: 1580;
+  stroke-dashoffset: 1580;
+  animation: intro-stroke-draw 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.32s forwards;
+}
+.intro-origami-bg {
+  transition: opacity 0.65s ease, transform 0.7s cubic-bezier(0.77, 0, 0.175, 1);
+}
+.intro-origami-bg.is-exit {
+  opacity: 0;
+  transform: scale(1.05);
+}
+
+/* 6. Kinetic Reveal */
+@keyframes intro-kinetic-rise {
+  0% {
+    transform: translateY(110%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0%);
+    opacity: 1;
+  }
+}
+@keyframes intro-kinetic-progress {
+  0% { transform: scaleX(0); transform-origin: left; }
+  100% { transform: scaleX(1); transform-origin: left; }
+}
+.intro-kinetic-item {
+  animation: intro-kinetic-rise 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.intro-kinetic-bar {
+  animation: intro-kinetic-progress 1.55s cubic-bezier(0.65, 0, 0.35, 1) 0.15s both;
+}
+.intro-kinetic-sheet {
+  transition: transform 0.7s cubic-bezier(0.77, 0, 0.175, 1), opacity 0.35s ease 0.35s;
+  will-change: transform;
+}
+.intro-kinetic-sheet.is-exit {
+  transform: translateY(-102%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-brand-pop,
+  .intro-ring-spin,
+  .intro-ring-spin-reverse,
+  .intro-ring-pulse,
+  .intro-aurora-blob-1,
+  .intro-aurora-blob-2,
+  .intro-aurora-blob-3,
+  .intro-star-float,
+  .intro-diamond,
+  .intro-svg-stroke,
+  .intro-svg-stroke-delayed,
+  .intro-kinetic-item,
+  .intro-kinetic-bar {
+    animation: none !important;
+  }
+}
+
 
 
 

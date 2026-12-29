@@ -48,6 +48,7 @@ import AdminBottomNav from './components/adaptive/AdminBottomNav';
 import AdaptiveModeSwitcher from './components/adaptive/AdaptiveModeSwitcher';
 import { NewsCardSkeleton, PostDetailSkeleton, DynamicPageSkeleton } from './components/skeleton';
 import HeroSection from './components/home/HeroSection';
+import IntroAnimation from './components/home/IntroAnimation';
 import CampusExplorerSection from './components/home/CampusExplorerSection';
 import AnnouncementTicker from './components/home/AnnouncementTicker';
 import OfficialDocsSection from './components/home/OfficialDocsSection';
@@ -225,7 +226,9 @@ export default function App() {
       show_trending: true,
       show_director: true,
       show_campus_explorer: false,
-      show_spatial_story: false
+      show_spatial_story: false,
+      intro_animation: 'none',
+      intro_once_per_session: true,
     };
   });
   const [menuItems, setMenuItems] = useState([]);
@@ -980,6 +983,15 @@ export default function App() {
 
   const appContent = (
     <div className={`flex flex-col flex-1 ${isForcedDesktop ? 'w-[1200px] min-w-[1200px] mx-auto' : 'w-full'}`}>
+      {/* Homepage Intro Animation */}
+      {currentPage === 'home' && homepageConfig?.intro_animation && homepageConfig.intro_animation !== 'none' && (
+        <IntroAnimation
+          variant={homepageConfig.intro_animation}
+          siteSettings={siteSettings}
+          oncePerSession={homepageConfig.intro_once_per_session !== false}
+        />
+      )}
+
       {/* Top Initial Loading Progress Bar */}
       {initialLoading && (
         <div className="fixed top-0 left-0 right-0 h-0.5 z-[100] overflow-hidden bg-emerald-100">
@@ -1142,43 +1154,42 @@ export default function App() {
             })}
           </nav>
 
+            {/* Divider between nav links and utility actions */}
+            <div className="h-5 w-px bg-slate-200/90 mx-0.5 shrink-0" aria-hidden="true" />
+
             {/* Instant Omnisearch Trigger (Ctrl+K) */}
             <button
               type="button"
               onClick={() => setShowCommandPalette(true)}
-              className="h-9 px-2.5 rounded-full bg-slate-100/90 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200/80 hover:border-emerald-300 text-xs font-medium transition cursor-pointer inline-flex items-center gap-1.5 shrink-0"
+              className="group h-9 w-9 xl:w-auto xl:px-3 rounded-xl bg-slate-50 hover:bg-white text-slate-600 hover:text-emerald-700 border border-slate-200/90 hover:border-emerald-300 text-[13px] font-medium transition-all duration-150 cursor-pointer inline-flex items-center justify-center xl:justify-start gap-2 shrink-0 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+              aria-label="ค้นหาด่วน"
               title="ค้นหาด่วน (Ctrl+K หรือ ⌘K)"
             >
-              <Search className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="hidden 2xl:inline">ค้นหา...</span>
-              <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold text-slate-500 bg-white rounded border border-slate-200">
+              <Search className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 transition-colors shrink-0" />
+              <span className="hidden xl:inline text-slate-400 group-hover:text-slate-600 transition-colors whitespace-nowrap">
+                ค้นหา
+              </span>
+              <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-400 bg-white rounded-md border border-slate-200/90 ml-1">
                 ⌘K
               </kbd>
             </button>
 
             {/* Right Action Button (Login / Admin Portal) */}
-            <button 
+            <button
               type="button"
               onClick={() => navigateTo('admin')}
-              className="relative group overflow-hidden h-9 px-4 rounded-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:via-emerald-400 hover:to-teal-500 text-white font-semibold text-xs whitespace-nowrap shrink-0 shadow-[0_2px_10px_rgba(16,185,129,0.3)] hover:shadow-[0_4px_16px_rgba(16,185,129,0.45)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 cursor-pointer border border-emerald-300/40 inline-flex items-center gap-2"
+              className={`h-9 px-3.5 rounded-xl text-[13px] xl:text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer inline-flex items-center gap-1.5 ${
+                isAdminLoggedIn
+                  ? 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-xs hover:shadow-sm'
+                  : 'bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 hover:border-emerald-400 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
+              }`}
             >
-              {/* Shimmer sweep effect */}
-              <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/30 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out pointer-events-none" />
-              
-              {/* Glowing indicator dot */}
-              <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-200 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-white shadow-xs"></span>
-              </span>
-
-              <span className="relative tracking-normal whitespace-nowrap font-medium drop-shadow-xs">
-                {isAdminLoggedIn ? 'ระบบหลังบ้าน' : 'เข้าสู่ระบบ'}
-              </span>
               {isAdminLoggedIn ? (
-                <LayoutDashboard className="relative w-3.5 h-3.5 text-emerald-100 group-hover:text-white transition-transform duration-200 shrink-0" />
+                <LayoutDashboard className="w-4 h-4 shrink-0" />
               ) : (
-                <Lock className="relative w-3.5 h-3.5 text-emerald-100 group-hover:text-white transition-transform duration-200 shrink-0" />
+                <Lock className="w-3.5 h-3.5 shrink-0" />
               )}
+              <span>{isAdminLoggedIn ? 'ระบบหลังบ้าน' : 'เข้าสู่ระบบ'}</span>
             </button>
           </div>
 
@@ -1241,23 +1252,34 @@ export default function App() {
               );
             })}
 
-            {/* Mobile Action Button (Login / Admin Portal) */}
-            <div className="pt-3 pb-1">
-              <button 
+            {/* Mobile Search & Action Buttons */}
+            <div className="pt-3 pb-1 border-t border-slate-100 mt-2 space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setShowCommandPalette(true);
+                }}
+                className="w-full h-11 px-4 rounded-xl bg-slate-50 hover:bg-white text-slate-600 border border-slate-200 text-sm font-medium transition cursor-pointer flex items-center gap-2.5"
+              >
+                <Search className="w-4 h-4 text-slate-400 shrink-0" />
+                <span>ค้นหาข่าวสารและเมนู...</span>
+              </button>
+              <button
                 type="button"
                 onClick={() => navigateTo('admin')}
-                className="w-full relative group overflow-hidden px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 text-white font-bold text-sm shadow-[0_4px_16px_rgba(16,185,129,0.3)] active:scale-[0.98] transition-all duration-200 cursor-pointer border border-emerald-400/40 flex items-center justify-center gap-2"
+                className={`w-full h-11 px-4 rounded-xl text-sm font-semibold transition cursor-pointer flex items-center justify-center gap-2 ${
+                  isAdminLoggedIn
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                    : 'bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200'
+                }`}
               >
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-200 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
-                </span>
-                <span>{isAdminLoggedIn ? 'ระบบหลังบ้าน (Dashboard)' : 'เข้าสู่ระบบแอดมิน'}</span>
                 {isAdminLoggedIn ? (
-                  <LayoutDashboard className="w-4 h-4 text-emerald-100" />
+                  <LayoutDashboard className="w-4 h-4 shrink-0" />
                 ) : (
-                  <Lock className="w-4 h-4 text-emerald-100" />
+                  <Lock className="w-4 h-4 shrink-0" />
                 )}
+                <span>{isAdminLoggedIn ? 'ระบบหลังบ้าน' : 'เข้าสู่ระบบ'}</span>
               </button>
             </div>
           </div>

@@ -119,6 +119,35 @@ func TestApplyHomepageConfigDefaults(t *testing.T) {
 	if cfg.ShowDirector == nil || !*cfg.ShowDirector {
 		t.Errorf("Expected ShowDirector to default to true")
 	}
+
+	// Intro animation defaults & sanitization
+	if cfg.IntroAnimation != "none" {
+		t.Errorf("Expected IntroAnimation to default to 'none', got '%s'", cfg.IntroAnimation)
+	}
+	if cfg.IntroOncePerSession == nil || !*cfg.IntroOncePerSession {
+		t.Errorf("Expected IntroOncePerSession to default to true")
+	}
+
+	cfg.IntroAnimation = "invalid_style"
+	applyHomepageConfigDefaults(&cfg)
+	if cfg.IntroAnimation != "none" {
+		t.Errorf("Expected invalid IntroAnimation to sanitize to 'none', got '%s'", cfg.IntroAnimation)
+	}
+
+	for _, valid := range []string{"curtain", "iris", "prism", "aurora", "origami", "kinetic"} {
+		cfg.IntroAnimation = valid
+		applyHomepageConfigDefaults(&cfg)
+		if cfg.IntroAnimation != valid {
+			t.Errorf("Expected valid IntroAnimation '%s' to be preserved, got '%s'", valid, cfg.IntroAnimation)
+		}
+	}
+
+	onceFalse := false
+	cfg.IntroOncePerSession = &onceFalse
+	applyHomepageConfigDefaults(&cfg)
+	if cfg.IntroOncePerSession == nil || *cfg.IntroOncePerSession {
+		t.Errorf("Expected explicit false IntroOncePerSession to be preserved")
+	}
 	if cfg.ShowCampusExplorer == nil || *cfg.ShowCampusExplorer {
 		t.Errorf("Expected ShowCampusExplorer to default to false")
 	}

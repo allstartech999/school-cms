@@ -1,30 +1,10 @@
 import React, { useState } from 'react';
 import {
-  Building2,
-  FileText,
-  GraduationCap,
-  Home,
-  Newspaper,
   PanelRightClose,
   PanelRightOpen,
-  Phone,
-  Sparkles,
-  Users,
 } from 'lucide-react';
 import Modal from '../ui/Modal';
 import VisualBlockEditor from '../VisualBlockEditor';
-
-const MENU_ICON_PRESETS = [
-  { id: '', label: 'อัตโนมัติ', icon: Sparkles },
-  { id: 'Home', label: 'หน้าแรก', icon: Home },
-  { id: 'Building2', label: 'องค์กร', icon: Building2 },
-  { id: 'Newspaper', label: 'ข่าวสาร', icon: Newspaper },
-  { id: 'Sparkles', label: 'บริการ', icon: Sparkles },
-  { id: 'Phone', label: 'ติดต่อ', icon: Phone },
-  { id: 'GraduationCap', label: 'วิชาการ', icon: GraduationCap },
-  { id: 'Users', label: 'บุคลากร', icon: Users },
-  { id: 'FileText', label: 'เอกสาร', icon: FileText },
-];
 
 export default function PageEditorModal({
   pageModalOpen,
@@ -34,8 +14,6 @@ export default function PageEditorModal({
   handleSavePage,
   pageFormData,
   setPageFormData,
-  navMenuParents,
-  renderMenuIconPreview,
   siteSettings,
   token,
   mediaList,
@@ -87,132 +65,6 @@ export default function PageEditorModal({
           <p className="text-xs text-neutral-400 mt-1 truncate">
             /pages/{pageFormData.slug || '...'}
           </p>
-        </div>
-      </div>
-
-      {/* Navigation Menu Settings */}
-      <div className="p-4 space-y-3">
-        <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wide">
-          เมนูนำทาง
-        </h3>
-
-        <label className="flex items-start gap-2.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={pageFormData.show_in_menu}
-            onChange={(e) => setPageFormData({ ...pageFormData, show_in_menu: e.target.checked })}
-            className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer shrink-0"
-          />
-          <span className="leading-snug">
-            <span className="block font-medium text-neutral-800 text-sm">แสดงในเมนูหลักด้านบน</span>
-            <span className="block text-xs text-neutral-500">แสดงในแถบเมนูหลักของเว็บไซต์</span>
-          </span>
-        </label>
-
-        <label className="flex items-start gap-2.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={pageFormData.show_in_bottom_nav}
-            onChange={(e) => setPageFormData({ ...pageFormData, show_in_bottom_nav: e.target.checked })}
-            className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer shrink-0"
-          />
-          <span className="leading-snug">
-            <span className="block font-medium text-neutral-800 text-sm">แสดงในเมนูลัดมือถือ</span>
-            <span className="block text-xs text-neutral-500">ปุ่มลัดด้านล่างเมื่อเปิดบนสมาร์ทโฟน</span>
-          </span>
-        </label>
-
-        {pageFormData.show_in_menu && (
-          <div className="space-y-3 pt-2 border-t border-neutral-200/70">
-            <div>
-              <label htmlFor="page-editor-menu-parent" className="block font-medium text-neutral-700 mb-1 text-sm">
-                แสดงภายใต้เมนูหลัก
-              </label>
-              <select
-                id="page-editor-menu-parent"
-                value={pageFormData.menu_parent || ''}
-                onChange={(e) => setPageFormData({ ...pageFormData, menu_parent: e.target.value })}
-                className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-sm focus:border-emerald-500 outline-none cursor-pointer"
-              >
-                <option value="">เป็นเมนูหลักด้านบน</option>
-                {navMenuParents
-                  .filter((item) => item.id !== `page-${editingPage?.slug || ''}`)
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      เมนูย่อยของ: {item.title}
-                    </option>
-                  ))}
-                {pageFormData.menu_parent &&
-                  !navMenuParents.some((item) => item.id === pageFormData.menu_parent) && (
-                    <option value={pageFormData.menu_parent}>
-                      เมนูย่อยของ: {pageFormData.menu_parent}
-                    </option>
-                  )}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="page-editor-menu-title" className="block font-medium text-neutral-700 mb-1 text-sm">
-                ชื่อที่แสดงในเมนู
-              </label>
-              <input
-                id="page-editor-menu-title"
-                type="text"
-                value={pageFormData.menu_title || ''}
-                onChange={(e) => setPageFormData({ ...pageFormData, menu_title: e.target.value })}
-                placeholder="เว้นว่างเพื่อใช้ชื่อหน้าเพจ"
-                className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-sm focus:border-emerald-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="page-editor-menu-order" className="block font-medium text-neutral-700 mb-1 text-sm">
-                ลำดับการแสดงผล
-              </label>
-              <input
-                id="page-editor-menu-order"
-                type="number"
-                min="0"
-                value={pageFormData.menu_order ?? 0}
-                onChange={(e) => setPageFormData({ ...pageFormData, menu_order: e.target.value })}
-                className="w-full py-2 px-3 bg-white rounded-xl border border-neutral-200 text-sm focus:border-emerald-500 outline-none"
-              />
-              <p className="text-xs text-neutral-400 mt-1">ตัวเลขน้อยแสดงก่อน (เช่น 1, 2, 3)</p>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Menu Icon Picker (Compact Grid) */}
-      <div className="p-4 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wide">
-            ไอคอนเมนู
-          </h3>
-          <div className="w-7 h-7 rounded-lg bg-white border border-neutral-200 flex items-center justify-center">
-            {renderMenuIconPreview(pageFormData.menu_icon)}
-          </div>
-        </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {MENU_ICON_PRESETS.map((preset) => {
-            const PresetIcon = preset.icon;
-            const isSelected = (pageFormData.menu_icon || '') === preset.id;
-            return (
-              <button
-                key={preset.id || 'auto'}
-                type="button"
-                onClick={() => setPageFormData({ ...pageFormData, menu_icon: preset.id })}
-                className={`flex flex-col items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
-                  isSelected
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300 shadow-2xs'
-                    : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
-                }`}
-              >
-                <PresetIcon className="w-4 h-4" />
-                <span className="truncate w-full text-center">{preset.label}</span>
-              </button>
-            );
-          })}
         </div>
       </div>
     </div>

@@ -50,6 +50,10 @@ func validateBackupSettings(settings map[string]string) error {
 			continue
 		}
 		switch key {
+		case "site_template":
+			if !IsValidSiteTemplate(val) {
+				return ErrValidation{Message: fmt.Sprintf("Invalid site_template '%s' in backup", rawVal)}
+			}
 		case "theme_preset":
 			if !IsValidThemePreset(val) {
 				return ErrValidation{Message: fmt.Sprintf("Invalid theme_preset '%s' in backup", rawVal)}
@@ -175,7 +179,7 @@ func ImportSchoolBackup(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			val := strings.TrimSpace(rawVal)
-			if key == "theme_preset" && val != "" {
+			if (key == "theme_preset" || key == "site_template") && val != "" {
 				val = strings.ToLower(val)
 			}
 			if (key == "theme_primary_color" || key == "theme_secondary_color") && val != "" {

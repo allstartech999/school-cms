@@ -362,6 +362,7 @@ type SiteSettings struct {
 	FaviconURL          string `json:"favicon_url"`
 
 	// Theme & Branding
+	SiteTemplate        string `json:"site_template"`
 	ThemePreset         string `json:"theme_preset"`
 	ThemePrimaryColor   string `json:"theme_primary_color"`
 	ThemeSecondaryColor string `json:"theme_secondary_color"`
@@ -404,6 +405,7 @@ type UpdateSiteSettingsRequest struct {
 	FaviconURL          *string `json:"favicon_url,omitempty"`
 
 	// Theme & Branding
+	SiteTemplate        *string `json:"site_template,omitempty"`
 	ThemePreset         *string `json:"theme_preset,omitempty"`
 	ThemePrimaryColor   *string `json:"theme_primary_color,omitempty"`
 	ThemeSecondaryColor *string `json:"theme_secondary_color,omitempty"`

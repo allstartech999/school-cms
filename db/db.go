@@ -231,6 +231,7 @@ func seedInitialData(database *gorm.DB) {
 		{Key: "school_subtitle", Value: "ระบบบริหารจัดการเว็บไซต์สถานศึกษา"},
 		{Key: "logo_url", Value: "/images/placeholder-logo.svg"},
 		{Key: "favicon_url", Value: "/images/placeholder-logo.svg"},
+		{Key: "site_template", Value: "modern-glass"},
 		{Key: "theme_preset", Value: "emerald"},
 		{Key: "theme_primary_color", Value: "#059669"},
 		{Key: "theme_secondary_color", Value: "#0D9488"},

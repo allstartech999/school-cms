@@ -58,6 +58,7 @@ import AdminImagePickerField from './AdminImagePickerField';
 import AdminBackupCard from './AdminBackupCard';
 import AdminUpdateCard from './AdminUpdateCard';
 import { THEME_PRESETS, applySchoolTheme } from '../../utils/theme';
+import { applySiteTemplate } from '../../utils/templates';
 import {
   fetchPosts,
   createPost,
@@ -208,6 +209,7 @@ export default function AdminDashboard({
   const resetSiteSettingsChanges = () => {
     if (!savedSiteSettings) return;
     setSiteSettingsState(savedSiteSettings);
+    applySiteTemplate(savedSiteSettings.site_template || 'modern-glass', { persist: false });
     applySchoolTheme(
       {
         preset: savedSiteSettings.theme_preset || 'emerald',
@@ -1283,6 +1285,7 @@ export default function AdminDashboard({
       setSiteSettingsState(savedSettings);
       setSavedSiteSettings(savedSettings);
       onSiteSettingsUpdated?.(savedSettings);
+      applySiteTemplate(savedSettings?.site_template || 'modern-glass');
       applySchoolTheme({
         preset: savedSettings?.theme_preset || 'emerald',
         primaryColor: savedSettings?.theme_primary_color || '#059669',

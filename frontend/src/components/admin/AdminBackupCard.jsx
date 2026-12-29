@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Download, Upload, Database, Loader2, X, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { exportSchoolBackup, importSchoolBackup } from '../../api';
 import { applySchoolTheme } from '../../utils/theme';
+import { applySiteTemplate } from '../../utils/templates';
 
 export default function AdminBackupCard({ token, showNotification, onBackupImported, confirm }) {
   const fileRef = useRef(null);
@@ -89,6 +90,7 @@ export default function AdminBackupCard({ token, showNotification, onBackupImpor
       const res = await importSchoolBackup(parsedBundle, mode, token);
       const savedSettings = res?.settings;
       if (savedSettings) {
+        applySiteTemplate(savedSettings.site_template || 'modern-glass');
         applySchoolTheme({
           preset: savedSettings.theme_preset || 'emerald',
           primaryColor: savedSettings.theme_primary_color || '#059669',

@@ -339,6 +339,7 @@ func GetStats(w http.ResponseWriter, r *http.Request) {
 		"school_subtitle_short": settings.SchoolSubtitleShort,
 		"logo_url":              settings.LogoURL,
 		"favicon_url":           settings.FaviconURL,
+		"site_template":         settings.SiteTemplate,
 		"theme_preset":          settings.ThemePreset,
 		"theme_primary_color":   settings.ThemePrimaryColor,
 		"theme_secondary_color": settings.ThemeSecondaryColor,

@@ -67,6 +67,7 @@ func TestSiteSettingsUpdateAndValidation(t *testing.T) {
 		"school_subtitle_short": "สพม.ทดสอบ",
 		"school_motto": "ความรู้คู่คุณธรรม",
 		"school_vision": "มุ่งสู่ความเป็นเลิศ",
+		"site_template": "science-minimal",
 		"theme_preset": "custom",
 		"theme_primary_color": "#1d4ed8",
 		"theme_secondary_color": "#0284c7",
@@ -91,6 +92,9 @@ func TestSiteSettingsUpdateAndValidation(t *testing.T) {
 	if got.SchoolName != "โรงเรียนทดสอบวิทยา" || got.SchoolShortName != "ท.ว." {
 		t.Errorf("unexpected school identity: name=%q short=%q", got.SchoolName, got.SchoolShortName)
 	}
+	if got.SiteTemplate != "science-minimal" {
+		t.Errorf("expected site_template='science-minimal', got %q", got.SiteTemplate)
+	}
 	if got.ThemePreset != "custom" || got.ThemePrimaryColor != "#1D4ED8" || got.ThemeSecondaryColor != "#0284C7" {
 		t.Errorf("unexpected theme values: preset=%q primary=%q secondary=%q", got.ThemePreset, got.ThemePrimaryColor, got.ThemeSecondaryColor)
 	}
@@ -109,7 +113,14 @@ func TestSiteSettingsUpdateAndValidation(t *testing.T) {
 		t.Errorf("expected empty school_short_name after clearing, got %q", gotAfterClear.SchoolShortName)
 	}
 
-	// 2. Reject invalid theme_preset
+	// 2. Reject invalid theme_preset and site_template
+	badTplReq := httptest.NewRequest(http.MethodPut, "/api/v1/settings", bytes.NewBufferString(`{"site_template":"neon-retro"}`))
+	wBadTpl := httptest.NewRecorder()
+	UpdateSiteSettings(wBadTpl, badTplReq)
+	if wBadTpl.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 for invalid site_template, got %d", wBadTpl.Code)
+	}
+
 	badPresetReq := httptest.NewRequest(http.MethodPut, "/api/v1/settings", bytes.NewBufferString(`{"theme_preset":"neon-disco"}`))
 	wBadPreset := httptest.NewRecorder()
 	UpdateSiteSettings(wBadPreset, badPresetReq)

@@ -5,6 +5,7 @@ import AdminBackupCard from '../AdminBackupCard';
 import AdminCustomDomainCard from '../AdminCustomDomainCard';
 import AdminUpdateCard from '../AdminUpdateCard';
 import { THEME_PRESETS, applySchoolTheme } from '../../../utils/theme';
+import { SITE_TEMPLATES, applySiteTemplate } from '../../../utils/templates';
 import ColorPicker from '../ui/ColorPicker';
 
 function StickySettingsSaveBar({ isDirty, saving, label, onReset }) {
@@ -318,16 +319,135 @@ export default function SettingsTab({
                 </div>
               )}
 
-              {/* Section: School Color Theme */}
+              {/* Section: School Template & Color Theme */}
               {effectiveSection === 'theme' && (
                 <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200/80 shadow-xs">
                   <p className="text-sm text-neutral-500 mb-5">
-                    คลิกเลือกชุดสีเพื่อดูตัวอย่างทันที แล้วกด “บันทึกสีและธีม” เพื่อใช้งานกับผู้เข้าชมทุกคน
+                    เลือกรูปแบบหน้าเว็บไซต์และชุดสีประจำโรงเรียนเพื่อดูตัวอย่างทันที แล้วกด “บันทึกสีและธีม” เพื่อใช้งานกับผู้เข้าชมทุกคน
                   </p>
 
                   {siteSettings ? (
-                    <form onSubmit={handleSaveSiteSettings} className="space-y-4 text-sm">
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <form onSubmit={handleSaveSiteSettings} className="space-y-6 text-sm">
+                      {/* Template Picker */}
+                      <div className="space-y-3">
+                        <div className="font-semibold text-neutral-800 text-sm">รูปแบบเทมเพลตเว็บไซต์</div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          {SITE_TEMPLATES.map((tpl) => {
+                            const active = (siteSettings.site_template || 'modern-glass') === tpl.id;
+                            return (
+                              <button
+                                key={tpl.id}
+                                type="button"
+                                onClick={() => {
+                                  setSiteSettingsState({
+                                    ...siteSettings,
+                                    site_template: tpl.id,
+                                  });
+                                  applySiteTemplate(tpl.id, { persist: false });
+                                }}
+                                className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col gap-2.5 ${
+                                  active
+                                    ? 'border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-500/20'
+                                    : 'border-neutral-200 bg-neutral-50 hover:bg-white'
+                                }`}
+                              >
+                                {/* Mini CSS wireframe preview */}
+                                <div className="w-full h-16 rounded-lg bg-white border border-neutral-200/80 overflow-hidden flex flex-col">
+                                  {tpl.id === 'modern-glass' && (
+                                    <>
+                                      <div className="h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-400" />
+                                      <div className="h-2.5 px-2 flex items-center justify-between border-b border-neutral-100">
+                                        <div className="w-6 h-1 rounded-full bg-emerald-600" />
+                                        <div className="flex gap-1">
+                                          <div className="w-2.5 h-0.5 bg-neutral-300" />
+                                          <div className="w-2.5 h-0.5 bg-neutral-300" />
+                                        </div>
+                                      </div>
+                                      <div className="flex-1 bg-emerald-50/70 flex items-center justify-center p-1.5">
+                                        <div className="w-3/4 h-6 rounded-md bg-white border border-emerald-200 shadow-2xs flex items-center justify-center gap-1">
+                                          <div className="w-4 h-1.5 rounded-full bg-emerald-500" />
+                                          <div className="w-4 h-1.5 rounded-full bg-neutral-200" />
+                                        </div>
+                                      </div>
+                                    </>
+                                  )}
+                                  {tpl.id === 'classic-prestige' && (
+                                    <>
+                                      <div className="h-2 bg-emerald-900" />
+                                      <div className="h-2.5 px-2 flex items-center justify-between border-b border-neutral-200">
+                                        <div className="w-7 h-1 bg-neutral-700" />
+                                        <div className="flex gap-1">
+                                          <div className="w-2.5 h-1 bg-emerald-600" />
+                                          <div className="w-2.5 h-1 bg-neutral-300" />
+                                        </div>
+                                      </div>
+                                      <div className="flex-1 p-1.5 space-y-1 bg-slate-50">
+                                        <div className="h-4 rounded-xs bg-emerald-800/80" />
+                                        <div className="grid grid-cols-3 gap-1">
+                                          <div className="h-2.5 bg-white border border-neutral-200" />
+                                          <div className="h-2.5 bg-white border border-neutral-200" />
+                                          <div className="h-2.5 bg-white border border-neutral-200" />
+                                        </div>
+                                      </div>
+                                    </>
+                                  )}
+                                  {tpl.id === 'science-minimal' && (
+                                    <>
+                                      <div className="h-3 px-2 flex items-center justify-between border-b border-neutral-200">
+                                        <div className="w-5 h-1 bg-neutral-900" />
+                                        <div className="flex gap-1">
+                                          <div className="w-2.5 h-1 border-b border-emerald-600" />
+                                          <div className="w-2.5 h-1 bg-neutral-200" />
+                                        </div>
+                                      </div>
+                                      <div className="flex-1 p-2 space-y-1.5 bg-white">
+                                        <div className="w-2/3 h-2 bg-neutral-800 rounded-xs" />
+                                        <div className="w-1/2 h-1 bg-neutral-300" />
+                                        <div className="grid grid-cols-3 gap-1 pt-0.5">
+                                          <div className="h-3 border border-neutral-200 rounded-xs" />
+                                          <div className="h-3 border border-neutral-200 rounded-xs" />
+                                          <div className="h-3 border border-neutral-200 rounded-xs" />
+                                        </div>
+                                      </div>
+                                    </>
+                                  )}
+                                  {tpl.id === 'storytelling' && (
+                                    <div className="flex-1 bg-stone-900 relative flex flex-col justify-between p-1.5">
+                                      <div className="flex items-center justify-between">
+                                        <div className="w-5 h-1 bg-white/90" />
+                                        <div className="flex gap-1">
+                                          <div className="w-2 h-0.5 bg-white/60" />
+                                          <div className="w-2 h-0.5 bg-white/60" />
+                                        </div>
+                                      </div>
+                                      <div className="space-y-1">
+                                        <div className="w-2/3 h-2 bg-white" />
+                                        <div className="w-1/3 h-1.5 bg-emerald-400" />
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="space-y-0.5">
+                                  <div className="text-sm font-bold text-neutral-900 flex items-center justify-between gap-2">
+                                    <span>{tpl.name}</span>
+                                    {active && (
+                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">
+                                        ใช้งานอยู่
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-neutral-500 leading-snug">{tpl.description}</p>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Color Presets */}
+                      <div className="space-y-3 pt-2 border-t border-neutral-100">
+                        <div className="font-semibold text-neutral-800 text-sm">ชุดสีประจำโรงเรียน</div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         {THEME_PRESETS.map((preset) => {
                           const active = (siteSettings.theme_preset || 'emerald') === preset.id;
                           return (
@@ -368,6 +488,7 @@ export default function SettingsTab({
                             </button>
                           );
                         })}
+                        </div>
                       </div>
 
                       <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-3">

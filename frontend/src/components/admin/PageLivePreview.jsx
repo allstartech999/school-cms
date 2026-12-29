@@ -6,6 +6,7 @@ import {
   requestPreviewSnapshot,
   subscribePreviewChannel,
 } from '../../utils/livePreview';
+import { applySiteTemplate } from '../../utils/templates';
 
 function formatSyncTime(ts) {
   if (!ts) return '';
@@ -57,6 +58,12 @@ export default function PageLivePreview({ siteSettings }) {
     : siteSettings;
   const pageTitle = snapshot?.title?.trim() || '';
   const kindLabel = snapshot?.kind === 'post' ? 'ข่าวสาร' : 'หน้าเพจ';
+
+  useEffect(() => {
+    if (mergedSettings?.site_template) {
+      applySiteTemplate(mergedSettings.site_template, { persist: false });
+    }
+  }, [mergedSettings?.site_template]);
 
   useEffect(() => {
     if (pageTitle) {

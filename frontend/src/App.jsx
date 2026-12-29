@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import { 
   Menu, 
   X, 
@@ -58,6 +58,9 @@ import LearningAreasSection from './components/home/LearningAreasSection';
 import PluginHost from './components/plugins/PluginHost';
 import CommandPalette from './components/home/CommandPalette';
 import FloatingDock from './components/home/FloatingDock';
+import SiteHeader from './components/layout/SiteHeader';
+import SiteFooter from './components/layout/SiteFooter';
+import { applySiteTemplate, getTemplatePreset } from './utils/templates';
 
 const ACCENT_THEMES = [
   {
@@ -117,6 +120,7 @@ const DEFAULT_SITE_SETTINGS = {
   school_vision: '',
   logo_url: '/images/placeholder-logo.svg',
   favicon_url: '/images/placeholder-logo.svg',
+  site_template: 'modern-glass',
   theme_preset: 'emerald',
   theme_primary_color: '#059669',
   theme_secondary_color: '#0D9488',
@@ -254,6 +258,8 @@ export default function App() {
   const [loadingPost, setLoadingPost] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [facultyCategoryFilter, setFacultyCategoryFilter] = useState('all'); // 'all' | 'teacher' | 'staff'
+  const [homeNewsTab, setHomeNewsTab] = useState('ทั้งหมด');
+  const [homeServiceTab, setHomeServiceTab] = useState('ทั้งหมด');
 
   // Admin Auth States
   const [adminToken, setAdminToken] = useState(() => localStorage.getItem('school_admin_token') || '');
@@ -594,17 +600,20 @@ export default function App() {
     return Array.isArray(parsed) ? parsed : [];
   })();
 
-  // Apply school color theme only after real settings have loaded (or been updated).
+  const activeTemplate = getTemplatePreset(siteSettings?.site_template);
+
+  // Apply school color theme and visual template only after real settings have loaded (or been updated).
   // Calling applySchoolTheme on mount with DEFAULT_SITE_SETTINGS ('emerald') would
   // remove the SSR <style id="school-theme-vars"> tag and flash green before API responds.
   useEffect(() => {
     if (!siteSettingsLoaded) return;
+    applySiteTemplate(siteSettings?.site_template || 'modern-glass');
     applySchoolTheme({
       preset: siteSettings?.theme_preset || 'emerald',
       primaryColor: siteSettings?.theme_primary_color || '#059669',
       secondaryColor: siteSettings?.theme_secondary_color || '#0D9488',
     });
-  }, [siteSettingsLoaded, siteSettings?.theme_preset, siteSettings?.theme_primary_color, siteSettings?.theme_secondary_color]);
+  }, [siteSettingsLoaded, siteSettings?.site_template, siteSettings?.theme_preset, siteSettings?.theme_primary_color, siteSettings?.theme_secondary_color]);
 
   // Load initial data from backend if available
   useEffect(() => {
@@ -1053,244 +1062,27 @@ export default function App() {
         </div>
       )}
 
-      {/* 1. Header (Vibrant Emerald-Primary Layout with Colorful Accent Strip) */}
-      <header className={`bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] sticky ${isAdminLoggedIn ? 'top-[37px]' : 'top-0'} z-50 transition-all shadow-2xs`}>
-        <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-teal-400 via-sky-400 to-amber-400" />
-        <div className={`max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 h-20 flex items-center justify-between gap-3 lg:gap-4 ${isForcedDesktop ? 'w-[1200px] min-w-[1200px]' : ''}`}>
-          
-          {/* Logo & School Name */}
-          <div 
-            className="flex items-center gap-2.5 sm:gap-3 cursor-pointer select-none group shrink-0" 
-            onClick={() => navigateTo('home')}
-          >
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50 flex items-center justify-center p-1 border border-emerald-200/80 shadow-xs shrink-0 overflow-hidden group-hover:scale-105 transition">
-              <img 
-                src={siteSettings?.logo_url || '/images/placeholder-logo.svg'} 
-                alt={`ตราสัญลักษณ์${siteSettings?.school_name || 'สถานศึกษา'}`} 
-                className="w-full h-full object-contain"
-                onError={(e) => {
-                  e.target.onerror = null;
-                  e.target.src = '/images/placeholder-logo.svg';
-                }}
-              />
-            </div>
-            <div>
-              <span className="font-bold text-sm sm:text-base text-[#0F172A] leading-tight tracking-tight group-hover:text-emerald-600 transition whitespace-nowrap block">
-                {siteSettings?.school_name || 'School CMS'}
-              </span>
-              {(siteSettings?.school_subtitle_short || siteSettings?.school_subtitle) && (
-                <p className="text-[11px] text-[#64748B] font-medium whitespace-nowrap">
-                  {siteSettings?.school_subtitle_short || siteSettings?.school_subtitle}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Desktop Navigation Links & Action Button Group */}
-          <div className={`${showMobileNav ? 'hidden' : 'flex'} items-center justify-end gap-2 xl:gap-3 min-w-0 flex-1`}>
-            <nav className="flex items-center gap-0.5 xl:gap-1 min-w-0">
-            {visibleMenuItems.map((item) => {
-              const active = currentPage === item.path || 
-                (currentPage === 'dynamic_page' && activeDynamicPage?.slug === item.path?.replace(/^\/?page\//, '')) ||
-                (item.children && item.children.some(child => 
-                  currentPage === child.path || 
-                  (currentPage === 'dynamic_page' && activeDynamicPage?.slug === child.path?.replace(/^\/?page\//, ''))
-                ));
-
-              if (item.children && item.children.length > 0) {
-                return (
-                  <div className="relative group" key={item.id || item.path}>
-                    <button
-                      onClick={() => navigateTo(item.path)}
-                      className={`px-2.5 xl:px-3 py-1.5 text-[13px] xl:text-sm font-semibold whitespace-nowrap rounded-xl transition-colors flex items-center gap-1 cursor-pointer ${
-                        active
-                          ? 'text-emerald-800 bg-emerald-50 border border-emerald-200/70'
-                          : 'text-[#334155] hover:text-[#059669] hover:bg-emerald-50/70'
-                      }`}
-                    >
-                      <span>{item.title}</span>
-                      <ChevronDown className="w-3.5 h-3.5 text-[#64748B] group-hover:text-[#059669] transition" />
-                    </button>
-                    {/* Dropdown Menu */}
-                    <div className="absolute left-0 top-full pt-2 hidden group-hover:block z-50 min-w-[220px] animate-in fade-in duration-100">
-                      <div className="bg-white rounded-2xl shadow-xl border border-[#E2E8F0] p-2 space-y-1">
-                        {item.children.map((child) => {
-                          const childActive = currentPage === child.path || 
-                            (currentPage === 'dynamic_page' && activeDynamicPage?.slug === child.path?.replace(/^\/?page\//, ''));
-                          return (
-                            <button
-                              key={child.id || child.path}
-                              onClick={() => navigateTo(child.path)}
-                              className={`w-full text-left px-3 py-2 text-xs rounded-xl flex items-center gap-2 transition cursor-pointer font-semibold ${
-                                childActive
-                                  ? 'bg-emerald-50 text-emerald-800'
-                                  : 'text-[#334155] hover:bg-emerald-50 hover:text-emerald-800'
-                              }`}
-                            >
-                              <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${childActive ? 'text-[#059669]' : 'text-[#94A3B8]'}`} />
-                              <span className="truncate">{child.title}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                );
-              }
-
-              return (
-                <button
-                  key={item.id || item.path}
-                  onClick={() => navigateTo(item.path)}
-                  className={`px-2.5 xl:px-3 py-1.5 text-[13px] xl:text-sm font-semibold whitespace-nowrap rounded-xl transition-colors cursor-pointer ${
-                    active
-                      ? 'text-emerald-800 bg-emerald-50 border border-emerald-200/70'
-                      : 'text-[#334155] hover:text-[#059669] hover:bg-emerald-50/70'
-                  }`}
-                >
-                  {item.title}
-                </button>
-              );
-            })}
-          </nav>
-
-            {/* Divider between nav links and utility actions */}
-            <div className="h-5 w-px bg-slate-200/90 mx-0.5 shrink-0" aria-hidden="true" />
-
-            {/* Instant Omnisearch Trigger (Ctrl+K) */}
-            <button
-              type="button"
-              onClick={() => setShowCommandPalette(true)}
-              className="group h-9 w-9 xl:w-auto xl:px-3 rounded-xl bg-slate-50 hover:bg-white text-slate-600 hover:text-emerald-700 border border-slate-200/90 hover:border-emerald-300 text-[13px] font-medium transition-all duration-150 cursor-pointer inline-flex items-center justify-center xl:justify-start gap-2 shrink-0 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-              aria-label="ค้นหาด่วน"
-              title="ค้นหาด่วน (Ctrl+K หรือ ⌘K)"
-            >
-              <Search className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 transition-colors shrink-0" />
-              <span className="hidden xl:inline text-slate-400 group-hover:text-slate-600 transition-colors whitespace-nowrap">
-                ค้นหา
-              </span>
-              <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-400 bg-white rounded-md border border-slate-200/90 ml-1">
-                ⌘K
-              </kbd>
-            </button>
-
-            {/* Right Action Button (Login / Admin Portal) */}
-            <button
-              type="button"
-              onClick={() => navigateTo('admin')}
-              className={`h-9 px-3.5 rounded-xl text-[13px] xl:text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer inline-flex items-center gap-1.5 ${
-                isAdminLoggedIn
-                  ? 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-xs hover:shadow-sm'
-                  : 'bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 hover:border-emerald-400 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
-              }`}
-            >
-              {isAdminLoggedIn ? (
-                <LayoutDashboard className="w-4 h-4 shrink-0" />
-              ) : (
-                <Lock className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span>{isAdminLoggedIn ? 'ระบบหลังบ้าน' : 'เข้าสู่ระบบ'}</span>
-            </button>
-          </div>
-
-          {/* Mobile Menu Button */}
-          <div className={showMobileNav ? 'block' : 'hidden'}>
-            <button 
-              type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-[#0F172A] hover:text-[#059669] transition cursor-pointer rounded-xl hover:bg-emerald-50/70 min-w-[44px] min-h-[44px] flex items-center justify-center"
-              aria-label="Toggle menu"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Dropdown */}
-        {mobileMenuOpen && (
-          <div className={`${showMobileNav ? 'block' : 'hidden'} border-t border-[#E2E8F0] bg-white px-6 py-4 space-y-1.5 shadow-lg`}>
-            {visibleMenuItems.map((item) => {
-              const active = currentPage === item.path || 
-                (currentPage === 'dynamic_page' && activeDynamicPage?.slug === item.path?.replace(/^\/?page\//, '')) ||
-                (item.children && item.children.some(child => 
-                  currentPage === child.path || 
-                  (currentPage === 'dynamic_page' && activeDynamicPage?.slug === child.path?.replace(/^\/?page\//, ''))
-                ));
-              return (
-                <div key={item.id || item.path} className="space-y-1">
-                  <button 
-                    onClick={() => navigateTo(item.path)}
-                    className={`block w-full text-left py-2.5 px-3 rounded-xl text-sm font-semibold flex items-center justify-between ${
-                      active ? 'bg-emerald-50 text-emerald-800' : 'text-[#334155] hover:bg-emerald-50/70'
-                    }`}
-                  >
-                    <span>{item.title}</span>
-                    {item.children && item.children.length > 0 && <ChevronDown className="w-4 h-4 text-[#64748B]" />}
-                  </button>
-                  {item.children && item.children.length > 0 && (
-                    <div className="pl-4 space-y-1 border-l-2 border-[#10B981] ml-3 py-1">
-                      {item.children.map((child) => {
-                        const childActive = currentPage === child.path || 
-                          (currentPage === 'dynamic_page' && activeDynamicPage?.slug === child.path?.replace(/^\/?page\//, ''));
-                        return (
-                          <button
-                            key={child.id || child.path}
-                            onClick={() => navigateTo(child.path)}
-                            className={`block w-full text-left py-2 px-2.5 text-xs font-semibold rounded-lg transition ${
-                              childActive
-                                ? 'bg-emerald-50 text-emerald-800'
-                                : 'text-[#334155] hover:text-[#059669]'
-                            }`}
-                          >
-                            • {child.title}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-
-            {/* Mobile Search & Action Buttons */}
-            <div className="pt-3 pb-1 border-t border-slate-100 mt-2 space-y-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setShowCommandPalette(true);
-                }}
-                className="w-full h-11 px-4 rounded-xl bg-slate-50 hover:bg-white text-slate-600 border border-slate-200 text-sm font-medium transition cursor-pointer flex items-center gap-2.5"
-              >
-                <Search className="w-4 h-4 text-slate-400 shrink-0" />
-                <span>ค้นหาข่าวสารและเมนู...</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateTo('admin')}
-                className={`w-full h-11 px-4 rounded-xl text-sm font-semibold transition cursor-pointer flex items-center justify-center gap-2 ${
-                  isAdminLoggedIn
-                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                    : 'bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200'
-                }`}
-              >
-                {isAdminLoggedIn ? (
-                  <LayoutDashboard className="w-4 h-4 shrink-0" />
-                ) : (
-                  <Lock className="w-4 h-4 shrink-0" />
-                )}
-                <span>{isAdminLoggedIn ? 'ระบบหลังบ้าน' : 'เข้าสู่ระบบ'}</span>
-              </button>
-            </div>
-          </div>
-        )}
-      </header>
+      {/* 1. Header (Template-aware SiteHeader) */}
+      <SiteHeader
+        variant={activeTemplate.headerVariant}
+        siteSettings={siteSettings}
+        visibleMenuItems={visibleMenuItems}
+        currentPage={currentPage}
+        activeDynamicPage={activeDynamicPage}
+        navigateTo={navigateTo}
+        isAdminLoggedIn={isAdminLoggedIn}
+        isForcedDesktop={isForcedDesktop}
+        showMobileNav={showMobileNav}
+        mobileMenuOpen={mobileMenuOpen}
+        setMobileMenuOpen={setMobileMenuOpen}
+        onOpenSearch={() => setShowCommandPalette(true)}
+      />
 
       {/* Main Content Area */}
       <main className={`flex-1 ${isForcedDesktop ? 'w-[1200px] min-w-[1200px] mx-auto overflow-x-auto' : ''}`}>
 
           {/* ========================================================= */}
-          {/* PAGE 1: หน้าแรก (HOME - Akat Clean Layout in Emerald Tone) */}
+          {/* PAGE 1: หน้าแรก (HOME - Template-Driven Blueprint)        */}
           {/* ========================================================= */}
           {currentPage === 'home' && (() => {
             const prideMatchRe = /ผลงาน|รางวัล|ดีเด่น|เกียรติบัตร|ชนะเลิศ|ความภาคภูมิใจ/i;
@@ -1299,231 +1091,306 @@ export default function App() {
             const prideIds = new Set(pridePosts.map(p => p.id));
             const orderIds = new Set(posts.filter(p => orderMatchRe.test(`${p?.category || ''} ${p?.title || ''}`)).slice(0, 5).map(p => p.id));
             const dedupedNews = posts.filter(p => !prideIds.has(p.id) && !orderIds.has(p.id));
-            const recentNewsPosts = (dedupedNews.length >= 3 ? dedupedNews : posts).slice(0, 6);
+            const baseNewsPosts = dedupedNews.length >= 3 ? dedupedNews : posts;
+            const isClassicPortal = activeTemplate.id === 'classic-prestige';
+
+            // Build category tabs for classic-prestige news portal
+            const newsTabCategories = isClassicPortal
+              ? ['ทั้งหมด', ...Array.from(new Set(posts.map(p => (p?.category || '').trim()).filter(Boolean))).slice(0, 4)]
+              : [];
+            const activeNewsTab = newsTabCategories.includes(homeNewsTab) ? homeNewsTab : 'ทั้งหมด';
+            const recentNewsPosts = (
+              isClassicPortal && activeNewsTab !== 'ทั้งหมด'
+                ? posts.filter(p => (p?.category || '').trim() === activeNewsTab)
+                : baseNewsPosts
+            ).slice(0, 6);
+
+            // Build role/category tabs for classic-prestige e-services
+            const serviceTabCategories = isClassicPortal
+              ? ['ทั้งหมด', ...Array.from(new Set(eServices.map(s => (s?.category || '').trim()).filter(Boolean))).slice(0, 5)]
+              : [];
+            const activeServiceTab = serviceTabCategories.includes(homeServiceTab) ? homeServiceTab : 'ทั้งหมด';
+            const filteredHomeServices = (
+              isClassicPortal && activeServiceTab !== 'ทั้งหมด'
+                ? eServices.filter(s => (s?.category || '').trim() === activeServiceTab)
+                : eServices
+            ).slice(0, 6);
+
             const galleryExcludeIds = [
               ...prideIds,
               ...recentNewsPosts.map(p => p.id),
             ];
-            return (
-            <div className="animate-in fade-in duration-200">
-              {homepageConfig?.show_ticker !== false && homepageConfig?.announcement && (
-                <AnnouncementTicker
-                  announcement={homepageConfig.announcement}
-                  onViewNews={() => navigateTo('news')}
-                />
-              )}
-              
-              {/* Homepage Hero Section (Multi-layout) */}
-              <HeroSection
-                hero={homepageConfig?.hero}
-                siteSettings={siteSettings}
-                posts={posts}
-                onNavigate={navigateTo}
-                onOpenPost={handleOpenPost}
-              />
 
-              {/* Compact 4-Tile Quick Access Bar */}
-              <section id="highlights" className="relative z-20 -mt-16 sm:-mt-20 max-w-5xl mx-auto px-4 sm:px-6">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                  
-                  <button
-                    type="button"
-                    onClick={() => document.getElementById('news-section')?.scrollIntoView({ behavior: 'smooth' })}
-                    className="akat-card px-4 py-5 flex flex-col items-center justify-center gap-2.5 text-center hover:border-emerald-400 cursor-pointer group"
-                  >
-                    <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center group-hover:scale-105 transition">
-                      <Sparkles className="w-5 h-5" />
-                    </div>
-                    <span className="text-xs sm:text-sm font-bold text-[#0F172A] group-hover:text-emerald-700 transition">ข่าวสาร</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => document.getElementById('docs-section')?.scrollIntoView({ behavior: 'smooth' })}
-                    className="akat-card px-4 py-5 flex flex-col items-center justify-center gap-2.5 text-center hover:border-sky-400 cursor-pointer group"
-                  >
-                    <div className="w-11 h-11 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center group-hover:scale-105 transition">
-                      <FileText className="w-5 h-5" />
-                    </div>
-                    <span className="text-xs sm:text-sm font-bold text-[#0F172A] group-hover:text-sky-700 transition">เอกสาร / คำสั่ง</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('eservice')}
-                    className="akat-card px-4 py-5 flex flex-col items-center justify-center gap-2.5 text-center hover:border-amber-400 cursor-pointer group"
-                  >
-                    <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center group-hover:scale-105 transition">
-                      <ExternalLink className="w-5 h-5" />
-                    </div>
-                    <span className="text-xs sm:text-sm font-bold text-[#0F172A] group-hover:text-amber-700 transition">E-Service</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('contact')}
-                    className="akat-card px-4 py-5 flex flex-col items-center justify-center gap-2.5 text-center hover:border-rose-400 cursor-pointer group"
-                  >
-                    <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center group-hover:scale-105 transition">
-                      <Phone className="w-5 h-5" />
-                    </div>
-                    <span className="text-xs sm:text-sm font-bold text-[#0F172A] group-hover:text-rose-700 transition">ติดต่อเรา</span>
-                  </button>
-
-                </div>
-              </section>
-
-              {/* Balanced E-Service Section (Compact Grid up to 6 Services) */}
-              {homepageConfig?.show_eservices !== false && eServices.length > 0 && (
-              <section id="eservice-section" className="scroll-mt-20 py-12 sm:py-14 bg-gradient-to-br from-emerald-50/70 via-white to-[#EFF6FF]/70 border-b border-[#E2E8F0] mt-10 sm:mt-12">
-                <div className="max-w-6xl mx-auto px-4 sm:px-6">
-                  
-                  <div className="flex items-end justify-between mb-6 gap-4">
-                    <div>
-                      <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] leading-tight">
-                        บริการ E-Service
-                      </h2>
-                      <p className="text-xs sm:text-sm text-[#64748B] mt-1">
-                        รวมระบบบริการออนไลน์สำหรับนักเรียน ผู้ปกครอง ครู และศิษย์เก่า
-                      </p>
-                    </div>
-                    <button 
-                      onClick={() => navigateTo('eservice')}
-                      className="px-4 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1 shadow-xs shrink-0 cursor-pointer"
+            const homeSections = {
+              hero: (
+                <Fragment key="hero">
+                  {activeTemplate.headerVariant !== 'overlay' &&
+                    homepageConfig?.show_ticker !== false &&
+                    homepageConfig?.announcement && (
+                      <AnnouncementTicker
+                        announcement={homepageConfig.announcement}
+                        onViewNews={() => navigateTo('news')}
+                      />
+                    )}
+                  <HeroSection
+                    hero={homepageConfig?.hero}
+                    siteSettings={siteSettings}
+                    siteTemplate={activeTemplate.id}
+                    posts={posts}
+                    onNavigate={navigateTo}
+                    onOpenPost={handleOpenPost}
+                  />
+                  {activeTemplate.headerVariant === 'overlay' &&
+                    homepageConfig?.show_ticker !== false &&
+                    homepageConfig?.announcement && (
+                      <AnnouncementTicker
+                        announcement={homepageConfig.announcement}
+                        onViewNews={() => navigateTo('news')}
+                      />
+                    )}
+                </Fragment>
+              ),
+              highlights: (
+                <section key="highlights" id="highlights" className="relative z-20 -mt-16 sm:-mt-20 max-w-5xl mx-auto px-4 sm:px-6">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('news-section')?.scrollIntoView({ behavior: 'smooth' })}
+                      className="akat-card px-4 py-5 flex flex-col items-center justify-center gap-2.5 text-center hover:border-emerald-400 cursor-pointer group"
                     >
-                      <span>ทั้งหมด ({eServices.length})</span>
+                      <div className="w-11 h-11 rounded-[var(--tpl-radius-btn)] bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center group-hover:scale-105 transition">
+                        <Sparkles className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs sm:text-sm font-bold text-[#0F172A] group-hover:text-emerald-700 transition">ข่าวสาร</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('docs-section')?.scrollIntoView({ behavior: 'smooth' })}
+                      className="akat-card px-4 py-5 flex flex-col items-center justify-center gap-2.5 text-center hover:border-sky-400 cursor-pointer group"
+                    >
+                      <div className="w-11 h-11 rounded-[var(--tpl-radius-btn)] bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center group-hover:scale-105 transition">
+                        <FileText className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs sm:text-sm font-bold text-[#0F172A] group-hover:text-sky-700 transition">เอกสาร / คำสั่ง</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('eservice')}
+                      className="akat-card px-4 py-5 flex flex-col items-center justify-center gap-2.5 text-center hover:border-amber-400 cursor-pointer group"
+                    >
+                      <div className="w-11 h-11 rounded-[var(--tpl-radius-btn)] bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center group-hover:scale-105 transition">
+                        <ExternalLink className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs sm:text-sm font-bold text-[#0F172A] group-hover:text-amber-700 transition">E-Service</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('contact')}
+                      className="akat-card px-4 py-5 flex flex-col items-center justify-center gap-2.5 text-center hover:border-rose-400 cursor-pointer group"
+                    >
+                      <div className="w-11 h-11 rounded-[var(--tpl-radius-btn)] bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center group-hover:scale-105 transition">
+                        <Phone className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs sm:text-sm font-bold text-[#0F172A] group-hover:text-rose-700 transition">ติดต่อเรา</span>
+                    </button>
+                  </div>
+                </section>
+              ),
+              eservices: homepageConfig?.show_eservices !== false && eServices.length > 0 ? (
+                <section
+                  key="eservices"
+                  id="eservice-section"
+                  className={`scroll-mt-20 py-12 sm:py-14 border-b border-[#E2E8F0] mt-10 sm:mt-12 ${
+                    activeTemplate.id === 'science-minimal' || activeTemplate.id === 'storytelling'
+                      ? 'bg-transparent'
+                      : 'bg-gradient-to-br from-emerald-50/70 via-white to-[#EFF6FF]/70'
+                  }`}
+                >
+                  <div className="max-w-6xl mx-auto px-4 sm:px-6">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4">
+                      <div>
+                        <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] leading-tight">
+                          บริการ E-Service
+                        </h2>
+                        <p className="text-xs sm:text-sm text-[#64748B] mt-1">
+                          รวมระบบบริการออนไลน์สำหรับนักเรียน ผู้ปกครอง ครู และศิษย์เก่า
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => navigateTo('eservice')}
+                        className="px-4 py-2 rounded-[var(--tpl-radius-btn)] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1 shadow-xs shrink-0 cursor-pointer self-start sm:self-auto"
+                      >
+                        <span>ทั้งหมด ({eServices.length})</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {isClassicPortal && serviceTabCategories.length > 2 && (
+                      <div className="flex flex-wrap gap-2 mb-5">
+                        {serviceTabCategories.map((cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setHomeServiceTab(cat)}
+                            className={`px-3.5 py-1.5 rounded-[var(--tpl-radius-btn)] text-xs font-semibold border transition cursor-pointer ${
+                              activeServiceTab === cat
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700'
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {filteredHomeServices.map((srv, idx) => {
+                        const theme = ACCENT_THEMES[idx % ACCENT_THEMES.length];
+                        const IconComp = [GraduationCap, Award, Users, Compass, FileText, ExternalLink][idx % 6];
+                        return (
+                          <a
+                            key={srv.id}
+                            href={srv.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`akat-card overflow-hidden flex flex-col justify-between group ${theme.cardHover}`}
+                          >
+                            {activeTemplate.id !== 'science-minimal' && activeTemplate.id !== 'storytelling' && (
+                              <div className={`h-1 w-full bg-gradient-to-r ${theme.topBar}`} />
+                            )}
+                            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
+                              <div>
+                                <div className="flex items-start justify-between gap-3 mb-3">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <span className={`w-9 h-9 rounded-[var(--tpl-radius-btn)] border flex items-center justify-center shrink-0 transition group-hover:scale-105 ${theme.badge}`}>
+                                      <IconComp className="w-4 h-4" />
+                                    </span>
+                                    <div className="min-w-0">
+                                      <span className={`inline-block text-[10px] font-bold border px-2 py-0.5 rounded-[var(--tpl-radius-badge)] truncate max-w-full ${theme.badge}`}>
+                                        {srv.badge || 'E-Service'}
+                                      </span>
+                                      {srv.category && (
+                                        <p className="text-[11px] text-[#64748B] font-medium truncate mt-0.5">
+                                          {srv.category}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <span className={`w-7 h-7 rounded-[var(--tpl-radius-btn)] text-white flex items-center justify-center shrink-0 shadow-xs transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${theme.button}`}>
+                                    <ArrowUpRight className="w-3.5 h-3.5" />
+                                  </span>
+                                </div>
+                                <h4 className="font-bold text-sm sm:text-[15px] text-[#0F172A] leading-snug line-clamp-1 group-hover:text-emerald-700 transition">
+                                  {srv.title}
+                                </h4>
+                                <p className="text-xs text-[#64748B] mt-1 leading-relaxed line-clamp-2 min-h-[2.4em]">
+                                  {srv.desc || 'เข้าใช้งานระบบบริการออนไลน์ของโรงเรียนได้ทันที'}
+                                </p>
+                              </div>
+
+                              <div className="pt-2.5 border-t border-[#F1F5F9] flex items-center justify-between text-xs">
+                                <span className={`font-bold inline-flex items-center gap-1 ${theme.link}`}>
+                                  <span>เข้าใช้งาน</span>
+                                  <ArrowRight className="w-3.5 h-3.5 transition group-hover:translate-x-0.5" />
+                                </span>
+                                {srv.manualUrl && (
+                                  <span className="text-[11px] font-medium text-[#64748B]">
+                                    มีคู่มือ
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              ) : null,
+              news: homepageConfig?.show_recent_news !== false ? (
+                <section key="news" id="news-section" className="scroll-mt-20 py-16 max-w-6xl mx-auto px-4 sm:px-6">
+                  <div className="flex items-center justify-between mb-6 gap-4">
+                    <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A]">
+                      ข่าวสารและกิจกรรม
+                    </h2>
+                    <button
+                      onClick={() => navigateTo('news')}
+                      className="px-4 py-2 rounded-[var(--tpl-radius-btn)] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1 shadow-xs cursor-pointer"
+                    >
+                      <span>ทั้งหมด</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {eServices.slice(0, 6).map((srv, idx) => {
-                      const theme = ACCENT_THEMES[idx % ACCENT_THEMES.length];
-                      const IconComp = [GraduationCap, Award, Users, Compass, FileText, ExternalLink][idx % 6];
-                      return (
-                      <a
-                        key={srv.id}
-                        href={srv.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`akat-card overflow-hidden flex flex-col justify-between group ${theme.cardHover}`}
-                      >
-                        <div className={`h-1 w-full bg-gradient-to-r ${theme.topBar}`} />
-                        <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
-                          <div>
-                            <div className="flex items-start justify-between gap-3 mb-3">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition group-hover:scale-105 ${theme.badge}`}>
-                                  <IconComp className="w-4 h-4" />
-                                </span>
-                                <div className="min-w-0">
-                                  <span className={`inline-block text-[10px] font-bold border px-2 py-0.5 rounded-md truncate max-w-full ${theme.badge}`}>
-                                    {srv.badge || 'E-Service'}
-                                  </span>
-                                  {srv.category && (
-                                    <p className="text-[11px] text-[#64748B] font-medium truncate mt-0.5">
-                                      {srv.category}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                              <span className={`w-7 h-7 rounded-full text-white flex items-center justify-center shrink-0 shadow-xs transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${theme.button}`}>
-                                <ArrowUpRight className="w-3.5 h-3.5" />
-                              </span>
-                            </div>
-                            <h4 className="font-bold text-sm sm:text-[15px] text-[#0F172A] leading-snug line-clamp-1 group-hover:text-emerald-700 transition">
-                              {srv.title}
-                            </h4>
-                            <p className="text-xs text-[#64748B] mt-1 leading-relaxed line-clamp-2 min-h-[2.4em]">
-                              {srv.desc || 'เข้าใช้งานระบบบริการออนไลน์ของโรงเรียนได้ทันที'}
-                            </p>
-                          </div>
-
-                          <div className="pt-2.5 border-t border-[#F1F5F9] flex items-center justify-between text-xs">
-                            <span className={`font-bold inline-flex items-center gap-1 ${theme.link}`}>
-                              <span>เข้าใช้งาน</span>
-                              <ArrowRight className="w-3.5 h-3.5 transition group-hover:translate-x-0.5" />
-                            </span>
-                            {srv.manualUrl && (
-                              <span className="text-[11px] font-medium text-[#64748B]">
-                                มีคู่มือ
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </a>
-                      );
-                    })}
-                  </div>
-
-                </div>
-              </section>
-              )}
-
-              {/* Vibrant News / Articles Section (Deduped) */}
-              {homepageConfig?.show_recent_news !== false && (
-              <section id="news-section" className="scroll-mt-20 py-16 max-w-6xl mx-auto px-4 sm:px-6">
-                
-                <div className="flex items-center justify-between mb-6 gap-4">
-                  <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A]">
-                    ข่าวสารและกิจกรรม
-                  </h2>
-                  <button 
-                    onClick={() => navigateTo('news')}
-                    className="px-4 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition flex items-center gap-1 shadow-xs cursor-pointer"
-                  >
-                    <span>ทั้งหมด</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                  {loadingPosts ? (
-                    <NewsCardSkeleton count={6} variant="akat" />
-                  ) : recentNewsPosts.length === 0 ? (
-                    <div className="col-span-full py-10 text-center text-xs text-neutral-400 bg-white rounded-2xl border border-neutral-100">
-                      ยังไม่มีบทความในขณะนี้
+                  {isClassicPortal && newsTabCategories.length > 2 && (
+                    <div className="flex flex-wrap gap-2 mb-6 border-b border-slate-200 pb-3">
+                      {newsTabCategories.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setHomeNewsTab(cat)}
+                          className={`px-3.5 py-1.5 rounded-[var(--tpl-radius-btn)] text-xs font-semibold border transition cursor-pointer ${
+                            activeNewsTab === cat
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
                     </div>
-                  ) : (
-                    recentNewsPosts.map((post) => (
-                      <article 
-                        key={post.id}
-                        onClick={() => handleOpenPost(post)}
-                        className="akat-card overflow-hidden cursor-pointer flex flex-col group"
-                      >
-                        <div className="aspect-16/10 w-full overflow-hidden bg-gradient-to-br from-emerald-50 to-sky-50">
-                          <OptimizedImage 
-                            src={post.image_url || '/images/placeholder-news.svg'} 
-                            alt={post.title} 
-                            width={600}
-                            quality={75}
-                            responsive={true}
-                            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                          />
-                        </div>
-                        <div className="p-4 sm:p-5 space-y-2">
-                          <div className="flex items-center gap-2 text-[11px] text-[#64748B]">
-                            <span className={`font-bold border px-2 py-0.5 rounded-md text-[10px] ${getCategoryBadgeClass(post.category)}`}>
-                              {post.category}
-                            </span>
-                            <span>{formatThaiDate(post.created_at)}</span>
-                          </div>
-                          <h4 className="font-bold text-sm sm:text-base text-[#0F172A] group-hover:text-[#059669] transition leading-snug line-clamp-2">
-                            {post.title}
-                          </h4>
-                        </div>
-                      </article>
-                    ))
                   )}
-                </div>
 
-              </section>
-              )}
-
-              {/* WPT-Style: Official Documents & Orders */}
-              {homepageConfig?.show_documents !== false && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    {loadingPosts ? (
+                      <NewsCardSkeleton count={6} variant="akat" />
+                    ) : recentNewsPosts.length === 0 ? (
+                      <div className="col-span-full py-10 text-center text-xs text-neutral-400 bg-white rounded-[var(--tpl-radius-card)] border border-neutral-100">
+                        ยังไม่มีบทความในขณะนี้
+                      </div>
+                    ) : (
+                      recentNewsPosts.map((post) => (
+                        <article
+                          key={post.id}
+                          onClick={() => handleOpenPost(post)}
+                          className="akat-card overflow-hidden cursor-pointer flex flex-col group"
+                        >
+                          <div className="aspect-16/10 w-full overflow-hidden bg-gradient-to-br from-emerald-50 to-sky-50">
+                            <OptimizedImage
+                              src={post.image_url || '/images/placeholder-news.svg'}
+                              alt={post.title}
+                              width={600}
+                              quality={75}
+                              responsive={true}
+                              className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                            />
+                          </div>
+                          <div className="p-4 sm:p-5 space-y-2">
+                            <div className="flex items-center gap-2 text-[11px] text-[#64748B]">
+                              <span className={`font-bold border px-2 py-0.5 rounded-[var(--tpl-radius-badge)] text-[10px] ${getCategoryBadgeClass(post.category)}`}>
+                                {post.category}
+                              </span>
+                              <span>{formatThaiDate(post.created_at)}</span>
+                            </div>
+                            <h4 className="font-bold text-sm sm:text-base text-[#0F172A] group-hover:text-emerald-600 transition leading-snug line-clamp-2">
+                              {post.title}
+                            </h4>
+                          </div>
+                        </article>
+                      ))
+                    )}
+                  </div>
+                </section>
+              ) : null,
+              documents: homepageConfig?.show_documents !== false ? (
                 <OfficialDocsSection
+                  key="documents"
                   posts={posts}
+                  siteTemplate={activeTemplate.id}
                   onOpenPost={handleOpenPost}
                   onViewCategory={(cat) => {
                     setSelectedCategory(cat);
@@ -1532,11 +1399,10 @@ export default function App() {
                   }}
                   formatDate={formatThaiDate}
                 />
-              )}
-
-              {/* WPT-Style: Pride & Awards Showcase (Real Award Posts Only) */}
-              {homepageConfig?.show_pride !== false && (
+              ) : null,
+              pride: homepageConfig?.show_pride !== false ? (
                 <PrideShowcaseSection
+                  key="pride"
                   posts={pridePosts}
                   onOpenPost={handleOpenPost}
                   onViewAll={() => {
@@ -1546,11 +1412,10 @@ export default function App() {
                   }}
                   formatDate={formatThaiDate}
                 />
-              )}
-
-              {/* WPT-Style: Activity Photo Gallery with Lightbox (Deduped) */}
-              {homepageConfig?.show_gallery !== false && (
+              ) : null,
+              gallery: homepageConfig?.show_gallery !== false ? (
                 <ActivityGallerySection
+                  key="gallery"
                   posts={posts}
                   excludeIds={galleryExcludeIds}
                   onOpenPost={handleOpenPost}
@@ -1561,15 +1426,13 @@ export default function App() {
                   }}
                   formatDate={formatThaiDate}
                 />
-              )}
-
-              {/* Minimal Director & Vision Showcase (Shown when configured) */}
-              {homepageConfig?.show_director !== false && director?.name && (
-                <section className="py-16 max-w-5xl mx-auto px-4 sm:px-6">
-                  <div className="bg-white rounded-[32px] border border-emerald-100 shadow-lg p-6 sm:p-10 flex flex-col md:flex-row items-center gap-8">
-                    <div className="w-44 sm:w-52 rounded-[24px] overflow-hidden aspect-4/5 bg-gradient-to-br from-emerald-50 to-sky-50 shrink-0 shadow-md border border-emerald-100">
-                      <OptimizedImage 
-                        src={director.photo || siteSettings?.logo_url || '/images/placeholder-logo.svg'} 
+              ) : null,
+              director: homepageConfig?.show_director !== false && director?.name ? (
+                <section key="director" className="py-16 max-w-5xl mx-auto px-4 sm:px-6">
+                  <div className="bg-white rounded-[var(--tpl-radius-card)] border border-emerald-100 shadow-(--tpl-card-shadow) p-6 sm:p-10 flex flex-col md:flex-row items-center gap-8">
+                    <div className="w-44 sm:w-52 rounded-[var(--tpl-radius-card)] overflow-hidden aspect-4/5 bg-gradient-to-br from-emerald-50 to-sky-50 shrink-0 shadow-md border border-emerald-100">
+                      <OptimizedImage
+                        src={director.photo || siteSettings?.logo_url || '/images/placeholder-logo.svg'}
                         alt={`${director.name} ${director.role || ''}`}
                         width={360}
                         quality={80}
@@ -1594,7 +1457,7 @@ export default function App() {
                           {director.badges.map((b, i) => (
                             <span
                               key={i}
-                              className="px-3.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold"
+                              className="px-3.5 py-1 rounded-[var(--tpl-radius-badge)] bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold"
                             >
                               {b}
                             </span>
@@ -1604,7 +1467,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => navigateTo('about')}
-                        className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        className="px-5 py-2.5 rounded-[var(--tpl-radius-btn)] bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <span>โครงสร้างและบุคลากร</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -1612,11 +1475,10 @@ export default function App() {
                     </div>
                   </div>
                 </section>
-              )}
-
-              {/* Interactive Campus Explorer (Opt-in per school via customizer) */}
-              {homepageConfig?.show_campus_explorer === true && (
+              ) : null,
+              campus: homepageConfig?.show_campus_explorer === true ? (
                 <CampusExplorerSection
+                  key="campus"
                   onNavigate={navigateTo}
                   schoolName={siteSettings?.school_name || 'สถานศึกษา'}
                   campusLabel={siteSettings?.school_campus_label || 'Interactive Campus'}
@@ -1624,19 +1486,19 @@ export default function App() {
                   siteSettings={siteSettings}
                   campusMap={schoolProfile?.campusMap || null}
                 />
-              )}
-
-              {/* Homepage Slot Plugins (Partner Links Carousel / Visitor Section) */}
-              <PluginHost extensions={publicExtensions} slot="homepage" isHome={true} />
-
-              {/* Optional Custom Homepage Blocks Rendered from MCP / Site Editor */}
-              {homepageConfig?.custom_blocks && (
-                <div className="py-6 max-w-6xl mx-auto px-4 sm:px-6">
+              ) : null,
+              plugins: <PluginHost key="plugins" extensions={publicExtensions} slot="homepage" isHome={true} />,
+              custom_blocks: homepageConfig?.custom_blocks ? (
+                <div key="custom_blocks" className="py-6 max-w-6xl mx-auto px-4 sm:px-6">
                   <BlockRenderer blocks={homepageConfig.custom_blocks} siteSettings={siteSettings} />
                 </div>
-              )}
+              ) : null,
+            };
 
-            </div>
+            return (
+              <div className="animate-in fade-in duration-200">
+                {activeTemplate.homeSectionOrder.map((sectionId) => homeSections[sectionId] || null)}
+              </div>
             );
           })()}
 
@@ -2592,103 +2454,16 @@ export default function App() {
         </div>
       )}
 
-      {/* 7. Footer (Dynamic Theme Gradient with Colorful Top Accent) */}
-      <footer className="relative bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 pt-12 pb-24 sm:pb-28 px-4 sm:px-6 text-emerald-50/80 text-xs mt-auto">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-400 via-sky-400 to-amber-400" />
-        <div className={`max-w-6xl mx-auto space-y-8 ${isForcedDesktop ? 'w-[1200px] min-w-[1200px]' : ''}`}>
-          
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="flex items-center gap-3.5 min-w-0 max-w-md">
-              <div className="w-11 h-11 rounded-2xl bg-white p-1 flex items-center justify-center shrink-0 shadow-md overflow-hidden">
-                <img 
-                  src={siteSettings?.logo_url || '/images/placeholder-logo.svg'} 
-                  alt={siteSettings?.school_name || 'School CMS'} 
-                  className="w-full h-full object-contain" 
-                  onError={(e) => {
-                    e.target.onerror = null;
-                    e.target.src = '/images/placeholder-logo.svg';
-                  }}
-                />
-              </div>
-              <div className="min-w-0">
-                <p className="text-white font-bold text-base leading-snug">
-                  {siteSettings?.school_name || 'School CMS'}
-                </p>
-                {siteSettings?.school_subtitle && (
-                  <p className="text-emerald-200 text-xs mt-0.5 leading-relaxed text-balance">
-                    {siteSettings.school_subtitle}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <nav className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-emerald-50/85 font-medium lg:justify-end">
-              {visibleMenuItems.flatMap((item) => {
-                const entries = [item];
-                if (Array.isArray(item.children)) {
-                  entries.push(...item.children.filter((c) => c && c.show_in_menu !== false));
-                }
-                return entries;
-              }).map((item) => (
-                <button
-                  key={item.id || item.path}
-                  type="button"
-                  onClick={() => navigateTo(item.path || item.id)}
-                  className="hover:text-[#34D399] transition cursor-pointer whitespace-nowrap"
-                >
-                  {item.title}
-                </button>
-              ))}
-            </nav>
-          </div>
-
-          {/* Footer Plugin Slot (Visitor Counter) */}
-          <div className="w-full">
-            <PluginHost extensions={publicExtensions} slot="footer" />
-          </div>
-
-          <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between text-emerald-50/60 gap-4 text-xs">
-            <p className="text-center sm:text-left">
-              Copyright © {new Date().getFullYear()} {siteSettings?.school_name || 'School CMS'}
-              {siteSettings?.school_short_name ? ` (${siteSettings.school_short_name})` : ''}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-              <button
-                type="button"
-                data-krfb-open=""
-                onClick={() => window.KrufameFeedback?.open?.()}
-                className="hover:text-[#34D399] text-emerald-100 font-medium transition cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15"
-              >
-                <MessageSquareHeart className="w-3.5 h-3.5" />
-                <span>ข้อเสนอแนะ</span>
-              </button>
-              <button 
-                onClick={() => navigateTo('admin')} 
-                className="hover:text-[#34D399] text-emerald-300 font-semibold transition cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-900/60 border border-emerald-700/50"
-              >
-                <Lock className="w-3 h-3" />
-                <span>{isAdminLoggedIn ? 'ระบบหลังบ้าน (Admin)' : 'เข้าสู่ระบบแอดมิน'}</span>
-              </button>
-              <span>•</span>
-              <span>Powered by School CMS</span>
-              {siteSettings?.school_website && (
-                <>
-                  <span>•</span>
-                  <a
-                    href={siteSettings.school_website.startsWith('http') ? siteSettings.school_website : `https://${siteSettings.school_website}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-emerald-300 hover:underline font-medium"
-                  >
-                    {siteSettings.school_website.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
-                  </a>
-                </>
-              )}
-            </div>
-          </div>
-
-        </div>
-      </footer>
+      {/* 7. Footer (Template-aware SiteFooter) */}
+      <SiteFooter
+        variant={activeTemplate.footerVariant}
+        siteSettings={siteSettings}
+        visibleMenuItems={visibleMenuItems}
+        publicExtensions={publicExtensions}
+        navigateTo={navigateTo}
+        isAdminLoggedIn={isAdminLoggedIn}
+        isForcedDesktop={isForcedDesktop}
+      />
 
       {/* Admin Login Modal (Triggered anywhere via showAdminLoginModal) */}
       {showAdminLoginModal && (

@@ -30,6 +30,13 @@ var validThemePresets = map[string]bool{
 	"custom":     true,
 }
 
+var validSiteTemplates = map[string]bool{
+	"modern-glass":     true,
+	"classic-prestige": true,
+	"science-minimal":  true,
+	"storytelling":     true,
+}
+
 var themePresetPalettes = map[string]ThemePalette{
 	"emerald": {
 		Primary: map[string]string{
@@ -148,6 +155,20 @@ var themePresetPalettes = map[string]ThemePalette{
 // IsValidThemePreset checks whether preset is a supported school theme preset name.
 func IsValidThemePreset(preset string) bool {
 	return validThemePresets[strings.ToLower(strings.TrimSpace(preset))]
+}
+
+// IsValidSiteTemplate checks whether tpl is a supported visual template identifier.
+func IsValidSiteTemplate(tpl string) bool {
+	return validSiteTemplates[strings.ToLower(strings.TrimSpace(tpl))]
+}
+
+// ResolveSiteTemplate normalizes tpl and falls back to "modern-glass" when empty or invalid.
+func ResolveSiteTemplate(tpl string) string {
+	normalized := strings.ToLower(strings.TrimSpace(tpl))
+	if validSiteTemplates[normalized] {
+		return normalized
+	}
+	return "modern-glass"
 }
 
 // IsValidHexColor validates a 6-digit hex color string like "#059669".

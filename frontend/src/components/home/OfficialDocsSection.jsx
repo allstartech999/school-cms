@@ -14,8 +14,16 @@ function hasPdfAttachment(post) {
   return combined.includes('.pdf');
 }
 
-export default function OfficialDocsSection({ posts = [], onOpenPost, onViewCategory, formatDate }) {
+export default function OfficialDocsSection({
+  posts = [],
+  siteTemplate = 'modern-glass',
+  onOpenPost,
+  onViewCategory,
+  formatDate,
+}) {
   const [activeTab, setActiveTab] = useState('docs'); // 'docs' | 'orders'
+  const isClassic = siteTemplate === 'classic-prestige';
+  const isMinimal = siteTemplate === 'science-minimal' || siteTemplate === 'storytelling';
 
   const orderPosts = posts
     .filter((p) => matchesAny(p.category, ORDER_KEYWORDS) || matchesAny(p.title, ORDER_KEYWORDS))
@@ -36,7 +44,12 @@ export default function OfficialDocsSection({ posts = [], onOpenPost, onViewCate
   const viewCategory = isDocs ? 'เอกสารและประกาศ' : 'คำสั่ง/หนังสือราชการ';
 
   return (
-    <section id="docs-section" className="scroll-mt-20 py-14 bg-slate-50/80 border-y border-slate-200/70">
+    <section
+      id="docs-section"
+      className={`scroll-mt-20 py-14 border-y border-slate-200/70 ${
+        isMinimal ? 'bg-white' : 'bg-slate-50/80'
+      }`}
+    >
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A]">
@@ -44,11 +57,11 @@ export default function OfficialDocsSection({ posts = [], onOpenPost, onViewCate
           </h2>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="inline-flex p-1 rounded-full bg-white border border-slate-200 shadow-xs">
+            <div className="inline-flex p-1 rounded-[var(--tpl-radius-btn)] bg-white border border-slate-200 shadow-xs">
               <button
                 type="button"
                 onClick={() => setActiveTab('docs')}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                className={`px-4 py-1.5 rounded-[var(--tpl-radius-btn)] text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
                   isDocs ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -58,7 +71,7 @@ export default function OfficialDocsSection({ posts = [], onOpenPost, onViewCate
               <button
                 type="button"
                 onClick={() => setActiveTab('orders')}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                className={`px-4 py-1.5 rounded-[var(--tpl-radius-btn)] text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
                   !isDocs ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -70,7 +83,7 @@ export default function OfficialDocsSection({ posts = [], onOpenPost, onViewCate
             <button
               type="button"
               onClick={() => onViewCategory(viewCategory)}
-              className="px-4 py-2 rounded-full bg-white hover:bg-emerald-50 text-emerald-700 border border-slate-200 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
+              className="px-4 py-2 rounded-[var(--tpl-radius-btn)] bg-white hover:bg-emerald-50 text-emerald-700 border border-slate-200 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
             >
               <span>ทั้งหมด</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -78,7 +91,22 @@ export default function OfficialDocsSection({ posts = [], onOpenPost, onViewCate
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div
+          className={`bg-white overflow-hidden ${
+            isClassic
+              ? 'rounded-[var(--tpl-radius-card)] border-2 border-slate-200 shadow-xs'
+              : isMinimal
+              ? 'rounded-[var(--tpl-radius-card)] border border-slate-200'
+              : 'rounded-[var(--tpl-radius-card)] border border-slate-200/80 shadow-xs'
+          }`}
+        >
+          {isClassic && currentPosts.length > 0 && (
+            <div className="hidden sm:flex items-center gap-3.5 px-5 py-2.5 bg-slate-100 border-b border-slate-200 text-xs font-bold text-slate-600">
+              <span className="w-8 shrink-0" />
+              <span className="flex-1">เรื่อง / รายการ</span>
+              <span className="w-24 text-right shrink-0">วันที่ประกาศ</span>
+            </div>
+          )}
           {currentPosts.length === 0 ? (
             <div className="py-10 px-4 text-center text-xs text-slate-400">
               ยังไม่มีรายการในหมวดนี้

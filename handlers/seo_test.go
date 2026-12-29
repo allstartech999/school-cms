@@ -180,6 +180,7 @@ func TestInjectMetaTags_FaviconAndThemeSSR(t *testing.T) {
 		Title:         "โรงเรียนสีน้ำเงิน",
 		SiteName:      "โรงเรียนสีน้ำเงิน",
 		FaviconURL:    "/uploads/blue-logo.png",
+		SiteTemplate:  "science-minimal",
 		ThemeColor:    "#2563EB",
 		ThemeStyleCSS: BuildThemeStyleCSS("royal-blue", "", ""),
 	}
@@ -196,6 +197,9 @@ func TestInjectMetaTags_FaviconAndThemeSSR(t *testing.T) {
 	}
 	if strings.Count(result, `name="theme-color"`) != 1 {
 		t.Errorf("expected exactly one theme-color meta tag")
+	}
+	if !strings.Contains(result, `<html data-template="science-minimal">`) {
+		t.Errorf("expected data-template attribute on html tag, got: %s", result)
 	}
 	if !strings.Contains(result, `<style id="school-theme-vars">:root{--color-emerald-50:#EFF6FF;`) {
 		t.Errorf("expected SSR school-theme-vars style tag injected, got: %s", result)

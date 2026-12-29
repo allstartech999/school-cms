@@ -66,11 +66,11 @@ export const BLOCK_COMPONENTS = {
 
 const BG_CLASSES = {
   none: '',
-  white: 'bg-white rounded-3xl border border-slate-200/70 shadow-xs',
-  soft: 'bg-slate-50 rounded-3xl border border-slate-200/60',
-  emerald: 'bg-emerald-50/70 rounded-3xl border border-emerald-200/60',
-  dark: 'bg-slate-900 text-white rounded-3xl',
-  gradient: 'bg-linear-to-br from-emerald-50 via-white to-teal-50 rounded-3xl border border-emerald-100',
+  white: 'bg-white rounded-[var(--tpl-radius-card)] border border-slate-200/70 shadow-(--tpl-card-shadow)',
+  soft: 'bg-slate-50 rounded-[var(--tpl-radius-card)] border border-slate-200/60',
+  emerald: 'bg-emerald-50/70 rounded-[var(--tpl-radius-card)] border border-emerald-200/60',
+  dark: 'bg-slate-900 text-white rounded-[var(--tpl-radius-card)]',
+  gradient: 'bg-linear-to-br from-emerald-50 via-white to-teal-50 rounded-[var(--tpl-radius-card)] border border-emerald-100',
 };
 
 const PAD_CLASSES = {

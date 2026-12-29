@@ -18,6 +18,7 @@ const (
 	DefaultSchoolSubtitle      = "ระบบบริหารจัดการเว็บไซต์สถานศึกษา"
 	DefaultLogoURL             = "/images/placeholder-logo.svg"
 	DefaultFaviconURL          = "/images/placeholder-logo.svg"
+	DefaultSiteTemplate        = "modern-glass"
 	DefaultThemePreset         = "emerald"
 	DefaultThemePrimaryColor   = "#059669"
 	DefaultThemeSecondaryColor = "#0D9488"
@@ -50,6 +51,7 @@ var siteSettingKeys = []string{
 	"logo_url",
 	"favicon_url",
 	// Theme & Branding
+	"site_template",
 	"theme_preset",
 	"theme_primary_color",
 	"theme_secondary_color",
@@ -91,6 +93,7 @@ func GetSiteSettingsInternalWithContext(ctx context.Context) models.SiteSettings
 		SchoolSubtitle:         DefaultSchoolSubtitle,
 		LogoURL:                DefaultLogoURL,
 		FaviconURL:             DefaultFaviconURL,
+		SiteTemplate:           DefaultSiteTemplate,
 		ThemePreset:            DefaultThemePreset,
 		ThemePrimaryColor:      DefaultThemePrimaryColor,
 		ThemeSecondaryColor:    DefaultThemeSecondaryColor,
@@ -136,6 +139,9 @@ func GetSiteSettingsInternalWithContext(ctx context.Context) models.SiteSettings
 	}
 	if val := byKey["favicon_url"]; val != "" {
 		cfg.FaviconURL = val
+	}
+	if val := byKey["site_template"]; val != "" && IsValidSiteTemplate(val) {
+		cfg.SiteTemplate = strings.ToLower(val)
 	}
 	if val := byKey["theme_preset"]; val != "" && IsValidThemePreset(val) {
 		cfg.ThemePreset = strings.ToLower(val)
@@ -221,6 +227,12 @@ func GetSiteSettingsInternalWithContext(ctx context.Context) models.SiteSettings
 }
 
 func validateUpdateSiteSettingsRequest(req models.UpdateSiteSettingsRequest) error {
+	if req.SiteTemplate != nil {
+		trimmed := strings.ToLower(strings.TrimSpace(*req.SiteTemplate))
+		if trimmed != "" && !IsValidSiteTemplate(trimmed) {
+			return ErrValidation{Message: fmt.Sprintf("Invalid site_template '%s'", *req.SiteTemplate)}
+		}
+	}
 	if req.ThemePreset != nil {
 		trimmed := strings.ToLower(strings.TrimSpace(*req.ThemePreset))
 		if trimmed != "" && !IsValidThemePreset(trimmed) {
@@ -282,6 +294,7 @@ func SaveSiteSettingsInternalWithContext(ctx context.Context, req models.UpdateS
 		"logo_url":              req.LogoURL,
 		"favicon_url":           req.FaviconURL,
 		// Theme & Branding
+		"site_template":         req.SiteTemplate,
 		"theme_preset":          req.ThemePreset,
 		"theme_primary_color":   req.ThemePrimaryColor,
 		"theme_secondary_color": req.ThemeSecondaryColor,
@@ -311,7 +324,7 @@ func SaveSiteSettingsInternalWithContext(ctx context.Context, req models.UpdateS
 	for key, valPtr := range pairs {
 		if valPtr != nil {
 			trimmed := strings.TrimSpace(*valPtr)
-			if key == "theme_preset" && trimmed != "" {
+			if (key == "theme_preset" || key == "site_template") && trimmed != "" {
 				trimmed = strings.ToLower(trimmed)
 			}
 			if (key == "theme_primary_color" || key == "theme_secondary_color") && trimmed != "" {

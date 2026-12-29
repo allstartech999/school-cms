@@ -50,10 +50,12 @@ function HeroCtaButton({ label, url, onNavigate, variant = 'primary', icon = 'ar
       ? 'bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white shadow-lg shadow-emerald-900/25'
       : variant === 'light'
         ? 'bg-white hover:bg-emerald-50 text-emerald-900 shadow-lg'
-        : 'bg-white/95 hover:bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-md';
+        : variant === 'ghost-light'
+          ? 'bg-white/15 hover:bg-white/25 text-white border border-white/30 backdrop-blur-md shadow-md'
+          : 'bg-white/95 hover:bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-md';
 
   const iconClass =
-    variant === 'secondary' && icon === 'down' ? 'w-4 h-4 text-emerald-600' : 'w-4 h-4';
+    variant === 'secondary' && icon === 'down' ? 'w-4 h-4 text-emerald-600' : 'w-4 h-4 text-current';
 
   const content = (
     <>
@@ -62,7 +64,7 @@ function HeroCtaButton({ label, url, onNavigate, variant = 'primary', icon = 'ar
     </>
   );
 
-  const classes = `inline-flex h-12 px-6 rounded-full items-center gap-2 text-xs sm:text-sm font-bold transition cursor-pointer ${baseStyles} ${className}`;
+  const classes = `inline-flex h-12 px-6 rounded-[var(--tpl-radius-btn)] items-center gap-2 text-xs sm:text-sm font-bold transition cursor-pointer ${baseStyles} ${className}`;
 
   if (direct) {
     return (
@@ -87,11 +89,16 @@ function HeroCtaButton({ label, url, onNavigate, variant = 'primary', icon = 'ar
 export default function HeroSection({
   hero = {},
   siteSettings = {},
+  siteTemplate = 'modern-glass',
   posts = [],
   onNavigate,
   onOpenPost,
 }) {
-  const layout = hero.layout || 'glass';
+  const configuredLayout = hero.layout || 'glass';
+  const layout =
+    siteTemplate === 'storytelling' && (!hero.layout || hero.layout === 'glass')
+      ? 'editorial'
+      : configuredLayout;
   const heading = hero.heading || siteSettings?.school_name || 'School CMS';
   const subheading =
     hero.subheading ||
@@ -200,6 +207,79 @@ export default function HeroSection({
     onNavigate?.(target);
   };
 
+  const isOverlayTemplate = siteTemplate === 'storytelling';
+  const sliderTopPad = isOverlayTemplate ? 'pt-28 sm:pt-32' : 'pt-12';
+  const splitTopPad = isOverlayTemplate ? 'pt-28 sm:pt-32' : 'pt-12 sm:pt-16';
+  const bentoTopPad = isOverlayTemplate ? 'pt-28 sm:pt-32' : 'pt-10 sm:pt-12';
+  const minimalTopPad = isOverlayTemplate ? 'pt-28 sm:pt-32' : 'pt-16';
+  const glassTopPad = isOverlayTemplate ? 'pt-28 sm:pt-32' : 'pt-16';
+
+  // =========================================================================
+  // 0) LAYOUT: EDITORIAL (Full-bleed cinematic hero for storytelling template)
+  // =========================================================================
+  if (layout === 'editorial') {
+    const heroSlideImg = hasRealImage ? imageUrl : slides[0]?.image_url || '';
+    const showBgImg = Boolean(heroSlideImg && heroSlideImg !== '/images/placeholder-news.svg');
+    return (
+      <section
+        className="relative min-h-[78dvh] sm:min-h-[84dvh] flex items-end pt-28 pb-20 sm:pb-24 overflow-hidden bg-stone-950"
+        aria-label="หน้าปกโรงเรียน"
+      >
+        {showBgImg ? (
+          <img
+            src={heroSlideImg}
+            alt={heading}
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-emerald-950 via-stone-900 to-stone-950" />
+        )}
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/35 to-stone-950/30"
+          aria-hidden="true"
+        />
+
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6">
+          <div className="max-w-3xl space-y-5">
+            {showBadge && (
+              <p className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold tracking-wider uppercase text-emerald-300">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{badge}</span>
+              </p>
+            )}
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold text-white leading-[1.15] tracking-tight">
+              {heading}
+            </h1>
+            {subheading && (
+              <p className="text-sm sm:text-lg text-stone-200 leading-relaxed max-w-2xl">
+                {subheading}
+              </p>
+            )}
+            <div className="pt-2 flex flex-wrap items-center gap-3">
+              <HeroCtaButton
+                label={primaryLabel}
+                url={primaryUrl}
+                onNavigate={onNavigate}
+                variant="primary"
+                className="rounded-none px-7"
+              />
+              {secondaryLabel && (
+                <HeroCtaButton
+                  label={secondaryLabel}
+                  url={secondaryUrl}
+                  onNavigate={onNavigate}
+                  variant="light"
+                  icon="down"
+                  className="rounded-none px-7"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   // =========================================================================
   // 1) LAYOUT: SLIDER (Full-Width Photo Carousel)
   // =========================================================================
@@ -207,7 +287,7 @@ export default function HeroSection({
     const current = slides[safeActiveSlide] || {};
     return (
       <section
-        className="relative min-h-[540px] sm:min-h-[600px] pb-28 pt-12 flex items-end overflow-hidden bg-emerald-950"
+        className={`relative min-h-[540px] sm:min-h-[600px] pb-28 ${sliderTopPad} flex items-end overflow-hidden bg-emerald-950`}
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         aria-label="แบนเนอร์สไลด์หน้าแรก"
@@ -342,7 +422,7 @@ export default function HeroSection({
   // =========================================================================
   if (layout === 'split') {
     return (
-      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-800 text-white pt-12 sm:pt-16 pb-28 sm:pb-32">
+      <section className={`relative overflow-hidden bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-800 text-white ${splitTopPad} pb-28 sm:pb-32`}>
         <div className="absolute -top-28 -left-24 w-96 h-96 rounded-full bg-emerald-400/20 blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 right-0 w-96 h-96 rounded-full bg-teal-400/15 blur-3xl pointer-events-none" />
         {showEduEffects && <ParticleHeroCanvas showEduEffects />}
@@ -378,9 +458,8 @@ export default function HeroSection({
                   label={secondaryLabel}
                   url={secondaryUrl}
                   onNavigate={onNavigate}
-                  variant="secondary"
+                  variant="ghost-light"
                   icon="down"
-                  className="!bg-white/10 hover:!bg-white/20 !text-white !border-white/30 backdrop-blur-md"
                 />
               </div>
 
@@ -450,7 +529,7 @@ export default function HeroSection({
           }));
 
     return (
-      <section className="relative overflow-hidden bg-gradient-to-b from-emerald-900 via-emerald-800 to-teal-900 pt-10 sm:pt-12 pb-28 sm:pb-32">
+      <section className={`relative overflow-hidden bg-gradient-to-b from-emerald-900 via-emerald-800 to-teal-900 ${bentoTopPad} pb-28 sm:pb-32`}>
         <div className="absolute -top-24 right-0 w-96 h-96 rounded-full bg-teal-400/20 blur-3xl pointer-events-none" />
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
@@ -496,9 +575,9 @@ export default function HeroSection({
                     label={secondaryLabel}
                     url={secondaryUrl}
                     onNavigate={onNavigate}
-                    variant="secondary"
+                    variant="ghost-light"
                     icon="down"
-                    className="!h-11 !px-5 !bg-white/15 hover:!bg-white/25 !text-white !border-white/30 backdrop-blur-md"
+                    className="!h-11 !px-5"
                   />
                 </div>
               </div>
@@ -552,7 +631,7 @@ export default function HeroSection({
   // =========================================================================
   if (layout === 'minimal') {
     return (
-      <section className="relative min-h-[520px] sm:min-h-[580px] pt-16 pb-32 flex items-center overflow-hidden bg-gradient-to-br from-slate-900 via-emerald-950 to-teal-950 text-white">
+      <section className={`relative min-h-[520px] sm:min-h-[580px] ${minimalTopPad} pb-32 flex items-center overflow-hidden bg-gradient-to-br from-slate-900 via-emerald-950 to-teal-950 text-white`}>
         <div className="absolute inset-0 z-0">
           {imageUrl && (
             <img
@@ -595,9 +674,8 @@ export default function HeroSection({
                 label={secondaryLabel}
                 url={secondaryUrl}
                 onNavigate={onNavigate}
-                variant="secondary"
+                variant="ghost-light"
                 icon="down"
-                className="!bg-white/10 hover:!bg-white/20 !text-white !border-white/25 backdrop-blur-md"
               />
             </div>
             {showChips && heroChips.length > 0 && (
@@ -626,7 +704,7 @@ export default function HeroSection({
   // 5) DEFAULT LAYOUT: GLASS (Signature 3D Tilt Glass Card + Floating Chips)
   // =========================================================================
   return (
-    <section className="relative min-h-[580px] pb-32 pt-16 flex items-center justify-center overflow-hidden bg-gradient-to-br from-emerald-900 via-emerald-700 to-teal-700 text-center">
+    <section className={`relative min-h-[580px] pb-32 ${glassTopPad} flex items-center justify-center overflow-hidden bg-gradient-to-br from-emerald-900 via-emerald-700 to-teal-700 text-center`}>
       {/* Background Photo with Fresh Theme Gradient & Ambient Orbs */}
       <div className="absolute inset-0 z-0">
         {imageUrl && (

@@ -38,6 +38,7 @@ type PageMeta struct {
 	OgImage                string
 	SiteName               string
 	FaviconURL             string
+	SiteTemplate           string
 	ThemeColor             string
 	ThemeStyleCSS          string
 	GoogleSiteVerification string
@@ -139,6 +140,7 @@ func BuildPageMeta(r *http.Request) PageMeta {
 		OgImage:                ToAbsoluteURL(baseURL, settings.OgDefaultImage),
 		SiteName:               settings.SchoolName,
 		FaviconURL:             favicon,
+		SiteTemplate:           ResolveSiteTemplate(settings.SiteTemplate),
 		ThemeColor:             ResolveThemeColor(settings.ThemePreset, settings.ThemePrimaryColor),
 		ThemeStyleCSS:          BuildThemeStyleCSS(settings.ThemePreset, settings.ThemePrimaryColor, settings.ThemeSecondaryColor),
 		GoogleSiteVerification: settings.GoogleSiteVerification,
@@ -337,6 +339,16 @@ func BuildPageMeta(r *http.Request) PageMeta {
 // InjectMetaTags parses the raw HTML and inserts all SEO & Open Graph meta tags into <head>
 func InjectMetaTags(rawHTML []byte, meta PageMeta) []byte {
 	htmlStr := string(rawHTML)
+
+	// Inject data-template attribute onto <html> tag for SSR FOUC prevention
+	if tpl := strings.TrimSpace(meta.SiteTemplate); tpl != "" && !strings.Contains(strings.ToLower(htmlStr), "data-template=") {
+		lowerHTML := strings.ToLower(htmlStr)
+		if idx := strings.Index(lowerHTML, "<html"); idx != -1 {
+			attr := fmt.Sprintf(` data-template="%s"`, html.EscapeString(ResolveSiteTemplate(tpl)))
+			insertAt := idx + len("<html")
+			htmlStr = htmlStr[:insertAt] + attr + htmlStr[insertAt:]
+		}
+	}
 
 	// Clean out any pre-existing tags to avoid duplicates
 	htmlStr = existingDescRegex.ReplaceAllString(htmlStr, "")

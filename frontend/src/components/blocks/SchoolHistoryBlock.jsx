@@ -9,6 +9,8 @@ import {
   ChevronRight,
   Sparkles,
   Users,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import InlineText from '../admin/inline/InlineText';
 
@@ -94,8 +96,8 @@ export default function SchoolHistoryBlock(props) {
 
       {editable && (
         <div className="max-w-4xl mx-auto mb-6">
-          <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-2">
-            <span>บล็อกประวัติโรงเรียนแบบรวม — คลิกปุ่ม &ldquo;แยกเป็นบล็อกย่อย&rdquo; ในแถบตั้งค่าด้านขวาเพื่อแก้ไขทีละส่วนแบบอิสระ</span>
+          <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between gap-2">
+            <span>คลิกแก้ไขข้อความ ประวัติ หมุดหมาย วิสัยทัศน์ และพันธกิจได้โดยตรงในหน้านี้ หรือคลิก &ldquo;แยกเป็นบล็อกย่อย&rdquo; ในแถบตั้งค่าด้านขวา</span>
           </div>
         </div>
       )}
@@ -165,19 +167,61 @@ export default function SchoolHistoryBlock(props) {
                 ประวัติการก่อตั้งสถานศึกษา
               </h2>
               <p className="text-xs text-[#64748B] mt-0.5">
-                {historyOriginSubtitle}
+                <InlineText
+                  editable={editable}
+                  value={historyOriginSubtitle}
+                  onChange={(val) => onPatchProps?.({ historyOriginSubtitle: val })}
+                  placeholder="จุดเริ่มต้นและวิวัฒนาการของสถานศึกษา"
+                />
               </p>
             </div>
           </div>
 
           <div className="space-y-4 text-sm text-[#334155] leading-relaxed">
             {historyParagraphs.map((para, idx) => (
-              <p key={idx}>{para}</p>
+              <div key={idx} className="group relative flex items-start gap-2">
+                <p className="flex-1">
+                  <InlineText
+                    editable={editable}
+                    value={para}
+                    onChange={(val) => {
+                      const next = [...historyParagraphs];
+                      next[idx] = val;
+                      onPatchProps?.({ historyParagraphs: next });
+                    }}
+                    placeholder="พิมพ์ย่อหน้าประวัติโรงเรียน..."
+                    multiline={true}
+                  />
+                </p>
+                {editable && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = historyParagraphs.filter((_, i) => i !== idx);
+                      onPatchProps?.({ historyParagraphs: next });
+                    }}
+                    className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition shrink-0 cursor-pointer"
+                    title="ลบย่อหน้า"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             ))}
+            {editable && (
+              <button
+                type="button"
+                onClick={() => onPatchProps?.({ historyParagraphs: [...historyParagraphs, 'ย่อหน้าประวัติเพิ่มเติม...'] })}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>เพิ่มย่อหน้าประวัติ</span>
+              </button>
+            )}
           </div>
 
           {/* Founding Timeline Highlights */}
-          {milestones.length > 0 && (
+          {(milestones.length > 0 || editable) && (
             <div className="pt-2 border-t border-[#F1F5F9] space-y-3">
               <h3 className="text-xs font-bold text-[#64748B] uppercase tracking-wider">
                 หมุดหมายสำคัญ (Milestones)
@@ -199,22 +243,75 @@ export default function SchoolHistoryBlock(props) {
                           : 'bg-emerald-100 text-emerald-800'
                       }`}
                     >
-                      {m.year}
+                      <InlineText
+                        editable={editable}
+                        value={m.year || ''}
+                        onChange={(val) => {
+                          const next = milestones.map((it, i) => (i === idx ? { ...it, year: val } : it));
+                          onPatchProps?.({ milestones: next });
+                        }}
+                        placeholder="พ.ศ."
+                      />
                     </span>
-                    <div className="text-xs text-[#334155]">
+                    <div className="text-xs text-[#334155] flex-1 min-w-0 space-y-0.5">
                       <strong className={`${m.highlight ? 'text-emerald-800' : 'text-[#0F172A]'} block font-semibold`}>
-                        {m.title}
+                        <InlineText
+                          editable={editable}
+                          value={m.title || ''}
+                          onChange={(val) => {
+                            const next = milestones.map((it, i) => (i === idx ? { ...it, title: val } : it));
+                            onPatchProps?.({ milestones: next });
+                          }}
+                          placeholder="หัวข้อเหตุการณ์"
+                        />
                       </strong>
-                      {m.desc && <span>{m.desc}</span>}
+                      {(m.desc || editable) && (
+                        <span className="block">
+                          <InlineText
+                            editable={editable}
+                            value={m.desc || ''}
+                            onChange={(val) => {
+                              const next = milestones.map((it, i) => (i === idx ? { ...it, desc: val } : it));
+                              onPatchProps?.({ milestones: next });
+                            }}
+                            placeholder="รายละเอียดเพิ่มเติม..."
+                            multiline={true}
+                          />
+                        </span>
+                      )}
                     </div>
+                    {editable && (
+                      <button
+                        type="button"
+                        onClick={() => onPatchProps?.({ milestones: milestones.filter((_, i) => i !== idx) })}
+                        className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition shrink-0 cursor-pointer"
+                        title="ลบหมุดหมาย"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 ))}
+                {editable && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onPatchProps?.({
+                        milestones: [...milestones, { year: '25xx', title: 'เหตุการณ์สำคัญ', desc: '', highlight: false }],
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>เพิ่มหมุดหมาย</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
 
           {/* Summary Badges */}
-          {summaryBadges.length > 0 && (
+          {(summaryBadges.length > 0 || editable) && (
             <div className="pt-2 flex flex-wrap gap-2 text-xs">
               {summaryBadges.map((label, idx) => {
                 const Icon = idx === 0 ? MapPin : idx === 1 ? Calendar : Award;
@@ -228,11 +325,40 @@ export default function SchoolHistoryBlock(props) {
                         : 'bg-[#F1F5F9] font-semibold text-slate-700'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>{label}</span>
+                    <Icon className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <InlineText
+                      editable={editable}
+                      value={label}
+                      onChange={(val) => {
+                        const next = [...summaryBadges];
+                        next[idx] = val;
+                        onPatchProps?.({ summaryBadges: next });
+                      }}
+                      placeholder="ข้อความป้าย"
+                    />
+                    {editable && (
+                      <button
+                        type="button"
+                        onClick={() => onPatchProps?.({ summaryBadges: summaryBadges.filter((_, i) => i !== idx) })}
+                        className="text-slate-400 hover:text-red-600 cursor-pointer"
+                        title="ลบป้าย"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
                   </span>
                 );
               })}
+              {editable && (
+                <button
+                  type="button"
+                  onClick={() => onPatchProps?.({ summaryBadges: [...summaryBadges, 'ข้อมูลย่อ'] })}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-dashed border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>เพิ่มป้าย</span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -259,17 +385,29 @@ export default function SchoolHistoryBlock(props) {
               วิสัยทัศน์ (Vision)
             </span>
             <h3 className="text-lg font-bold text-emerald-800 leading-snug">
-              “{vision}”
+              <InlineText
+                editable={editable}
+                value={vision}
+                onChange={(val) => onPatchProps?.({ vision: val })}
+                placeholder="พิมพ์วิสัยทัศน์โรงเรียน..."
+                multiline={true}
+              />
             </h3>
-            {visionDesc && (
+            {(visionDesc || editable) && (
               <p className="text-xs text-emerald-700 leading-relaxed">
-                {visionDesc}
+                <InlineText
+                  editable={editable}
+                  value={visionDesc}
+                  onChange={(val) => onPatchProps?.({ visionDesc: val })}
+                  placeholder="คำอธิบายวิสัยทัศน์เพิ่มเติม (ไม่บังคับ)..."
+                  multiline={true}
+                />
               </p>
             )}
           </div>
 
           {/* Mission Box */}
-          {missions.length > 0 && (
+          {(missions.length > 0 || editable) && (
             <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] space-y-3">
               <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700">
                 พันธกิจหลัก (Mission)
@@ -278,50 +416,130 @@ export default function SchoolHistoryBlock(props) {
                 {missions.map((item, idx) => (
                   <li key={idx} className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>{item}</span>
+                    <span className="flex-1 min-w-0">
+                      <InlineText
+                        editable={editable}
+                        value={item}
+                        onChange={(val) => {
+                          const next = [...missions];
+                          next[idx] = val;
+                          onPatchProps?.({ missions: next });
+                        }}
+                        placeholder="พิมพ์พันธกิจ..."
+                        multiline={true}
+                      />
+                    </span>
+                    {editable && (
+                      <button
+                        type="button"
+                        onClick={() => onPatchProps?.({ missions: missions.filter((_, i) => i !== idx) })}
+                        className="p-0.5 rounded text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                        title="ลบพันธกิจ"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
+              {editable && (
+                <button
+                  type="button"
+                  onClick={() => onPatchProps?.({ missions: [...missions, 'พันธกิจเพิ่มเติม...'] })}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>เพิ่มพันธกิจ</span>
+                </button>
+              )}
             </div>
           )}
 
           {/* Motto Box */}
-          {motto && (
+          {(motto || editable) && (
             <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] space-y-1.5">
               <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200/60">
                 คำขวัญโรงเรียน (Motto)
               </span>
               <h3 className="text-base font-bold text-[#0F172A] leading-snug">
-                “{motto}”
+                <InlineText
+                  editable={editable}
+                  value={motto}
+                  onChange={(val) => onPatchProps?.({ motto: val })}
+                  placeholder="พิมพ์คำขวัญโรงเรียน..."
+                />
               </h3>
             </div>
           )}
 
           {/* Pali Motto Box */}
-          {paliMotto?.pali && (
+          {(paliMotto?.pali || editable) && (
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
                 พุทธศาสนสุภาษิต / ปรัชญาโรงเรียน
               </span>
               <p className="text-sm font-bold text-emerald-800">
-                “{paliMotto.pali}”
+                <InlineText
+                  editable={editable}
+                  value={paliMotto?.pali || ''}
+                  onChange={(val) =>
+                    onPatchProps?.({ paliMotto: { ...(paliMotto || {}), pali: val } })
+                  }
+                  placeholder="พิมพ์คติพจน์หรือปรัชญา..."
+                />
               </p>
-              {paliMotto.meaning && (
-                <p className="text-xs text-[#64748B]">({paliMotto.meaning})</p>
+              {(paliMotto?.meaning || editable) && (
+                <p className="text-xs text-[#64748B]">
+                  <InlineText
+                    editable={editable}
+                    value={paliMotto?.meaning || ''}
+                    onChange={(val) =>
+                      onPatchProps?.({ paliMotto: { ...(paliMotto || {}), meaning: val } })
+                    }
+                    placeholder="คำแปลหรือความหมาย..."
+                  />
+                </p>
               )}
             </div>
           )}
 
           {/* Management Model */}
-          {managementModel?.title && (
-            <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 text-xs text-[#334155] flex items-center justify-between">
-              <div>
-                <strong className="block text-emerald-800 font-bold">{managementModel.title}</strong>
-                {managementModel.desc && <span>{managementModel.desc}</span>}
+          {(managementModel?.title || editable) && (
+            <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 text-xs text-[#334155] flex items-center justify-between gap-3">
+              <div className="flex-1 min-w-0 space-y-0.5">
+                <strong className="block text-emerald-800 font-bold">
+                  <InlineText
+                    editable={editable}
+                    value={managementModel?.title || ''}
+                    onChange={(val) =>
+                      onPatchProps?.({ managementModel: { ...(managementModel || {}), title: val } })
+                    }
+                    placeholder="ชื่อรูปแบบการบริหาร (ไม่บังคับ)"
+                  />
+                </strong>
+                {(managementModel?.desc || editable) && (
+                  <span className="block">
+                    <InlineText
+                      editable={editable}
+                      value={managementModel?.desc || ''}
+                      onChange={(val) =>
+                        onPatchProps?.({ managementModel: { ...(managementModel || {}), desc: val } })
+                      }
+                      placeholder="คำอธิบายสั้น..."
+                    />
+                  </span>
+                )}
               </div>
-              {managementModel.badge && (
-                <span className="px-2.5 py-1 rounded-md bg-emerald-600 text-white font-bold text-[10px] shadow-2xs">
-                  {managementModel.badge}
+              {(managementModel?.badge || editable) && (
+                <span className="px-2.5 py-1 rounded-md bg-emerald-600 text-white font-bold text-[10px] shadow-2xs shrink-0">
+                  <InlineText
+                    editable={editable}
+                    value={managementModel?.badge || ''}
+                    onChange={(val) =>
+                      onPatchProps?.({ managementModel: { ...(managementModel || {}), badge: val } })
+                    }
+                    placeholder="ป้าย"
+                  />
                 </span>
               )}
             </div>

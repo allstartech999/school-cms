@@ -1,9 +1,9 @@
 import { Trophy, Award, ArrowUpRight, Sparkles } from 'lucide-react';
 import OptimizedImage from '../OptimizedImage';
 
-const PRIDE_KEYWORDS = ['ผลงาน', 'รางวัล', 'ดีเด่น', 'เกียรติบัตร', 'ชนะเลิศ', 'ความภาคภูมิใจ'];
+export const PRIDE_KEYWORDS = ['ผลงาน', 'รางวัล', 'ดีเด่น', 'เกียรติบัตร', 'ชนะเลิศ', 'ความภาคภูมิใจ'];
 
-function isPridePost(post) {
+export function isPridePost(post) {
   const haystack = `${post?.category || ''} ${post?.title || ''} ${post?.summary || ''}`.toLowerCase();
   return PRIDE_KEYWORDS.some((kw) => haystack.includes(kw));
 }

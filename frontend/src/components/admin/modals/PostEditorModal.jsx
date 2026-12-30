@@ -280,7 +280,7 @@ export default function PostEditorModal({
           onNavigateSchoolData={(targetSection) => {
             setPostModalOpen(false);
             setSchoolDataSection(targetSection || 'profile');
-            setActiveTab('school_data', targetSection || 'profile');
+            setActiveTab('school_data', targetSection || 'eservices');
           }}
         />
       </form>

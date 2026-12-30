@@ -21,6 +21,7 @@ import {
   ChevronDown,
   ChevronRight,
   Eye,
+  EyeOff,
   Code2,
   Blocks,
   ExternalLink,
@@ -46,6 +47,7 @@ import {
   Monitor,
   Tablet,
   Smartphone,
+  Trophy,
 } from 'lucide-react';
 import { uploadMedia } from '../../api';
 import {
@@ -68,7 +70,7 @@ import {
   splitSchoolHistoryBlock,
 } from '../blocks/schoolProfileUtils';
 
-const BLOCK_DEFS = [
+export const BLOCK_DEFS = [
   {
     type: 'hero_banner',
     group: 'เลย์เอาต์และเนื้อหา',
@@ -345,6 +347,71 @@ const BLOCK_DEFS = [
       category: '',
       limit: 6,
       layout: 'grid',
+      viewAllText: 'ดูข่าวทั้งหมด',
+      viewAllUrl: '/news',
+    },
+  },
+  {
+    type: 'announcement_ticker',
+    group: 'เลย์เอาต์และเนื้อหา',
+    label: 'แถบประกาศด่วนวิ่ง',
+    description: 'แถบข้อความประกาศสำคัญพร้อมป้ายแจ้งเตือนและลิงก์',
+    icon: Megaphone,
+    defaultProps: {
+      badge: 'ประกาศด่วน',
+      text: 'ยินดีต้อนรับสู่เว็บไซต์สถานศึกษา',
+      linkText: 'ดูประกาศทั้งหมด',
+      linkUrl: '/news',
+      tone: 'emerald',
+    },
+  },
+  {
+    type: 'director_message',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'สารจากผู้บริหาร',
+    description: 'การ์ดรูปผู้บริหารพร้อมคำขวัญหรือข้อความต้อนรับ ดึงจากข้อมูลโรงเรียนได้อัตโนมัติ',
+    icon: UserCheck,
+    defaultProps: {
+      badge: '',
+      quote: '',
+      name: '',
+      role: '',
+      photo: '',
+      ctaText: 'โครงสร้างและบุคลากร',
+      ctaUrl: '/pages/personnel',
+      syncFromSettings: true,
+    },
+  },
+  {
+    type: 'pride_showcase',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'ผลงานและความภาคภูมิใจ',
+    description: 'ดึงข่าวผลงาน รางวัล และเกียรติบัตรมาแสดงแบบเด่นพร้อมการ์ดรองพื้นหลังเข้ม',
+    icon: Trophy,
+    defaultProps: {
+      badge: 'Pride & Awards',
+      title: 'ผลงานและความภาคภูมิใจ',
+      category: '',
+      limit: 4,
+      viewAllText: 'ทั้งหมด',
+      viewAllUrl: '/news',
+    },
+  },
+  {
+    type: 'contact_info_bar',
+    group: 'ข้อมูลโรงเรียนอัตโนมัติ',
+    label: 'แถบข้อมูลติดต่อและเวลาทำการ',
+    description: 'แถบเบอร์โทร อีเมล และเวลาทำการ จัดวางและเปิด/ปิดแต่ละรายการได้เอง',
+    icon: Phone,
+    defaultProps: {
+      phone: '',
+      email: '',
+      officeHours: '',
+      showPhone: true,
+      showEmail: true,
+      showOfficeHours: true,
+      tone: 'emerald',
+      syncFromSettings: true,
     },
   },
   {
@@ -627,19 +694,12 @@ export function convertMarkdownToUnifiedBlocks(markdown = '') {
   return blocks;
 }
 
-function getBlockSummary(block) {
+export function getBlockSummary(block) {
   const p = block?.props || {};
-  return p.heading || p.title || p.badge || (p.content ? p.content.slice(0, 48) : '') || '';
+  return p.heading || p.title || p.text || p.quote || p.name || p.officeHours || p.phone || p.email || p.badge || (p.content ? p.content.slice(0, 48) : '') || '';
 }
 
 const SCHOOL_DATA_LINKS = {
-  school_basic_info: { section: 'profile', label: 'แก้ไขตรา/เอกลักษณ์/คำขวัญโรงเรียน' },
-  school_identity_header: { section: 'profile', label: 'แก้ไขชื่อและข้อมูลโรงเรียน' },
-  school_emblems: { section: 'profile', label: 'แก้ไขตราสัญลักษณ์โรงเรียน' },
-  school_identity_table: { section: 'profile', label: 'แก้ไขสี/คติพจน์/คำขวัญกลาง' },
-  school_service_area: { section: 'profile', label: 'แก้ไขเขตพื้นที่บริการกลาง' },
-  school_history: { section: 'profile', label: 'แก้ไขประวัติโรงเรียน' },
-  school_personnel: { section: 'personnel', label: 'แก้ไขโครงสร้างและบุคลากร' },
   school_map: { section: 'map', label: 'แก้ไขแผนที่โรงเรียน' },
   e_services_grid: { section: 'eservices', label: 'จัดการระบบ E-Service กลาง' },
 };
@@ -658,6 +718,8 @@ export default function VisualBlockEditor({
   previewKind = 'page',
   seamless = false,
   studioMode = false,
+  fullBleed = false,
+  focusRequest = null,
   canvasHeader = null,
   documentSidebar = null,
   documentTabLabel = 'เอกสาร',
@@ -686,12 +748,14 @@ export default function VisualBlockEditor({
     blocks: [],
     title: previewTitle,
     kind: previewKind,
+    fullBleed,
     siteSettings,
   });
   latestPreviewPayloadRef.current = {
     blocks,
     title: previewTitle,
     kind: previewKind,
+    fullBleed,
     siteSettings,
   };
 
@@ -711,9 +775,10 @@ export default function VisualBlockEditor({
       blocks,
       title: previewTitle,
       kind: previewKind,
+      fullBleed,
       siteSettings,
     });
-  }, [blocks, previewTitle, previewKind, siteSettings, previewTabConnected]);
+  }, [blocks, previewTitle, previewKind, fullBleed, siteSettings, previewTabConnected]);
 
   const handleOpenLivePreviewTab = () => {
     const channelId = previewChannelIdRef.current;
@@ -721,6 +786,7 @@ export default function VisualBlockEditor({
       blocks,
       title: previewTitle,
       kind: previewKind,
+      fullBleed,
       siteSettings,
     });
     setPreviewTabConnected(true);
@@ -867,6 +933,44 @@ export default function VisualBlockEditor({
     setExpandedIndex(idx + 1);
   };
 
+  const canvasScrollRef = useRef(null);
+
+  useEffect(() => {
+    if (!focusRequest || typeof focusRequest.index !== 'number') return;
+    const targetIdx = focusRequest.index;
+    setMode('visual');
+    setExpandedIndex(targetIdx);
+    if (studioMode && focusRequest.openInspector !== false) {
+      setInspectorTab('block');
+    }
+    window.setTimeout(() => {
+      const container = canvasScrollRef.current;
+      if (!container) return;
+      const el = container.querySelector(`[data-block-index="${targetIdx}"]`);
+      if (el) {
+        const containerRect = container.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const targetTop =
+          container.scrollTop + (elRect.top - containerRect.top) - 24;
+        container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+      }
+    }, 60);
+  }, [focusRequest?.index, focusRequest?.nonce, focusRequest?.openInspector, studioMode]);
+
+  const toggleBlockHidden = (idx) => {
+    const next = blocks.map((b, i) => {
+      if (i !== idx) return b;
+      const copy = { ...b };
+      if (copy.hidden) {
+        delete copy.hidden;
+      } else {
+        copy.hidden = true;
+      }
+      return copy;
+    });
+    commit(next);
+  };
+
   const deleteBlock = (idx) => {
     const next = blocks.filter((_, i) => i !== idx);
     commit(next);
@@ -914,6 +1018,7 @@ export default function VisualBlockEditor({
                   onChange={(e) => update({ variant: e.target.value })}
                   className={inputCls}
                 >
+                  <option value="fullscreen">ภาพเต็มจอ (Fullscreen)</option>
                   <option value="split">2 คอลัมน์ (ข้อความซ้าย / รูปขวา)</option>
                   <option value="centered">จัดกึ่งกลาง (Centered)</option>
                 </select>
@@ -965,7 +1070,42 @@ export default function VisualBlockEditor({
                   className={`${inputCls} font-mono`}
                 />
               </div>
+              <div>
+                <label className={labelCls}>ข้อความปุ่มรอง (ไม่บังคับ)</label>
+                <input
+                  type="text"
+                  value={p.secondaryCtaText || ''}
+                  onChange={(e) => update({ secondaryCtaText: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ลิงก์ปุ่มรอง (ไม่บังคับ)</label>
+                <input
+                  type="text"
+                  value={p.secondaryCtaUrl || ''}
+                  onChange={(e) => update({ secondaryCtaUrl: e.target.value })}
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
             </div>
+            {p.variant === 'fullscreen' && (
+              <div className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-600">
+                  <span>ความเข้มสีทับรูปพื้นหลัง</span>
+                  <span className="tabular-nums text-emerald-700">{p.overlayOpacity ?? 70}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={p.overlayOpacity ?? 70}
+                  onChange={(e) => update({ overlayOpacity: Number(e.target.value) })}
+                  className="w-full accent-emerald-600 cursor-pointer"
+                />
+              </div>
+            )}
             <AdminImagePickerField
               label="รูปภาพประกอบ (Image URL)"
               value={p.imageUrl || ''}
@@ -3221,6 +3361,323 @@ export default function VisualBlockEditor({
                 </select>
               </div>
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>ข้อความปุ่มดูทั้งหมด</label>
+                <input
+                  type="text"
+                  placeholder="เว้นว่างเพื่อซ่อนปุ่ม"
+                  value={p.viewAllText ?? 'ดูข่าวทั้งหมด'}
+                  onChange={(e) => update({ viewAllText: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ลิงก์ปุ่มดูทั้งหมด</label>
+                <input
+                  type="text"
+                  value={p.viewAllUrl ?? '/news'}
+                  onChange={(e) => update({ viewAllUrl: e.target.value })}
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'announcement_ticker':
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>ป้ายแจ้งเตือน</label>
+                <input
+                  type="text"
+                  value={p.badge ?? 'ประกาศด่วน'}
+                  onChange={(e) => update({ badge: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>โทนสี</label>
+                <select
+                  value={p.tone || 'emerald'}
+                  onChange={(e) => update({ tone: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="emerald">เขียว (ธีมโรงเรียน)</option>
+                  <option value="amber">เหลืองอำพัน (แจ้งเตือน)</option>
+                  <option value="slate">เข้มสุภาพ</option>
+                  <option value="rose">แดงเข้ม (ด่วนมาก)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>ข้อความประกาศวิ่ง</label>
+              <textarea
+                rows={2}
+                placeholder="เว้นว่างเพื่อซ่อนแถบประกาศชั่วคราว"
+                value={p.text || ''}
+                onChange={(e) => update({ text: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>ข้อความลิงก์</label>
+                <input
+                  type="text"
+                  value={p.linkText ?? 'ดูประกาศทั้งหมด'}
+                  onChange={(e) => update({ linkText: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ลิงก์ปลายทาง</label>
+                <input
+                  type="text"
+                  value={p.linkUrl ?? '/news'}
+                  onChange={(e) => update({ linkUrl: e.target.value })}
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'pride_showcase':
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>ป้ายกำกับด้านบน</label>
+                <input
+                  type="text"
+                  value={p.badge ?? 'Pride & Awards'}
+                  onChange={(e) => update({ badge: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>จำนวนรายการ (1–8)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={8}
+                  value={p.limit ?? 4}
+                  onChange={(e) => update({ limit: Math.max(1, Math.min(8, Number(e.target.value) || 4)) })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>หัวข้อส่วน</label>
+              <input
+                type="text"
+                value={p.title ?? 'ผลงานและความภาคภูมิใจ'}
+                onChange={(e) => update({ title: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>กรองตามหมวดหมู่ข่าว (เว้นว่างเพื่อดึงคำว่า ผลงาน/รางวัล อัตโนมัติ)</label>
+              <input
+                type="text"
+                placeholder="เช่น ผลงานและรางวัล"
+                value={p.category || ''}
+                onChange={(e) => update({ category: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>ข้อความปุ่มทั้งหมด</label>
+                <input
+                  type="text"
+                  value={p.viewAllText ?? 'ทั้งหมด'}
+                  onChange={(e) => update({ viewAllText: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ลิงก์ปุ่มทั้งหมด</label>
+                <input
+                  type="text"
+                  value={p.viewAllUrl ?? '/news'}
+                  onChange={(e) => update({ viewAllUrl: e.target.value })}
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'director_message':
+        return (
+          <div className="space-y-3">
+            <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={p.syncFromSettings !== false}
+                onChange={(e) => update({ syncFromSettings: e.target.checked })}
+                className="rounded text-emerald-600 cursor-pointer"
+              />
+              <span>ดึงชื่อ/รูปผู้บริหารจากข้อมูลโรงเรียนอัตโนมัติ (เมื่อเว้นว่าง)</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>ป้ายกำกับ</label>
+                <input
+                  type="text"
+                  value={p.badge ?? 'สารจากผู้บริหาร'}
+                  onChange={(e) => update({ badge: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ตำแหน่ง</label>
+                <input
+                  type="text"
+                  value={p.role ?? 'ผู้อำนวยการสถานศึกษา'}
+                  onChange={(e) => update({ role: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>ชื่อ-นามสกุลผู้บริหาร</label>
+              <input
+                type="text"
+                placeholder="เว้นว่างเพื่อดึงอัตโนมัติ"
+                value={p.name || ''}
+                onChange={(e) => update({ name: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>ข้อความ / สารจากผู้บริหาร</label>
+              <textarea
+                rows={3}
+                placeholder="เว้นว่างเพื่อดึงคำขวัญโรงเรียนอัตโนมัติ"
+                value={p.quote || ''}
+                onChange={(e) => update({ quote: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <AdminImagePickerField
+              label="รูปภาพผู้บริหาร"
+              value={p.photo || ''}
+              onChange={(url) => update({ photo: url })}
+              previewShape="square"
+              {...pickerProps}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className={labelCls}>ข้อความปุ่ม</label>
+                <input
+                  type="text"
+                  value={p.ctaText ?? 'ทำเนียบบุคลากร'}
+                  onChange={(e) => update({ ctaText: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>ลิงก์ปุ่ม</label>
+                <input
+                  type="text"
+                  value={p.ctaUrl ?? '/pages/personnel'}
+                  onChange={(e) => update({ ctaUrl: e.target.value })}
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'contact_info_bar':
+        return (
+          <div className="space-y-3">
+            <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={p.syncFromSettings !== false}
+                onChange={(e) => update({ syncFromSettings: e.target.checked })}
+                className="rounded text-emerald-600 cursor-pointer"
+              />
+              <span>ดึงเบอร์โทร/อีเมล/เวลาทำการจากข้อมูลโรงเรียนอัตโนมัติ (เมื่อเว้นว่าง)</span>
+            </label>
+            <div>
+              <label className={labelCls}>โทนสีแถบ</label>
+              <select
+                value={p.tone || 'emerald'}
+                onChange={(e) => update({ tone: e.target.value })}
+                className={inputCls}
+              >
+                <option value="emerald">เขียวเข้ม (ธีมโรงเรียน)</option>
+                <option value="slate">เทาเข้มสุภาพ</option>
+                <option value="white">ขาวขอบบาง</option>
+                <option value="amber">เหลืองอ่อน</option>
+              </select>
+            </div>
+            <div className="flex flex-wrap gap-3 text-xs text-neutral-700">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={p.showPhone !== false}
+                  onChange={(e) => update({ showPhone: e.target.checked })}
+                  className="rounded text-emerald-600 cursor-pointer"
+                />
+                <span>แสดงเบอร์โทร</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={p.showEmail !== false}
+                  onChange={(e) => update({ showEmail: e.target.checked })}
+                  className="rounded text-emerald-600 cursor-pointer"
+                />
+                <span>แสดงอีเมล</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={p.showOfficeHours !== false}
+                  onChange={(e) => update({ showOfficeHours: e.target.checked })}
+                  className="rounded text-emerald-600 cursor-pointer"
+                />
+                <span>แสดงเวลาทำการ</span>
+              </label>
+            </div>
+            <div>
+              <label className={labelCls}>เบอร์โทรศัพท์ (เว้นว่างเพื่อดึงอัตโนมัติ)</label>
+              <input
+                type="text"
+                value={p.phone || ''}
+                placeholder={siteSettings?.school_phone || 'เช่น 0-4300-0000'}
+                onChange={(e) => update({ phone: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>อีเมลติดต่อ (เว้นว่างเพื่อดึงอัตโนมัติ)</label>
+              <input
+                type="text"
+                value={p.email || ''}
+                placeholder={siteSettings?.school_email || 'เช่น info@school.ac.th'}
+                onChange={(e) => update({ email: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>เวลาทำการ (เว้นว่างเพื่อดึงอัตโนมัติ)</label>
+              <input
+                type="text"
+                value={p.officeHours || ''}
+                placeholder={siteSettings?.school_office_hours || 'เช่น จันทร์ – ศุกร์: 08:30 – 16:30 น.'}
+                onChange={(e) => update({ officeHours: e.target.value })}
+                className={inputCls}
+              />
+            </div>
           </div>
         );
 
@@ -4041,6 +4498,11 @@ export default function VisualBlockEditor({
                   <span className="text-xs font-bold text-neutral-800 shrink-0">
                     {def?.label || block.type}
                   </span>
+                  {block.hidden && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold shrink-0">
+                      ซ่อนอยู่
+                    </span>
+                  )}
                   {summary && (
                     <span className="text-[11px] text-neutral-400 truncate">
                       — {summary}
@@ -4049,6 +4511,16 @@ export default function VisualBlockEditor({
                   </button>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleBlockHidden(idx)}
+                    title={block.hidden ? 'แสดงบล็อกนี้' : 'ซ่อนบล็อกนี้ชั่วคราว'}
+                    className={`p-1 rounded hover:bg-neutral-200/70 cursor-pointer ${
+                      block.hidden ? 'text-amber-600' : 'text-neutral-500'
+                    }`}
+                  >
+                    {block.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
                   <button
                     type="button"
                     disabled={idx === 0}
@@ -4286,6 +4758,8 @@ export default function VisualBlockEditor({
         ? 'max-w-[390px] mx-auto rounded-3xl shadow-lg border border-neutral-200/90'
         : previewDevice === 'tablet'
         ? 'max-w-[768px] mx-auto rounded-3xl shadow-md border border-neutral-200/90'
+        : fullBleed
+        ? 'max-w-none mx-auto rounded-2xl shadow-xs border border-neutral-200/80'
         : 'max-w-[1360px] mx-auto rounded-2xl shadow-xs border border-neutral-200/80';
 
     const editorContext = {
@@ -4335,14 +4809,25 @@ export default function VisualBlockEditor({
 
     return (
       <div
-        className="flex-1 min-w-0 overflow-y-auto bg-neutral-100/80 px-3 sm:px-6 lg:px-8 py-4 sm:py-6"
+        ref={canvasScrollRef}
+        className={`flex-1 min-w-0 overflow-y-auto bg-neutral-100/80 ${
+          fullBleed && previewDevice === 'desktop'
+            ? 'px-2 sm:px-4 py-3 sm:py-4'
+            : 'px-3 sm:px-6 lg:px-8 py-4 sm:py-6'
+        }`}
         onClick={() => {
           setExpandedIndex(-1);
           setInspectorTab('doc');
         }}
       >
         <div
-          className={`w-full bg-white px-4 sm:px-8 lg:px-10 py-6 sm:py-8 min-h-[calc(100vh-140px)] transition-all duration-200 ${deviceWidthCls}`}
+          className={`w-full bg-white min-h-[calc(100vh-140px)] transition-all duration-200 ${
+            fullBleed && previewDevice === 'desktop'
+              ? 'px-0 py-0 overflow-hidden'
+              : fullBleed
+              ? 'px-0 py-0 overflow-hidden'
+              : 'px-4 sm:px-8 lg:px-10 py-6 sm:py-8'
+          } ${deviceWidthCls}`}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Optional Document Hero Header (Title / Cover Image) */}
@@ -4360,7 +4845,7 @@ export default function VisualBlockEditor({
 
           {/* Top Insert Between Trigger */}
           {blocks.length > 0 && (
-            <div className="group/insert flex items-center justify-center h-4 -my-1 relative z-10">
+            <div className={`group/insert flex items-center justify-center relative z-20 ${fullBleed ? 'h-0 my-0' : 'h-4 -my-1'}`}>
               <div className="absolute inset-x-0 top-1/2 h-px bg-emerald-400/0 group-hover/insert:bg-emerald-400/70 transition-colors" />
               <button
                 type="button"
@@ -4369,7 +4854,7 @@ export default function VisualBlockEditor({
                   setInsertAtIndex(0);
                   setInserterOpen(true);
                 }}
-                className="relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white text-emerald-700 border border-emerald-300 shadow-2xs opacity-0 group-hover/insert:opacity-100 transition cursor-pointer"
+                className={`${fullBleed ? 'absolute top-0 -translate-y-1/2' : 'relative'} inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white text-emerald-700 border border-emerald-300 shadow-2xs opacity-0 group-hover/insert:opacity-100 transition cursor-pointer`}
               >
                 <Plus className="w-3 h-3" /> แทรกบล็อกตรงนี้
               </button>
@@ -4421,18 +4906,20 @@ export default function VisualBlockEditor({
               </div>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className={fullBleed ? 'space-y-0' : 'space-y-2'}>
               {blocks.map((block, idx) => {
                 const Comp = BLOCK_COMPONENTS[block.type];
                 const def = BLOCK_MAP[block.type];
                 const isSelected = expandedIndex === idx;
-                const wrapper = getBlockWrapperProps(block.style);
+                const isHidden = Boolean(block.hidden);
+                const wrapper = getBlockWrapperProps(block.style, { fullBleed });
                 const BlockIcon = def?.icon || Blocks;
 
                 const renderedBlock = Comp ? (
                   <Comp
                     siteSettings={siteSettings}
                     editable={true}
+                    fullBleed={fullBleed}
                     onPatchProps={(patch) => updateBlockProps(idx, patch)}
                     editorContext={editorContext}
                     renderNestedBlocks={makeNestedRenderer()}
@@ -4447,6 +4934,7 @@ export default function VisualBlockEditor({
                 return (
                   <React.Fragment key={idx}>
                     <div
+                      data-block-index={idx}
                       onClick={(e) => {
                         e.stopPropagation();
                         setExpandedIndex(idx);
@@ -4470,18 +4958,22 @@ export default function VisualBlockEditor({
                         setDragIdx(null);
                         setDragOverIdx(null);
                       }}
-                      className={`relative group/block rounded-2xl transition-all ${
+                      className={`relative group/block transition-all ${
+                        fullBleed ? '' : 'rounded-2xl'
+                      } ${
                         dragOverIdx === idx
-                          ? 'ring-2 ring-emerald-500 ring-offset-2 bg-emerald-50/20'
+                          ? 'ring-2 ring-emerald-500 ring-inset bg-emerald-50/20'
                           : isSelected
-                          ? 'ring-2 ring-emerald-500/90 ring-offset-2'
-                          : 'hover:ring-1 hover:ring-dashed hover:ring-emerald-400/90 hover:ring-offset-1'
-                      } ${dragIdx === idx ? 'opacity-50' : ''}`}
+                          ? 'ring-2 ring-emerald-500/90 ring-inset'
+                          : 'hover:ring-1 hover:ring-dashed hover:ring-emerald-400/90 hover:ring-inset'
+                      } ${dragIdx === idx || isHidden ? 'opacity-50' : ''}`}
                     >
                       {/* Floating Label & Drag Handle (Top-Left) */}
                       <div
-                        className={`absolute -top-3.5 left-3 z-30 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold shadow-sm border transition-opacity ${
-                          isSelected
+                        className={`absolute ${fullBleed ? 'top-2' : '-top-3.5'} left-3 z-30 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold shadow-sm border transition-opacity ${
+                          isHidden
+                            ? 'bg-amber-100 text-amber-900 border-amber-300 opacity-100'
+                            : isSelected
                             ? 'bg-emerald-600 text-white border-emerald-600 opacity-100'
                             : 'bg-white text-neutral-700 border-neutral-200 opacity-0 group-hover/block:opacity-100'
                         }`}
@@ -4506,17 +4998,29 @@ export default function VisualBlockEditor({
                         </span>
                         <BlockIcon className="w-3 h-3 shrink-0" />
                         <span>{def?.label || block.type}</span>
+                        {isHidden && <span className="ml-0.5 text-[10px]">(ซ่อนอยู่)</span>}
                       </div>
 
                       {/* Floating Block Action Toolbar (Top-Right) */}
                       <div
-                        className={`absolute -top-3.5 right-3 z-30 inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full bg-white border border-neutral-200 shadow-sm transition-opacity ${
-                          isSelected
+                        className={`absolute ${fullBleed ? 'top-2' : '-top-3.5'} right-3 z-30 inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full bg-white border border-neutral-200 shadow-sm transition-opacity ${
+                          isSelected || isHidden
                             ? 'opacity-100'
                             : 'opacity-0 group-hover/block:opacity-100 focus-within:opacity-100'
                         }`}
                         onClick={(e) => e.stopPropagation()}
                       >
+                        <button
+                          type="button"
+                          onClick={() => toggleBlockHidden(idx)}
+                          title={isHidden ? 'แสดงบล็อกนี้' : 'ซ่อนบล็อกนี้ชั่วคราว'}
+                          aria-label={isHidden ? 'แสดงบล็อกนี้' : 'ซ่อนบล็อกนี้ชั่วคราว'}
+                          className={`p-1 rounded-full hover:bg-neutral-100 cursor-pointer ${
+                            isHidden ? 'text-amber-600' : 'text-neutral-600'
+                          }`}
+                        >
+                          {isHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
                         <button
                           type="button"
                           disabled={idx === 0}
@@ -4572,7 +5076,7 @@ export default function VisualBlockEditor({
                     </div>
 
                     {/* Insert Between Divider */}
-                    <div className="group/insert flex items-center justify-center h-4 -my-1 relative z-10">
+                    <div className={`group/insert flex items-center justify-center relative z-20 ${fullBleed ? 'h-0 my-0' : 'h-4 -my-1'}`}>
                       <div className="absolute inset-x-0 top-1/2 h-px bg-emerald-400/0 group-hover/insert:bg-emerald-400/70 transition-colors" />
                       <button
                         type="button"
@@ -4581,7 +5085,7 @@ export default function VisualBlockEditor({
                           setInsertAtIndex(idx + 1);
                           setInserterOpen(true);
                         }}
-                        className="relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white text-emerald-700 border border-emerald-300 shadow-2xs opacity-0 group-hover/insert:opacity-100 transition cursor-pointer"
+                        className={`${fullBleed ? 'absolute top-0 -translate-y-1/2' : 'relative'} inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white text-emerald-700 border border-emerald-300 shadow-2xs opacity-0 group-hover/insert:opacity-100 transition cursor-pointer`}
                       >
                         <Plus className="w-3 h-3" /> แทรกบล็อกตรงนี้
                       </button>
@@ -4591,7 +5095,7 @@ export default function VisualBlockEditor({
               })}
 
               {/* Bottom Add Block CTA */}
-              <div className="pt-4 flex justify-center">
+              <div className={fullBleed ? 'py-6 flex justify-center bg-neutral-50/60 border-t border-dashed border-neutral-200' : 'pt-4 flex justify-center'}>
                 <button
                   type="button"
                   onClick={() => {
@@ -4620,7 +5124,7 @@ export default function VisualBlockEditor({
       'w-full py-1.5 px-2.5 bg-white rounded-lg border border-neutral-200 text-xs focus:border-emerald-500 outline-none';
 
     return (
-      <aside className="fixed lg:static right-0 top-16 bottom-0 z-30 w-[320px] sm:w-[340px] lg:w-[340px] xl:w-[380px] shrink-0 bg-neutral-50 border-l border-neutral-200 flex flex-col overflow-hidden shadow-xl lg:shadow-none">
+      <aside className="fixed lg:static right-0 top-16 bottom-16 lg:bottom-0 z-30 w-[320px] sm:w-[340px] lg:w-[340px] xl:w-[380px] shrink-0 bg-neutral-50 border-l border-neutral-200 flex flex-col overflow-hidden shadow-xl lg:shadow-none">
         {/* 2-Tab Inspector Header */}
         <div className="flex items-center border-b border-neutral-200 bg-white px-2 pt-2 shrink-0">
           <button
@@ -4661,7 +5165,7 @@ export default function VisualBlockEditor({
         </div>
 
         {/* Tab Body */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden">
           {inspectorTab === 'doc' ? (
             documentSidebar
           ) : !selectedBlock ? (
@@ -4684,6 +5188,18 @@ export default function VisualBlockEditor({
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleBlockHidden(expandedIndex)}
+                    title={selectedBlock.hidden ? 'แสดงบล็อกนี้' : 'ซ่อนบล็อกนี้ชั่วคราว'}
+                    className={`p-1.5 rounded-lg cursor-pointer ${
+                      selectedBlock.hidden
+                        ? 'bg-amber-100 hover:bg-amber-200 text-amber-800'
+                        : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-600'
+                    }`}
+                  >
+                    {selectedBlock.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
                   <button
                     type="button"
                     onClick={() => duplicateBlock(expandedIndex)}

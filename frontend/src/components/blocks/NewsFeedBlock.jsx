@@ -9,6 +9,8 @@ export default function NewsFeedBlock({
   category = '',
   limit = 6,
   layout = 'grid', // 'grid' | 'list'
+  viewAllText = 'ดูข่าวทั้งหมด',
+  viewAllUrl = '/news',
   editable = false,
   onPatchProps,
 }) {
@@ -41,13 +43,35 @@ export default function NewsFeedBlock({
 
   const navigateToPost = (slugOrId) => {
     if (editable) return;
-    const path = `/post/${slugOrId}`;
+    const path = `/posts/${slugOrId}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (window.history && window.history.pushState) {
       window.history.pushState(null, '', path);
       window.dispatchEvent(new PopStateEvent('popstate'));
     } else {
       window.location.href = path;
+    }
+  };
+
+  const handleViewAllClick = (e) => {
+    if (editable) {
+      e.preventDefault();
+      return;
+    }
+    const href = String(viewAllUrl || '').trim();
+    if (!href) {
+      e.preventDefault();
+      return;
+    }
+    if (href.startsWith('/') && !href.startsWith('//')) {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (window.history && window.history.pushState) {
+        window.history.pushState(null, '', href);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      } else {
+        window.location.href = href;
+      }
     }
   };
 
@@ -91,11 +115,28 @@ export default function NewsFeedBlock({
               </p>
             )}
           </div>
-          {category && category !== 'ทั้งหมด' && (
-            <span className="self-start sm:self-auto px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
-              หมวดหมู่: {category}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+            {category && category !== 'ทั้งหมด' && (
+              <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
+                หมวดหมู่: {category}
+              </span>
+            )}
+            {((viewAllText && String(viewAllText).trim() && viewAllUrl) || editable) && (
+              <a
+                href={viewAllUrl || '/news'}
+                onClick={handleViewAllClick}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs sm:text-sm font-bold transition cursor-pointer"
+              >
+                <InlineText
+                  editable={editable}
+                  value={viewAllText || ''}
+                  onChange={(val) => onPatchProps?.({ viewAllText: val })}
+                  placeholder="ปุ่มดูทั้งหมด"
+                />
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </a>
+            )}
+          </div>
         </div>
       )}
 

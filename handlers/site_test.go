@@ -161,6 +161,44 @@ func TestApplyHomepageConfigDefaults(t *testing.T) {
 	if cfg.ShowCampusExplorer == nil || !*cfg.ShowCampusExplorer {
 		t.Errorf("Expected explicit true ShowCampusExplorer to be preserved")
 	}
+
+	// LayoutMode defaults & backward compatibility
+	if cfg.LayoutMode != "" {
+		t.Errorf("Expected legacy config LayoutMode to stay empty, got '%s'", cfg.LayoutMode)
+	}
+	if cfg.CustomBlocks != "[]" {
+		t.Errorf("Expected empty CustomBlocks to default to '[]', got '%s'", cfg.CustomBlocks)
+	}
+	cfg.LayoutMode = "invalid_mode"
+	applyHomepageConfigDefaults(&cfg)
+	if cfg.LayoutMode != "" {
+		t.Errorf("Expected invalid LayoutMode to sanitize to '', got '%s'", cfg.LayoutMode)
+	}
+	for _, validMode := range []string{"blocks", "legacy"} {
+		cfg.LayoutMode = validMode
+		applyHomepageConfigDefaults(&cfg)
+		if cfg.LayoutMode != validMode {
+			t.Errorf("Expected valid LayoutMode '%s' to be preserved, got '%s'", validMode, cfg.LayoutMode)
+		}
+	}
+}
+
+func TestDefaultHomepageConfigUsesBlocks(t *testing.T) {
+	var defCfg models.HomepageConfig
+	if err := json.Unmarshal([]byte(DefaultHomepageConfig), &defCfg); err != nil {
+		t.Fatalf("Failed to unmarshal DefaultHomepageConfig: %v", err)
+	}
+	applyHomepageConfigDefaults(&defCfg)
+	if defCfg.LayoutMode != "blocks" {
+		t.Errorf("Expected DefaultHomepageConfig LayoutMode='blocks', got '%s'", defCfg.LayoutMode)
+	}
+	var blocks []map[string]any
+	if err := json.Unmarshal([]byte(defCfg.CustomBlocks), &blocks); err != nil {
+		t.Fatalf("Expected DefaultHomepageConfig CustomBlocks to be valid JSON array: %v", err)
+	}
+	if len(blocks) == 0 {
+		t.Errorf("Expected DefaultHomepageConfig CustomBlocks to contain starter blocks")
+	}
 }
 
 func TestBuildDefaultNavigationMenuOmitsMissingAboutPages(t *testing.T) {

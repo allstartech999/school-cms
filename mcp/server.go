@@ -494,7 +494,8 @@ func registerTools(s *server.MCPServer) {
 			mcp.WithBoolean("show_slider", mcp.Description("เปิด/ปิดสไลด์ข่าวแนะนำ")),
 			mcp.WithBoolean("show_eservices", mcp.Description("เปิด/ปิดพอร์ทัลบริการ E-Service")),
 			mcp.WithBoolean("show_recent_news", mcp.Description("เปิด/ปิดเซกชันข่าวล่าสุด")),
-			mcp.WithString("custom_blocks", mcp.Description("JSON Array ของ Block พิเศษที่ต้องการแทรกในหน้าแรก")),
+			mcp.WithString("layout_mode", mcp.Description("โหมดเลย์เอาต์หน้าแรก: 'blocks' (บล็อกอิสระ 100%) หรือ 'legacy'")),
+			mcp.WithString("custom_blocks", mcp.Description("JSON Array ของ Block ทั้งหมดที่ต้องการแสดงในหน้าแรก")),
 		),
 		handleUpdateHomepageConfig,
 	)
@@ -1100,8 +1101,19 @@ func handleUpdateHomepageConfig(ctx context.Context, request mcp.CallToolRequest
 			}
 		}
 	}
+	explicitLayoutMode := request.GetString("layout_mode", "")
+	if explicitLayoutMode == "blocks" || explicitLayoutMode == "legacy" {
+		cfg.LayoutMode = explicitLayoutMode
+	}
 	if cb := request.GetString("custom_blocks", ""); cb != "" {
+		var parsed []any
+		if err := json.Unmarshal([]byte(cb), &parsed); err != nil {
+			return mcp.NewToolResultError("Invalid custom_blocks JSON array: " + err.Error()), nil
+		}
 		cfg.CustomBlocks = cb
+		if len(parsed) > 0 && explicitLayoutMode != "legacy" {
+			cfg.LayoutMode = "blocks"
+		}
 	}
 
 	if err := handlers.SaveHomepageConfigInternalWithContext(ctx, cfg); err != nil {

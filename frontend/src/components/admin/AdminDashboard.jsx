@@ -127,6 +127,7 @@ export default function AdminDashboard({
   onLogout,
   onViewSite,
   onSiteSettingsUpdated,
+  onHomepageConfigUpdated,
   token,
   initialMustChangePassword = false,
   activeTab: controlledActiveTab,
@@ -747,11 +748,15 @@ export default function AdminDashboard({
         }
       }
 
+      let savedPost = null;
       if (editingPost) {
-        await updatePost(editingPost.id, payload, token);
+        savedPost = await updatePost(editingPost.id, payload, token);
         showNotification('บันทึกการแก้ไขข่าวสารเรียบร้อยแล้ว');
       } else {
-        await createPost(payload, token);
+        savedPost = await createPost(payload, token);
+        if (savedPost?.id) {
+          setEditingPost(savedPost);
+        }
         showNotification('สร้างข่าวสารใหม่เรียบร้อยแล้ว');
       }
 
@@ -760,8 +765,13 @@ export default function AdminDashboard({
       } catch {
         // ignore storage errors
       }
-      postInitialSnapshotRef.current = '';
-      setPostModalOpen(false);
+      const nextFormData = {
+        ...postFormData,
+        slug: payload.slug,
+        content: payload.content,
+      };
+      setPostFormData(nextFormData);
+      postInitialSnapshotRef.current = JSON.stringify(nextFormData);
       const updatedPosts = await fetchPosts({ limit: 500 }, token);
       setPosts(updatedPosts);
       const updatedStats = await fetchAdminStats(token);
@@ -1070,11 +1080,15 @@ export default function AdminDashboard({
           payload.content = extracted;
         }
       }
+      let savedPage = null;
       if (editingPage) {
-        await updatePage(editingPage.id, payload, token);
+        savedPage = await updatePage(editingPage.id, payload, token);
         showNotification('แก้ไขหน้าเพจเรียบร้อยแล้ว');
       } else {
-        await createPage(payload, token);
+        savedPage = await createPage(payload, token);
+        if (savedPage?.id) {
+          setEditingPage(savedPage);
+        }
         showNotification('สร้างหน้าเพจใหม่เรียบร้อยแล้ว');
       }
 
@@ -1083,8 +1097,15 @@ export default function AdminDashboard({
       } catch {
         // ignore storage errors
       }
-      pageInitialSnapshotRef.current = '';
-      setPageModalOpen(false);
+      const nextPageFormData = {
+        ...pageFormData,
+        menu_title: payload.menu_title,
+        menu_parent: payload.menu_parent,
+        menu_order: payload.menu_order,
+        content: payload.content,
+      };
+      setPageFormData(nextPageFormData);
+      pageInitialSnapshotRef.current = JSON.stringify(nextPageFormData);
       const [updatedPages, updatedMenu] = await Promise.all([
         fetchPages(),
         fetchMenu().catch(() => [])
@@ -1330,14 +1351,16 @@ export default function AdminDashboard({
   };
 
   // Handle Save Homepage Config
-  const handleSaveHomepageConfig = async (e) => {
-    e.preventDefault();
+  const handleSaveHomepageConfig = async (e, overrideConfig = null) => {
+    if (e?.preventDefault) e.preventDefault();
+    const payload = overrideConfig || homepageConfig;
     setSavingHomepage(true);
     try {
-      const updated = await updateHomepageConfig(homepageConfig, token);
+      const updated = await updateHomepageConfig(payload, token);
       const savedConfig = updated?.config || updated;
       setHomepageConfigState(savedConfig);
       setSavedHomepageConfig(savedConfig);
+      onHomepageConfigUpdated?.(savedConfig);
       try {
         localStorage.setItem('school_cms_homepage_config', JSON.stringify(savedConfig));
       } catch {
@@ -1667,7 +1690,13 @@ export default function AdminDashboard({
   };
 
   return (
-    <div className="min-h-screen bg-neutral-100/70 text-neutral-800 flex flex-col font-sans text-sm">
+    <div
+      className={
+        activeTab === 'customizer'
+          ? 'h-dvh overflow-hidden bg-neutral-100/70 text-neutral-800 flex flex-col font-sans text-sm'
+          : 'min-h-screen bg-neutral-100/70 text-neutral-800 flex flex-col font-sans text-sm'
+      }
+    >
       {confirmDialog}
 
       {/* Top Notification Toast */}
@@ -1726,7 +1755,7 @@ export default function AdminDashboard({
             label: 'ข้อมูลโรงเรียน',
             items: [
               { id: 'school_identity', label: 'ข้อมูลพื้นฐาน & ติดต่อ', icon: Phone, active: activeTab === 'settings' && settingsSection === 'identity', onClick: () => navigateTo('settings', 'identity') },
-              { id: 'school_data', label: 'ประวัติ บุคลากร & บริการ', icon: Building2, active: activeTab === 'school_data', onClick: () => navigateTo('school_data') },
+              { id: 'school_data', label: 'E-Service & แผนที่', icon: Building2, active: activeTab === 'school_data', onClick: () => navigateTo('school_data') },
             ],
           },
           {
@@ -1781,8 +1810,14 @@ export default function AdminDashboard({
             />
 
             {/* Main Container */}
-            <main className="flex-1 min-w-0 max-w-6xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 pb-24 md:pb-8">
-        {(() => {
+            <main
+              className={
+                activeTab === 'customizer'
+                  ? 'flex-1 min-w-0 w-full p-0 pb-16 md:pb-0 flex flex-col'
+                  : 'flex-1 min-w-0 max-w-6xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 pb-24 md:pb-8'
+              }
+            >
+        {activeTab !== 'customizer' && (() => {
           const activeGroup = navGroups.find((g) => g.items.some((i) => i.active));
           const activeItem = activeGroup?.items.find((i) => i.active);
           const isAccountPage = activeTab === 'settings' && settingsSection === 'account';
@@ -1959,7 +1994,6 @@ export default function AdminDashboard({
             homepageConfig={homepageConfig}
             setHomepageConfigState={setHomepageConfigState}
             siteSettings={siteSettings}
-            pages={pages}
             savingHomepage={savingHomepage}
             handleSaveHomepageConfig={handleSaveHomepageConfig}
             isDirty={isCustomizerDirty}
@@ -1968,6 +2002,11 @@ export default function AdminDashboard({
             mediaList={mediaList}
             onMediaUploaded={handleMediaUploadedFromField}
             showNotification={showNotification}
+            linkTargets={editorLinkTargets}
+            onNavigateSchoolData={(targetSection) => {
+              setSchoolDataSection(targetSection || 'profile');
+              setActiveTab('school_data');
+            }}
           />
         )}
 

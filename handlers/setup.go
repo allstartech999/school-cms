@@ -323,7 +323,8 @@ func CompleteSetup(w http.ResponseWriter, r *http.Request) {
 			ShowDirector:       boolPtr(true),
 			ShowCampusExplorer: boolPtr(false),
 			ShowSpatialStory:   boolPtr(false),
-			CustomBlocks:       "[]",
+			LayoutMode:         "blocks",
+			CustomBlocks:       defaultHomepageCustomBlocks(schoolName, subtitle, heroSub, DefaultOgDefaultImage),
 		}
 		hpBytes, err := json.Marshal(hpCfg)
 		if err != nil {

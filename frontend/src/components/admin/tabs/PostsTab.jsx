@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -13,6 +13,29 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AdminTableSkeleton } from '../../skeleton';
+
+function PostThumbnail({ src, className = 'w-14 h-10 rounded-lg', iconClassName = 'w-4 h-4' }) {
+  const [failedSrc, setFailedSrc] = useState(null);
+  const showImage = Boolean(src && failedSrc !== src);
+
+  return (
+    <div
+      className={`${className} bg-neutral-100 overflow-hidden border border-neutral-200/80 flex items-center justify-center shrink-0`}
+    >
+      {showImage ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          onError={() => setFailedSrc(src)}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        <ImageIcon className={`${iconClassName} text-neutral-400`} />
+      )}
+    </div>
+  );
+}
 
 export default function PostsTab({
   loading,
@@ -167,10 +190,10 @@ export default function PostsTab({
               <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-hidden">
               {/* Desktop / Tablet Table View */}
               <div className="overflow-x-auto hidden md:block">
-                <table className="w-full text-left text-sm min-w-[760px]">
+                <table className="w-full text-left text-sm min-w-[820px]">
                   <thead className="bg-neutral-50 border-b border-neutral-200/80 text-neutral-600 font-medium text-xs">
                     <tr>
-                      <th className="py-3 px-4 w-10">
+                      <th className="py-3 pl-4 pr-2 w-10">
                         <input
                           type="checkbox"
                           aria-label="เลือกข่าวทั้งหมดในหน้านี้"
@@ -182,13 +205,13 @@ export default function PostsTab({
                           className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
                         />
                       </th>
-                      <th className="py-3 px-3">รูปภาพ</th>
-                      <th className="py-3 px-4">หัวข้อข่าว</th>
-                      <th className="py-3 px-4">หมวดหมู่</th>
-                      <th className="py-3 px-4">วันที่ / ผู้เขียน</th>
-                      <th className="py-3 px-4">สถานะ</th>
-                      <th className="py-3 px-4">ยอดวิว</th>
-                      <th className="py-3 px-4 text-right">การจัดการ</th>
+                      <th className="py-3 px-2 w-16 whitespace-nowrap">รูปภาพ</th>
+                      <th className="py-3 px-3 whitespace-nowrap">หัวข้อข่าว</th>
+                      <th className="py-3 px-3 w-px whitespace-nowrap">หมวดหมู่</th>
+                      <th className="py-3 px-3 w-px whitespace-nowrap">วันที่ / ผู้เขียน</th>
+                      <th className="py-3 px-3 w-px whitespace-nowrap">สถานะ</th>
+                      <th className="py-3 px-3 w-px whitespace-nowrap text-right">ยอดวิว</th>
+                      <th className="py-3 pl-3 pr-4 w-px whitespace-nowrap text-right">การจัดการ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-100">
@@ -199,7 +222,7 @@ export default function PostsTab({
                           selectedPostIds.includes(post.id) ? 'bg-emerald-50/40' : ''
                         }`}
                       >
-                        <td className="py-3 px-4 w-10">
+                        <td className="py-3 pl-4 pr-2 w-10 align-middle">
                           <input
                             type="checkbox"
                             aria-label={`เลือกข่าว ${post.title}`}
@@ -208,52 +231,65 @@ export default function PostsTab({
                             className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
                           />
                         </td>
-                        <td className="py-3 px-3 w-16">
-                          <div className="w-12 h-10 rounded-lg bg-neutral-100 overflow-hidden border border-neutral-200 flex items-center justify-center">
-                            {post.image_url ? (
-                              <img src={post.image_url} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              <ImageIcon className="w-4 h-4 text-neutral-400" />
-                            )}
+                        <td className="py-3 px-2 w-16 align-middle">
+                          <PostThumbnail
+                            src={post.image_url}
+                            className="w-14 h-10 rounded-lg"
+                            iconClassName="w-4 h-4"
+                          />
+                        </td>
+                        <td className="py-3 px-3 max-w-0 w-full min-w-[240px] align-middle">
+                          <div className="font-semibold text-neutral-900 truncate" title={post.title}>
+                            {post.title}
+                          </div>
+                          <div
+                            className="text-xs text-neutral-400 truncate mt-0.5"
+                            title={post.summary || post.slug}
+                          >
+                            {post.summary || post.slug}
                           </div>
                         </td>
-                        <td className="py-3 px-4 max-w-xs sm:max-w-md">
-                          <div className="font-semibold text-neutral-900 line-clamp-1">{post.title}</div>
-                          <div className="text-[11px] text-neutral-400 line-clamp-1 mt-0.5">{post.summary || post.slug}</div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-700 text-xs font-semibold">
+                        <td className="py-3 px-3 whitespace-nowrap align-middle">
+                          <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-700 text-xs font-semibold">
                             {post.category}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-neutral-500 text-[11px]">
-                          <div>{post.created_at ? new Date(post.created_at).toLocaleDateString('th-TH') : '-'}</div>
-                          <div className="text-neutral-400 flex items-center gap-1 mt-0.5">
+                        <td className="py-3 px-3 whitespace-nowrap align-middle text-neutral-500 text-xs">
+                          <div className="tabular-nums">
+                            {post.created_at ? new Date(post.created_at).toLocaleDateString('th-TH') : '-'}
+                          </div>
+                          <div className="text-[11px] text-neutral-400 mt-0.5">
                             {post.created_by_agent ? (
-                              <span className="text-purple-600 font-medium flex items-center gap-0.5">
-                                <Sparkles className="w-2.5 h-2.5" /> {post.agent_name || 'AI Agent'}
+                              <span className="text-purple-600 font-medium inline-flex items-center gap-1 whitespace-nowrap">
+                                <Sparkles className="w-3 h-3 shrink-0" />
+                                <span>{post.agent_name || 'AI Agent'}</span>
                               </span>
                             ) : (
-                              post.author || 'แอดมิน'
+                              <span className="whitespace-nowrap">{post.author || 'แอดมิน'}</span>
                             )}
                           </div>
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-3 whitespace-nowrap align-middle">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                               post.status === 'published'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-neutral-100 text-neutral-600 border-neutral-200'
                             }`}
                           >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                post.status === 'published' ? 'bg-emerald-500' : 'bg-neutral-400'
+                              }`}
+                            />
                             {post.status === 'published' ? 'เผยแพร่แล้ว' : 'ฉบับร่าง'}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-neutral-600 font-mono text-[11px]">
-                          {post.views || 0}
+                        <td className="py-3 px-3 whitespace-nowrap align-middle text-right text-neutral-600 font-mono text-xs tabular-nums">
+                          {Number(post.views || 0).toLocaleString('th-TH')}
                         </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="py-3 pl-3 pr-4 whitespace-nowrap align-middle text-right">
+                          <div className="inline-flex items-center justify-end gap-1">
                             <a
                               href={`/posts/${post.id}`}
                               target="_blank"
@@ -268,6 +304,7 @@ export default function PostsTab({
                               onClick={() => handleOpenEditPost(post)}
                               className="p-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition cursor-pointer"
                               title="แก้ไขข่าว"
+                              aria-label={`แก้ไขข่าว ${post.title}`}
                             >
                               <Edit className="w-3.5 h-3.5" />
                             </button>
@@ -275,6 +312,7 @@ export default function PostsTab({
                               onClick={() => handleDeletePost(post.id, post.title)}
                               className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer"
                               title="ลบข่าว"
+                              aria-label={`ลบข่าว ${post.title}`}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -310,23 +348,21 @@ export default function PostsTab({
                         onChange={() => toggleSelectPost(post.id)}
                         className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 mt-1 shrink-0 cursor-pointer"
                       />
-                      <div className="w-14 h-14 rounded-xl bg-neutral-100 overflow-hidden border border-neutral-200 flex items-center justify-center shrink-0">
-                        {post.image_url ? (
-                          <img src={post.image_url} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <ImageIcon className="w-5 h-5 text-neutral-400" />
-                        )}
-                      </div>
+                      <PostThumbnail
+                        src={post.image_url}
+                        className="w-14 h-14 rounded-xl"
+                        iconClassName="w-5 h-5"
+                      />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                          <span className="px-2 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-700 text-xs font-semibold">
+                          <span className="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-700 text-xs font-semibold">
                             {post.category}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                            className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold border ${
                               post.status === 'published'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-neutral-100 text-neutral-600 border-neutral-200'
                             }`}
                           >
                             {post.status === 'published' ? 'เผยแพร่แล้ว' : 'ฉบับร่าง'}

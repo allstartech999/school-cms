@@ -197,30 +197,7 @@ func seedInitialData(database *gorm.DB) {
 	var pageCount int64
 	database.Model(&models.Page{}).Count(&pageCount)
 	if pageCount == 0 {
-		initialPages := []models.Page{
-			{
-				Title:   "เกี่ยวกับโรงเรียน",
-				Slug:    "about",
-				Content: "ข้อมูลประวัติความเป็นมา วิสัยทัศน์ พันธกิจ และโครงสร้างการบริหารงานของสถานศึกษา (สามารถแก้ไขได้จากระบบผู้ดูแลระบบ)",
-				Status:  "published",
-			},
-			{
-				Title:      "ระบบสารสนเทศ (E-Service)",
-				Slug:       "eservice",
-				LayoutType: "blocks",
-				LayoutData: defaultEServiceLayoutData,
-				Content:    "ศูนย์รวมบริการอิเล็กทรอนิกส์และระบบสารสนเทศของสถานศึกษา (สามารถตั้งค่ารายการลิงก์ได้จากหน้าตั้งค่าระบบ)",
-				Status:     "published",
-			},
-			{
-				Title:      "ติดต่อเรา",
-				Slug:       "contact",
-				LayoutType: "blocks",
-				LayoutData: defaultContactLayoutData,
-				Content:    "ที่อยู่ เบอร์โทรศัพท์ อีเมล และเวลาทำการของสถานศึกษา (สามารถแก้ไขได้จากหน้าตั้งค่าระบบ)",
-				Status:     "published",
-			},
-		}
+		initialPages := buildDefaultPages("สถานศึกษา")
 		database.Create(&initialPages)
 	}
 

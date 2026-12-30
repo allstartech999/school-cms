@@ -57,7 +57,10 @@ export default function PageLivePreview({ siteSettings }) {
     ? { ...siteSettings, ...snapshot.siteSettings }
     : siteSettings;
   const pageTitle = snapshot?.title?.trim() || '';
-  const kindLabel = snapshot?.kind === 'post' ? 'ข่าวสาร' : 'หน้าเพจ';
+  const isHomePreview = snapshot?.kind === 'home';
+  const isFullBleed = Boolean(snapshot?.fullBleed || isHomePreview);
+  const kindLabel =
+    snapshot?.kind === 'post' ? 'ข่าวสาร' : isHomePreview ? 'หน้าแรก' : 'หน้าเพจ';
 
   useEffect(() => {
     if (mergedSettings?.site_template) {
@@ -168,7 +171,7 @@ export default function PageLivePreview({ siteSettings }) {
       </header>
 
       {/* Main Live Rendered Content */}
-      <main className="flex-1 overflow-y-auto px-0 sm:px-4">
+      <main className={`flex-1 overflow-y-auto ${isFullBleed && device === 'desktop' ? 'px-0' : 'px-0 sm:px-4'}`}>
         {!snapshot ? (
           <div className="max-w-lg mx-auto my-20 p-8 rounded-2xl bg-white border border-neutral-200 shadow-sm text-center space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
@@ -182,7 +185,7 @@ export default function PageLivePreview({ siteSettings }) {
           </div>
         ) : (
           <div className={frameClass}>
-            {pageTitle && (
+            {pageTitle && !isHomePreview && (
               <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-4 border-b border-neutral-100">
                 <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 leading-tight">
                   {pageTitle}
@@ -195,7 +198,11 @@ export default function PageLivePreview({ siteSettings }) {
               </div>
             ) : (
               <div className="bg-white">
-                <BlockRenderer blocks={blocks} siteSettings={mergedSettings} />
+                <BlockRenderer
+                  blocks={blocks}
+                  siteSettings={mergedSettings}
+                  fullBleed={isFullBleed}
+                />
               </div>
             )}
           </div>

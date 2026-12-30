@@ -7,6 +7,8 @@ import (
 	"school-cms/auth"
 	"school-cms/models"
 	"testing"
+
+	"gorm.io/gorm"
 )
 
 func TestResolveDBDriver(t *testing.T) {
@@ -273,4 +275,88 @@ func TestDefaultEServicePageSeededAsEServicesGridBlock(t *testing.T) {
 		t.Fatalf("SeedSampleContentForSchool: missing eservice page: %v", err)
 	}
 	assertEServicePageUsesEServicesGridBlock(t, "SeedSampleContentForSchool", setupPage)
+}
+
+func assertDefaultStarterPages(t *testing.T, label string, database *gorm.DB) {
+	t.Helper()
+	expected := map[string]struct {
+		wantTypes  []string
+		showInMenu bool
+		menuParent string
+	}{
+		"about":      {wantTypes: []string{"school_identity_header", "rich_text", "quick_links_grid"}},
+		"history":    {wantTypes: []string{"school_history_story", "school_vision_mission"}, showInMenu: true, menuParent: "about"},
+		"basic-info": {wantTypes: []string{"school_identity_header", "school_emblems", "school_identity_table", "school_service_area"}, showInMenu: true, menuParent: "about"},
+		"personnel":  {wantTypes: []string{"school_identity_header", "person_cards"}, showInMenu: true, menuParent: "about"},
+		"eservice":   {wantTypes: []string{"e_services_grid"}},
+		"contact":    {wantTypes: []string{"contact_card"}},
+	}
+
+	var count int64
+	if err := database.Model(&models.Page{}).Count(&count).Error; err != nil {
+		t.Fatalf("%s: failed to count pages: %v", label, err)
+	}
+	if int(count) != len(expected) {
+		t.Fatalf("%s: expected %d default pages, got %d", label, len(expected), count)
+	}
+
+	for slug, spec := range expected {
+		var p models.Page
+		if err := database.Where("slug = ?", slug).First(&p).Error; err != nil {
+			t.Fatalf("%s: missing default page %q: %v", label, slug, err)
+		}
+		if p.LayoutType != "blocks" {
+			t.Errorf("%s: page %q expected layout_type 'blocks', got %q", label, slug, p.LayoutType)
+		}
+		if p.Status != "published" {
+			t.Errorf("%s: page %q expected status 'published', got %q", label, slug, p.Status)
+		}
+		if p.ShowInMenu != spec.showInMenu {
+			t.Errorf("%s: page %q expected show_in_menu=%v, got %v", label, slug, spec.showInMenu, p.ShowInMenu)
+		}
+		if p.MenuParent != spec.menuParent {
+			t.Errorf("%s: page %q expected menu_parent=%q, got %q", label, slug, spec.menuParent, p.MenuParent)
+		}
+		var blocks []struct {
+			ID    string                 `json:"id"`
+			Type  string                 `json:"type"`
+			Props map[string]interface{} `json:"props"`
+		}
+		if err := json.Unmarshal([]byte(p.LayoutData), &blocks); err != nil {
+			t.Fatalf("%s: page %q invalid layout_data JSON: %v", label, slug, err)
+		}
+		foundTypes := map[string]bool{}
+		for _, b := range blocks {
+			if b.ID == "" {
+				t.Errorf("%s: page %q block %q missing id", label, slug, b.Type)
+			}
+			if b.Props == nil {
+				t.Errorf("%s: page %q block %q missing props", label, slug, b.Type)
+			}
+			foundTypes[b.Type] = true
+		}
+		for _, wt := range spec.wantTypes {
+			if !foundTypes[wt] {
+				t.Errorf("%s: page %q missing expected block type %q", label, slug, wt)
+			}
+		}
+	}
+}
+
+func TestDefaultStarterPagesSeedParity(t *testing.T) {
+	freshDB, err := OpenSQLiteDB(filepath.Join(t.TempDir(), "seed-parity-initial.db"))
+	if err != nil {
+		t.Fatalf("OpenSQLiteDB failed: %v", err)
+	}
+	seedInitialData(freshDB)
+	assertDefaultStarterPages(t, "seedInitialData", freshDB)
+
+	setupDB, err := OpenSQLiteDB(filepath.Join(t.TempDir(), "seed-parity-setup.db"))
+	if err != nil {
+		t.Fatalf("OpenSQLiteDB failed: %v", err)
+	}
+	if err := SeedSampleContentForSchool(setupDB, "โรงเรียนทดสอบ"); err != nil {
+		t.Fatalf("SeedSampleContentForSchool failed: %v", err)
+	}
+	assertDefaultStarterPages(t, "SeedSampleContentForSchool", setupDB)
 }

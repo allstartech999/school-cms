@@ -138,7 +138,7 @@ export default function SchoolPersonnelBlock(props) {
           <GraduationCap className="w-10 h-10 text-slate-300 mx-auto" />
           <p className="text-sm font-semibold text-slate-700">ยังไม่มีข้อมูลทำเนียบบุคลากร</p>
           <p className="text-xs text-slate-500">
-            สามารถเพิ่มข้อมูลผู้บริหาร กลุ่มงาน และรายชื่อครูผ่านการตั้งค่า <code>personnel_json</code> ในระบบหลังบ้าน
+            แนะนำให้ใช้บล็อก <code>การ์ดบุคลากร (person_cards)</code> เพื่อแก้ไขรายชื่อ รูปภาพ และตำแหน่งบนหน้าเว็บได้โดยตรง
           </p>
         </div>
       )}

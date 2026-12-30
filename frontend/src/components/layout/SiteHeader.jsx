@@ -25,6 +25,7 @@ export default function SiteHeader({
   mobileMenuOpen = false,
   setMobileMenuOpen,
   onOpenSearch,
+  hideUtilityBar = false,
 }) {
   const [scrolled, setScrolled] = useState(false);
 
@@ -104,7 +105,7 @@ export default function SiteHeader({
       )}
 
       {/* Double-bar top utility strip for Classic Prestige */}
-      {variant === 'double-bar' && (
+      {variant === 'double-bar' && !hideUtilityBar && (
         <div className="bg-emerald-900 text-emerald-50/90 text-xs border-b border-emerald-950/30">
           <div className={`max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 h-8 flex items-center justify-between gap-3 ${desktopInnerWidth}`}>
             <div className="flex items-center gap-4 min-w-0 truncate">

@@ -37,9 +37,108 @@ const (
   "show_spatial_story": false,
   "intro_animation": "none",
   "intro_once_per_session": true,
-  "custom_blocks": "[]"
+  "layout_mode": "blocks",
+  "custom_blocks": "[{\"type\":\"announcement_ticker\",\"props\":{\"badge\":\"ประกาศด่วน\",\"text\":\"\",\"linkText\":\"ดูประกาศทั้งหมด\",\"linkUrl\":\"/news\",\"tone\":\"emerald\"}},{\"type\":\"hero_banner\",\"props\":{\"variant\":\"fullscreen\",\"badge\":\"ยินดีต้อนรับสู่เว็บไซต์สถานศึกษา\",\"heading\":\"\",\"subheading\":\"\",\"ctaText\":\"ระบบบริการออนไลน์ (E-Service)\",\"ctaUrl\":\"/eservice\",\"secondaryCtaText\":\"ข่าวสารและกิจกรรม\",\"secondaryCtaUrl\":\"/news\",\"imageUrl\":\"/images/placeholder-news.svg\",\"overlayOpacity\":70}},{\"type\":\"quick_links_grid\",\"props\":{\"title\":\"\",\"subtitle\":\"\",\"columns\":4,\"items\":[{\"icon\":\"Sparkles\",\"color\":\"emerald\",\"title\":\"ข่าวสารและกิจกรรม\",\"description\":\"ติดตามข่าวประชาสัมพันธ์ล่าสุด\",\"url\":\"/news\"},{\"icon\":\"FileText\",\"color\":\"blue\",\"title\":\"เอกสารและประกาศ\",\"description\":\"คำสั่งและระเบียบการสำคัญ\",\"url\":\"/news\"},{\"icon\":\"Globe\",\"color\":\"amber\",\"title\":\"E-Service\",\"description\":\"ระบบบริการออนไลน์โรงเรียน\",\"url\":\"/eservice\"},{\"icon\":\"Phone\",\"color\":\"rose\",\"title\":\"ติดต่อเรา\",\"description\":\"ที่อยู่ เบอร์โทร และแผนที่\",\"url\":\"/contact\"}]}},{\"type\":\"news_feed\",\"props\":{\"title\":\"ข่าวสารและกิจกรรมล่าสุด\",\"subtitle\":\"ติดตามความเคลื่อนไหวและกิจกรรมของสถานศึกษา\",\"category\":\"\",\"limit\":6,\"layout\":\"grid\",\"viewAllText\":\"ดูข่าวทั้งหมด\",\"viewAllUrl\":\"/news\"}},{\"type\":\"e_services_grid\",\"props\":{\"badge\":\"ระบบสารสนเทศออนไลน์\",\"title\":\"บริการ E-Service\",\"subtitle\":\"ศูนย์รวมระบบสารสนเทศและบริการออนไลน์สำหรับนักเรียน ครู และผู้ปกครอง\",\"columns\":3,\"showFilter\":false,\"showSearch\":false,\"showImages\":false}},{\"type\":\"director_message\",\"props\":{\"badge\":\"สารจากผู้บริหาร\",\"quote\":\"\",\"name\":\"\",\"role\":\"\",\"photo\":\"\",\"ctaText\":\"ทำเนียบบุคลากร\",\"ctaUrl\":\"/pages/personnel\",\"syncFromSettings\":true}}]"
 }`
 )
+
+func defaultHomepageCustomBlocks(schoolName, badge, subheading, imageURL string) string {
+	if strings.TrimSpace(imageURL) == "" {
+		imageURL = "/images/placeholder-news.svg"
+	}
+	blocks := []map[string]any{
+		{
+			"type": "announcement_ticker",
+			"props": map[string]any{
+				"badge":    "ประกาศด่วน",
+				"text":     "",
+				"linkText": "ดูประกาศทั้งหมด",
+				"linkUrl":  "/news",
+				"tone":     "emerald",
+			},
+		},
+		{
+			"type": "hero_banner",
+			"props": map[string]any{
+				"variant":          "fullscreen",
+				"badge":            badge,
+				"heading":          schoolName,
+				"subheading":       subheading,
+				"ctaText":          "เข้าสู่ระบบ E-Service",
+				"ctaUrl":           "/eservice",
+				"secondaryCtaText": "ข่าวสารและกิจกรรม",
+				"secondaryCtaUrl":  "/news",
+				"imageUrl":         imageURL,
+				"overlayOpacity":   70,
+			},
+		},
+		{
+			"type": "quick_links_grid",
+			"props": map[string]any{
+				"title":    "",
+				"subtitle": "",
+				"columns":  4,
+				"items": []map[string]any{
+					{"icon": "Sparkles", "color": "emerald", "title": "ข่าวสารและกิจกรรม", "description": "ติดตามข่าวประชาสัมพันธ์ล่าสุด", "url": "/news"},
+					{"icon": "FileText", "color": "blue", "title": "เอกสารและประกาศ", "description": "คำสั่งและระเบียบการสำคัญ", "url": "/news"},
+					{"icon": "Globe", "color": "amber", "title": "E-Service", "description": "ระบบบริการออนไลน์โรงเรียน", "url": "/eservice"},
+					{"icon": "Phone", "color": "rose", "title": "ติดต่อเรา", "description": "ที่อยู่ เบอร์โทร และแผนที่", "url": "/contact"},
+				},
+			},
+		},
+		{
+			"type": "news_feed",
+			"props": map[string]any{
+				"title":       "ข่าวสารและกิจกรรมล่าสุด",
+				"subtitle":    "ติดตามความเคลื่อนไหวและกิจกรรมของสถานศึกษา",
+				"category":    "",
+				"limit":       6,
+				"layout":      "grid",
+				"viewAllText": "ดูข่าวทั้งหมด",
+				"viewAllUrl":  "/news",
+			},
+		},
+		{
+			"type": "e_services_grid",
+			"props": map[string]any{
+				"badge":      "ระบบสารสนเทศออนไลน์",
+				"title":      "บริการ E-Service",
+				"subtitle":   "ศูนย์รวมระบบสารสนเทศและบริการออนไลน์สำหรับนักเรียน ครู และผู้ปกครอง",
+				"columns":    3,
+				"showFilter": false,
+				"showSearch": false,
+				"showImages": false,
+			},
+		},
+		{
+			"type": "director_message",
+			"props": map[string]any{
+				"badge":            "สารจากผู้บริหาร",
+				"quote":            "",
+				"name":             "",
+				"role":             "",
+				"photo":            "",
+				"ctaText":          "ทำเนียบบุคลากร",
+				"ctaUrl":           "/pages/personnel",
+				"syncFromSettings": true,
+			},
+		},
+	}
+	b, err := json.Marshal(blocks)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
+}
+
+func sanitizeHomepageLayoutMode(mode string) string {
+	switch strings.TrimSpace(mode) {
+	case "blocks", "legacy":
+		return strings.TrimSpace(mode)
+	default:
+		return ""
+	}
+}
 
 func boolPtr(v bool) *bool {
 	return &v
@@ -78,6 +177,10 @@ func applyHomepageConfigDefaults(cfg *models.HomepageConfig) {
 		cfg.IntroAnimation = strings.TrimSpace(cfg.IntroAnimation)
 	default:
 		cfg.IntroAnimation = "none"
+	}
+	cfg.LayoutMode = sanitizeHomepageLayoutMode(cfg.LayoutMode)
+	if strings.TrimSpace(cfg.CustomBlocks) == "" {
+		cfg.CustomBlocks = "[]"
 	}
 	if cfg.Hero.ShowChips == nil {
 		cfg.Hero.ShowChips = boolPtr(true)
@@ -150,6 +253,16 @@ func UpdateHomepageConfig(w http.ResponseWriter, r *http.Request) {
 		req.IntroAnimation = strings.TrimSpace(req.IntroAnimation)
 	default:
 		req.IntroAnimation = "none"
+	}
+	req.LayoutMode = sanitizeHomepageLayoutMode(req.LayoutMode)
+	if strings.TrimSpace(req.CustomBlocks) == "" {
+		req.CustomBlocks = "[]"
+	} else {
+		var parsedBlocks []any
+		if err := json.Unmarshal([]byte(req.CustomBlocks), &parsedBlocks); err != nil {
+			WriteError(w, http.StatusBadRequest, "Invalid custom_blocks JSON array: "+err.Error())
+			return
+		}
 	}
 
 	dataBytes, err := json.Marshal(req)

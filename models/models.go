@@ -503,7 +503,8 @@ type HomepageConfig struct {
 	ShowSpatialStory   *bool              `json:"show_spatial_story,omitempty"`
 	IntroAnimation     string             `json:"intro_animation,omitempty"` // none | curtain | iris | prism | aurora | origami | kinetic
 	IntroOncePerSession *bool             `json:"intro_once_per_session,omitempty"`
-	CustomBlocks       string             `json:"custom_blocks"` // JSON array of blocks to render on home
+	LayoutMode         string             `json:"layout_mode,omitempty"` // blocks | legacy | ""
+	CustomBlocks       string             `json:"custom_blocks"`         // JSON array of blocks to render on home
 }
 
 // SiteVisit tracks daily anonymized visits for the visitor counter plugin.

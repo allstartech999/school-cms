@@ -60,45 +60,19 @@ import CommandPalette from './components/home/CommandPalette';
 import FloatingDock from './components/home/FloatingDock';
 import SiteHeader from './components/layout/SiteHeader';
 import SiteFooter from './components/layout/SiteFooter';
+import EServiceCardMedia from './components/eservice/EServiceCardMedia';
 import { applySiteTemplate, getTemplatePreset } from './utils/templates';
+import { hasCustomHomepageBlocks, parseHomepageBlocks } from './utils/homepageBlocks';
 
-const ACCENT_THEMES = [
-  {
-    topBar: 'from-emerald-500 to-teal-400',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    button: 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20',
-    link: 'text-emerald-600',
-    cardHover: 'hover:border-emerald-400',
-  },
-  {
-    topBar: 'from-sky-500 to-cyan-400',
-    badge: 'bg-sky-50 text-sky-700 border-sky-200',
-    button: 'bg-sky-600 hover:bg-sky-700 shadow-sky-500/20',
-    link: 'text-sky-600',
-    cardHover: 'hover:border-sky-400',
-  },
-  {
-    topBar: 'from-amber-500 to-orange-400',
-    badge: 'bg-amber-50 text-amber-700 border-amber-200',
-    button: 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20',
-    link: 'text-amber-600',
-    cardHover: 'hover:border-amber-400',
-  },
-  {
-    topBar: 'from-rose-500 to-pink-400',
-    badge: 'bg-rose-50 text-rose-700 border-rose-200',
-    button: 'bg-rose-500 hover:bg-rose-600 shadow-rose-500/20',
-    link: 'text-rose-600',
-    cardHover: 'hover:border-rose-400',
-  },
-  {
-    topBar: 'from-violet-500 to-purple-400',
-    badge: 'bg-violet-50 text-violet-700 border-violet-200',
-    button: 'bg-violet-600 hover:bg-violet-700 shadow-violet-500/20',
-    link: 'text-violet-600',
-    cardHover: 'hover:border-violet-400',
-  },
-];
+const SERVICE_CARD_THEME = {
+  topBar: 'from-emerald-500 to-teal-400',
+  badge: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+  iconBg: 'bg-emerald-50 text-emerald-600 border-emerald-200/70',
+  button: 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/15',
+  actionIcon: 'bg-emerald-50 text-emerald-700 border border-emerald-200/70 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600',
+  link: 'text-emerald-700 hover:text-emerald-800',
+  cardHover: 'hover:border-emerald-300',
+};
 
 function parseJSONSafe(raw, fallback) {
   if (!raw || typeof raw !== 'string') return fallback;
@@ -915,6 +889,14 @@ export default function App() {
             setSiteSettings(prev => ({ ...prev, ...saved }));
             setSiteSettingsLoaded(true);
           }}
+          onHomepageConfigUpdated={(saved) => {
+            setHomepageConfig(prev => ({ ...prev, ...saved }));
+            try {
+              localStorage.setItem('school_cms_homepage_config', JSON.stringify(saved));
+            } catch {
+              // ignore storage errors
+            }
+          }}
           onViewSite={() => {
             setLoadingPosts(true);
             fetchCategories().then(c => { if (Array.isArray(c) && c.length > 0) setCategoryList(c.map(x => x.name)); }).catch(() => {});
@@ -1076,6 +1058,7 @@ export default function App() {
         mobileMenuOpen={mobileMenuOpen}
         setMobileMenuOpen={setMobileMenuOpen}
         onOpenSearch={() => setShowCommandPalette(true)}
+        hideUtilityBar={currentPage === 'home' && hasCustomHomepageBlocks(homepageConfig)}
       />
 
       {/* Main Content Area */}
@@ -1085,6 +1068,42 @@ export default function App() {
           {/* PAGE 1: หน้าแรก (HOME - Template-Driven Blueprint)        */}
           {/* ========================================================= */}
           {currentPage === 'home' && (() => {
+            if (hasCustomHomepageBlocks(homepageConfig)) {
+              const homeBlocks = parseHomepageBlocks(homepageConfig?.custom_blocks);
+              const visibleBlocks = homeBlocks.filter((b) => !b.hidden);
+              return (
+                <div className="animate-in fade-in duration-200">
+                  {visibleBlocks.length > 0 ? (
+                    <BlockRenderer
+                      blocks={homeBlocks}
+                      siteSettings={siteSettings}
+                      fullBleed={true}
+                    />
+                  ) : (
+                    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+                      <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
+                        {siteSettings?.school_name || 'ยินดีต้อนรับสู่เว็บไซต์สถานศึกษา'}
+                      </h1>
+                      <p className="text-sm text-slate-500">
+                        ยังไม่มีบล็อกเนื้อหาที่แสดงผลบนหน้าแรกในขณะนี้
+                      </p>
+                      {isAdminLoggedIn && (
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('admin/customizer')}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition cursor-pointer"
+                        >
+                          <Sliders className="w-4 h-4" />
+                          <span>จัดวางหน้าแรก</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <PluginHost extensions={publicExtensions} slot="homepage" isHome={true} />
+                </div>
+              );
+            }
+
             const prideMatchRe = /ผลงาน|รางวัล|ดีเด่น|เกียรติบัตร|ชนะเลิศ|ความภาคภูมิใจ/i;
             const orderMatchRe = /คำสั่ง|หนังสือราชการ|ระเบียบ|นโยบาย/i;
             const pridePosts = posts.filter(p => prideMatchRe.test(`${p?.category || ''} ${p?.title || ''} ${p?.summary || ''}`)).slice(0, 4);
@@ -1206,7 +1225,7 @@ export default function App() {
                   className={`scroll-mt-20 py-12 sm:py-14 border-b border-[#E2E8F0] mt-10 sm:mt-12 ${
                     activeTemplate.id === 'science-minimal' || activeTemplate.id === 'storytelling'
                       ? 'bg-transparent'
-                      : 'bg-gradient-to-br from-emerald-50/70 via-white to-[#EFF6FF]/70'
+                      : 'bg-gradient-to-br from-emerald-50/50 via-white to-teal-50/40'
                   }`}
                 >
                   <div className="max-w-6xl mx-auto px-4 sm:px-6">
@@ -1247,10 +1266,9 @@ export default function App() {
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                       {filteredHomeServices.map((srv, idx) => {
-                        const theme = ACCENT_THEMES[idx % ACCENT_THEMES.length];
-                        const IconComp = [GraduationCap, Award, Users, Compass, FileText, ExternalLink][idx % 6];
+                        const theme = SERVICE_CARD_THEME;
                         return (
                           <a
                             key={srv.id}
@@ -1259,35 +1277,34 @@ export default function App() {
                             rel="noopener noreferrer"
                             className={`akat-card overflow-hidden flex flex-col justify-between group ${theme.cardHover}`}
                           >
-                            {activeTemplate.id !== 'science-minimal' && activeTemplate.id !== 'storytelling' && (
-                              <div className={`h-1 w-full bg-gradient-to-r ${theme.topBar}`} />
-                            )}
-                            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
+                            <EServiceCardMedia
+                              item={srv}
+                              index={idx}
+                              className="aspect-[16/7]"
+                              badge={
+                                <span className={`inline-block text-[10px] font-bold border px-2 py-0.5 rounded-[var(--tpl-radius-badge)] bg-white/95 backdrop-blur-xs shadow-2xs truncate max-w-full ${theme.badge}`}>
+                                  {srv.badge || 'E-Service'}
+                                </span>
+                              }
+                            />
+                            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
                               <div>
-                                <div className="flex items-start justify-between gap-3 mb-3">
-                                  <div className="flex items-center gap-2.5 min-w-0">
-                                    <span className={`w-9 h-9 rounded-[var(--tpl-radius-btn)] border flex items-center justify-center shrink-0 transition group-hover:scale-105 ${theme.badge}`}>
-                                      <IconComp className="w-4 h-4" />
-                                    </span>
-                                    <div className="min-w-0">
-                                      <span className={`inline-block text-[10px] font-bold border px-2 py-0.5 rounded-[var(--tpl-radius-badge)] truncate max-w-full ${theme.badge}`}>
-                                        {srv.badge || 'E-Service'}
-                                      </span>
-                                      {srv.category && (
-                                        <p className="text-[11px] text-[#64748B] font-medium truncate mt-0.5">
-                                          {srv.category}
-                                        </p>
-                                      )}
-                                    </div>
+                                <div className="flex items-start justify-between gap-2.5">
+                                  <div className="min-w-0">
+                                    {srv.category && (
+                                      <p className="text-[11px] text-[#64748B] font-medium truncate mb-1">
+                                        {srv.category}
+                                      </p>
+                                    )}
+                                    <h4 className="font-bold text-sm sm:text-[15px] text-[#0F172A] leading-snug line-clamp-1 group-hover:text-emerald-700 transition">
+                                      {srv.title}
+                                    </h4>
                                   </div>
-                                  <span className={`w-7 h-7 rounded-[var(--tpl-radius-btn)] text-white flex items-center justify-center shrink-0 shadow-xs transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${theme.button}`}>
+                                  <span className={`w-7 h-7 rounded-[var(--tpl-radius-btn)] flex items-center justify-center shrink-0 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${theme.actionIcon}`}>
                                     <ArrowUpRight className="w-3.5 h-3.5" />
                                   </span>
                                 </div>
-                                <h4 className="font-bold text-sm sm:text-[15px] text-[#0F172A] leading-snug line-clamp-1 group-hover:text-emerald-700 transition">
-                                  {srv.title}
-                                </h4>
-                                <p className="text-xs text-[#64748B] mt-1 leading-relaxed line-clamp-2 min-h-[2.4em]">
+                                <p className="text-xs text-[#64748B] mt-1.5 leading-relaxed line-clamp-2 min-h-[2.4em]">
                                   {srv.desc || 'เข้าใช้งานระบบบริการออนไลน์ของโรงเรียนได้ทันที'}
                                 </p>
                               </div>
@@ -1839,23 +1856,31 @@ export default function App() {
               ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {eServices.map((service, idx) => {
-                  const theme = ACCENT_THEMES[idx % ACCENT_THEMES.length];
+                  const theme = SERVICE_CARD_THEME;
                   return (
                   <div 
                     key={service.id} 
-                    className={`akat-card overflow-hidden flex flex-col justify-between ${theme.cardHover}`}
+                    className={`akat-card overflow-hidden flex flex-col justify-between group ${theme.cardHover}`}
                   >
-                    <div className={`h-1.5 w-full bg-gradient-to-r ${theme.topBar}`} />
-                    <div className="p-6 flex-1 flex flex-col justify-between">
+                    <EServiceCardMedia
+                      item={service}
+                      index={idx}
+                      className="aspect-[16/8]"
+                      badge={
+                        service.badge ? (
+                          <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-[var(--tpl-radius-badge)] uppercase tracking-wider border bg-white/95 backdrop-blur-xs shadow-2xs ${theme.badge}`}>
+                            {service.badge}
+                          </span>
+                        ) : null
+                      }
+                    />
+                    <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center justify-between mb-4">
-                        <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider border ${theme.badge}`}>
-                          {service.badge}
-                        </span>
-                        <span className="text-[11px] text-[#64748B] font-medium">
+                      {service.category && (
+                        <div className="text-[11px] text-[#64748B] font-medium mb-1.5">
                           {service.category}
-                        </span>
-                      </div>
+                        </div>
+                      )}
                       <h4 className="font-bold text-base text-[#0F172A] leading-snug">
                         {service.title}
                       </h4>
@@ -1869,7 +1894,7 @@ export default function App() {
                         href={service.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`px-4 py-2 text-white rounded-full text-xs font-bold transition inline-flex items-center gap-1.5 shadow-sm cursor-pointer ${theme.button}`}
+                        className={`px-4 py-2 text-white rounded-[var(--tpl-radius-btn)] text-xs font-bold transition inline-flex items-center gap-1.5 shadow-sm cursor-pointer ${theme.button}`}
                       >
                         <span>เข้าสู่ระบบ</span>
                         <ArrowUpRight className="w-3.5 h-3.5" />

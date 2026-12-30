@@ -1,6 +1,7 @@
 package db
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -189,6 +190,324 @@ func SeedDefaultCategories(database *gorm.DB) {
 	}
 }
 
+func mustMarshalBlocks(blocks []map[string]any) string {
+	b, err := json.Marshal(blocks)
+	if err != nil {
+		log.Printf("Warning: failed to marshal default page blocks: %v", err)
+		return "[]"
+	}
+	return string(b)
+}
+
+func buildDefaultPages(schoolName string) []models.Page {
+	name := strings.TrimSpace(schoolName)
+	if name == "" {
+		name = "สถานศึกษา"
+	}
+
+	aboutLayout := mustMarshalBlocks([]map[string]any{
+		{
+			"id":   "about-header-default",
+			"type": "school_identity_header",
+			"props": map[string]any{
+				"badge":          "แนะนำสถานศึกษา",
+				"title":          "เกี่ยวกับโรงเรียน",
+				"schoolFullName": name,
+				"subtitle":       fmt.Sprintf("ทำความรู้จักกับประวัติ วิสัยทัศน์ ข้อมูลพื้นฐาน และบุคลากรของ%s", name),
+				"align":          "center",
+			},
+		},
+		{
+			"id":   "about-intro-default",
+			"type": "rich_text",
+			"props": map[string]any{
+				"heading":   fmt.Sprintf("ยินดีต้อนรับสู่%s", name),
+				"content":   fmt.Sprintf("%s มุ่งมั่นจัดการศึกษาที่มีคุณภาพ พัฒนาผู้เรียนให้มีความรู้คู่คุณธรรม มีทักษะแห่งศตวรรษที่ 21 และเติบโตเป็นพลเมืองที่ดีของสังคม (ข้อความตัวอย่าง: ผู้ดูแลระบบสามารถคลิกแก้ไขได้โดยตรง)", name),
+				"container": "normal",
+			},
+		},
+		{
+			"id":   "about-links-default",
+			"type": "quick_links_grid",
+			"props": map[string]any{
+				"title":    "ข้อมูลสำคัญของโรงเรียน",
+				"subtitle": "เลือกดูรายละเอียดแต่ละหัวข้อได้จากด้านล่าง",
+				"columns":  3,
+				"items": []map[string]any{
+					{
+						"title":       "ประวัติความเป็นมาและวิสัยทัศน์",
+						"description": "จุดเริ่มต้น วิวัฒนาการ วิสัยทัศน์ พันธกิจ และคำขวัญของโรงเรียน",
+						"url":         "/pages/history",
+						"icon":        "BookOpen",
+						"color":       "emerald",
+					},
+					{
+						"title":       "ข้อมูลพื้นฐานโรงเรียน",
+						"description": "ตราสัญลักษณ์ อักษรย่อ สีประจำโรงเรียน และเขตพื้นที่บริการ",
+						"url":         "/pages/basic-info",
+						"icon":        "Building2",
+						"color":       "blue",
+					},
+					{
+						"title":       "โครงสร้างและบุคลากร",
+						"description": "คณะผู้บริหาร คณะครู และบุคลากรทางการศึกษา",
+						"url":         "/pages/personnel",
+						"icon":        "Users",
+						"color":       "amber",
+					},
+				},
+			},
+		},
+	})
+
+	historyLayout := mustMarshalBlocks([]map[string]any{
+		{
+			"id":   "history-story-default",
+			"type": "school_history_story",
+			"props": map[string]any{
+				"heading":  "ประวัติการก่อตั้งสถานศึกษา",
+				"subtitle": fmt.Sprintf("จุดเริ่มต้นและวิวัฒนาการของ%s", name),
+				"paragraphs": []string{
+					fmt.Sprintf("%s ก่อตั้งขึ้นเพื่อเปิดโอกาสทางการศึกษาแก่เยาวชนในพื้นที่ และมุ่งมั่นพัฒนาคุณภาพการเรียนการสอนอย่างต่อเนื่องมาจนถึงปัจจุบัน", name),
+					"ผู้ดูแลระบบสามารถคลิกแก้ไขประวัติความเป็นมา เพิ่มย่อหน้า หรือบันทึกเหตุการณ์สำคัญของโรงเรียนได้โดยตรงจากหน้านี้",
+				},
+				"milestones": []map[string]any{
+					{
+						"year":  "พ.ศ. 25XX",
+						"title": "ก่อตั้งสถานศึกษา",
+						"desc":  "ตัวอย่างเหตุการณ์สำคัญ: คลิกแก้ไขปีและรายละเอียดจริงของโรงเรียนได้ทันที",
+					},
+					{
+						"year":  "ปัจจุบัน",
+						"title": "พัฒนาสู่สถานศึกษาคุณภาพ",
+						"desc":  "จัดการเรียนรู้เชิงรุก (Active Learning) และนำเทคโนโลยีมาสนับสนุนการศึกษา",
+					},
+				},
+			},
+		},
+		{
+			"id":   "history-vision-default",
+			"type": "school_vision_mission",
+			"props": map[string]any{
+				"heading":  "วิสัยทัศน์ พันธกิจ และคำขวัญ",
+				"subtitle": "ทิศทาง กลยุทธ์ และเป้าหมายการพัฒนาคุณภาพการศึกษา",
+				"vision":   "มุ่งพัฒนาผู้เรียนให้มีความรู้คู่คุณธรรม มีทักษะแห่งอนาคต และพร้อมเติบโตเป็นพลเมืองที่มีคุณภาพ",
+				"missions": []string{
+					"จัดการเรียนรู้เชิงรุก (Active Learning) เพื่อพัฒนาศักยภาพผู้เรียนอย่างรอบด้าน",
+					"ส่งเสริมคุณธรรม จริยธรรม และความเป็นพลเมืองที่ดีของสังคม",
+					"พัฒนาครูและบุคลากรทางการศึกษาให้มีสมรรถนะตามมาตรฐานวิชาชีพ",
+				},
+				"motto": "เรียนดี มีคุณธรรม นำสังคม",
+			},
+		},
+	})
+
+	basicInfoLayout := mustMarshalBlocks([]map[string]any{
+		{
+			"id":   "basic-info-header-default",
+			"type": "school_identity_header",
+			"props": map[string]any{
+				"badge":          "ข้อมูลสถานศึกษา",
+				"title":          "ข้อมูลพื้นฐานโรงเรียน",
+				"schoolFullName": name,
+				"subtitle":       fmt.Sprintf("ตราสัญลักษณ์ อักษรย่อ สีประจำโรงเรียน และข้อมูลทั่วไปของ%s", name),
+				"align":          "center",
+			},
+		},
+		{
+			"id":   "basic-info-emblems-default",
+			"type": "school_emblems",
+			"props": map[string]any{
+				"title":          "ตราสัญลักษณ์โรงเรียน",
+				"subtitle":       fmt.Sprintf("เครื่องหมายประจำ%s (คลิกที่รูปเพื่อเปลี่ยนเป็นตราโรงเรียนจริง)", name),
+				"schoolFullName": name,
+				"items": []map[string]any{
+					{
+						"url":     "/images/placeholder-logo.svg",
+						"caption": fmt.Sprintf("ตราสัญลักษณ์%s", name),
+						"alt":     fmt.Sprintf("ตราสัญลักษณ์%s", name),
+					},
+				},
+			},
+		},
+		{
+			"id":   "basic-info-table-default",
+			"type": "school_identity_table",
+			"props": map[string]any{
+				"title": "ข้อมูลพื้นฐานและเอกลักษณ์สถานศึกษา",
+				"rows": []map[string]any{
+					{
+						"type":           "abbreviation",
+						"label":          "ชื่อและอักษรย่อ",
+						"abbreviation":   "ต.ย.",
+						"schoolFullName": name,
+						"value":          name,
+					},
+					{
+						"type":  "text",
+						"label": "สังกัด",
+						"value": "สำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน (สพฐ.) (แก้ไขได้)",
+					},
+					{
+						"type":  "text",
+						"label": "คำขวัญโรงเรียน",
+						"value": "เรียนดี มีคุณธรรม นำสังคม (แก้ไขได้)",
+					},
+					{
+						"type":  "colors",
+						"label": "สีประจำโรงเรียน",
+						"value": "เขียว – ขาว (คลิกแก้ไขได้)",
+						"swatches": []map[string]any{
+							{"hex": "#059669", "label": "สีเขียว"},
+							{"hex": "#FFFFFF", "label": "สีขาว"},
+						},
+					},
+					{
+						"type":  "text",
+						"label": "วิสัยทัศน์",
+						"value": "มุ่งพัฒนาผู้เรียนให้มีความรู้คู่คุณธรรม มีทักษะแห่งอนาคต (แก้ไขได้)",
+					},
+				},
+			},
+		},
+		{
+			"id":   "basic-info-service-area-default",
+			"type": "school_service_area",
+			"props": map[string]any{
+				"title":          "โรงเรียนในเขตพื้นที่บริการ",
+				"subtitle":       fmt.Sprintf("โรงเรียนเครือข่ายในเขตพื้นที่บริการของ%s (คลิกแก้ไขหรือลบรายการตัวอย่างได้)", name),
+				"schoolFullName": name,
+				"showCount":      true,
+				"schools": []string{
+					"โรงเรียนบ้านตัวอย่าง 1 (แก้ไขได้)",
+					"โรงเรียนชุมชนตัวอย่าง 2 (แก้ไขได้)",
+				},
+			},
+		},
+	})
+
+	personnelLayout := mustMarshalBlocks([]map[string]any{
+		{
+			"id":   "personnel-header-default",
+			"type": "school_identity_header",
+			"props": map[string]any{
+				"badge":          "บุคลากรทางการศึกษา",
+				"title":          "โครงสร้างการบริหารและทำเนียบบุคลากร",
+				"schoolFullName": name,
+				"subtitle":       fmt.Sprintf("คณะผู้บริหารและครูผู้สอน%s (คลิกที่การ์ดเพื่อแก้ไขชื่อ ตำแหน่ง และรูปภาพ)", name),
+				"align":          "center",
+			},
+		},
+		{
+			"id":   "personnel-director-default",
+			"type": "person_cards",
+			"props": map[string]any{
+				"title":    "ผู้บริหารสถานศึกษา",
+				"subtitle": "ตัวอย่างข้อมูลผู้บริหาร คลิกเพื่อแก้ไขชื่อและอัปโหลดรูปภาพจริง",
+				"members": []map[string]any{
+					{
+						"name":  "ชื่อ–นามสกุล ผู้อำนวยการ",
+						"role":  "ผู้อำนวยการโรงเรียน",
+						"group": "ผู้บริหารสถานศึกษา",
+						"photo": "",
+					},
+				},
+			},
+		},
+		{
+			"id":   "personnel-staff-default",
+			"type": "person_cards",
+			"props": map[string]any{
+				"title":    "คณะผู้บริหารและหัวหน้ากลุ่มงาน",
+				"subtitle": "สามารถเพิ่ม ลบ หรือสลับลำดับการ์ดบุคลากรได้โดยตรง",
+				"members": []map[string]any{
+					{
+						"name":  "ชื่อ–นามสกุล รองผู้อำนวยการ",
+						"role":  "รองผู้อำนวยการโรงเรียน",
+						"group": "กลุ่มบริหารงานวิชาการ",
+						"photo": "",
+					},
+					{
+						"name":  "ชื่อ–นามสกุล หัวหน้ากลุ่มงาน",
+						"role":  "หัวหน้ากลุ่มบริหารงานทั่วไป",
+						"group": "กลุ่มบริหารงานทั่วไป",
+						"photo": "",
+					},
+					{
+						"name":  "ชื่อ–นามสกุล ครูผู้สอน",
+						"role":  "ครูผู้สอน",
+						"group": "กลุ่มสาระการเรียนรู้",
+						"photo": "",
+					},
+				},
+			},
+		},
+	})
+
+	return []models.Page{
+		{
+			Title:      "เกี่ยวกับโรงเรียน",
+			Slug:       "about",
+			LayoutType: "blocks",
+			LayoutData: aboutLayout,
+			Content:    fmt.Sprintf("ข้อมูลประวัติความเป็นมา วิสัยทัศน์ พันธกิจ และโครงสร้างการบริหารงานของ%s (สามารถแก้ไขได้จากระบบผู้ดูแลระบบ)", name),
+			Status:     "published",
+		},
+		{
+			Title:      "ประวัติความเป็นมาและวิสัยทัศน์",
+			Slug:       "history",
+			LayoutType: "blocks",
+			LayoutData: historyLayout,
+			Content:    fmt.Sprintf("ประวัติความเป็นมา วิสัยทัศน์ พันธกิจ และคำขวัญของ%s (สามารถแก้ไขได้จากระบบผู้ดูแลระบบ)", name),
+			Status:     "published",
+			ShowInMenu: true,
+			MenuTitle:  "ประวัติความเป็นมาและวิสัยทัศน์",
+			MenuOrder:  1,
+			MenuParent: "about",
+		},
+		{
+			Title:      "ข้อมูลพื้นฐานโรงเรียน",
+			Slug:       "basic-info",
+			LayoutType: "blocks",
+			LayoutData: basicInfoLayout,
+			Content:    fmt.Sprintf("ตราสัญลักษณ์ อักษรย่อ สีประจำโรงเรียน และข้อมูลพื้นฐานของ%s (สามารถแก้ไขได้จากระบบผู้ดูแลระบบ)", name),
+			Status:     "published",
+			ShowInMenu: true,
+			MenuTitle:  "ข้อมูลพื้นฐานโรงเรียน",
+			MenuOrder:  2,
+			MenuParent: "about",
+		},
+		{
+			Title:      "โครงสร้างการบริหารและทำเนียบบุคลากร",
+			Slug:       "personnel",
+			LayoutType: "blocks",
+			LayoutData: personnelLayout,
+			Content:    fmt.Sprintf("โครงสร้างการบริหารงาน คณะผู้บริหาร และทำเนียบบุคลากรของ%s (สามารถแก้ไขได้จากระบบผู้ดูแลระบบ)", name),
+			Status:     "published",
+			ShowInMenu: true,
+			MenuTitle:  "โครงสร้างและบุคลากร",
+			MenuOrder:  3,
+			MenuParent: "about",
+		},
+		{
+			Title:      "ระบบสารสนเทศ (E-Service)",
+			Slug:       "eservice",
+			LayoutType: "blocks",
+			LayoutData: defaultEServiceLayoutData,
+			Content:    fmt.Sprintf("ศูนย์รวมบริการอิเล็กทรอนิกส์และระบบสารสนเทศของ%s (สามารถตั้งค่ารายการลิงก์ได้จากหน้าข้อมูลโรงเรียน)", name),
+			Status:     "published",
+		},
+		{
+			Title:      "ติดต่อเรา",
+			Slug:       "contact",
+			LayoutType: "blocks",
+			LayoutData: defaultContactLayoutData,
+			Content:    fmt.Sprintf("ที่อยู่ เบอร์โทรศัพท์ อีเมล และเวลาทำการของ%s (สามารถแก้ไขได้จากหน้าตั้งค่าระบบ)", name),
+			Status:     "published",
+		},
+	}
+}
+
 // SeedSampleContentForSchool seeds generic starter posts and pages using the school's name
 // only when the corresponding tables are empty.
 func SeedSampleContentForSchool(database *gorm.DB, schoolName string) error {
@@ -250,30 +569,7 @@ func SeedSampleContentForSchool(database *gorm.DB, schoolName string) error {
 		return err
 	}
 	if pageCount == 0 {
-		initialPages := []models.Page{
-			{
-				Title:   "เกี่ยวกับโรงเรียน",
-				Slug:    "about",
-				Content: fmt.Sprintf("ข้อมูลประวัติความเป็นมา วิสัยทัศน์ พันธกิจ และโครงสร้างการบริหารงานของ%s (สามารถแก้ไขได้จากระบบผู้ดูแลระบบ)", name),
-				Status:  "published",
-			},
-			{
-				Title:      "ระบบสารสนเทศ (E-Service)",
-				Slug:       "eservice",
-				LayoutType: "blocks",
-				LayoutData: defaultEServiceLayoutData,
-				Content:    fmt.Sprintf("ศูนย์รวมบริการอิเล็กทรอนิกส์และระบบสารสนเทศของ%s (สามารถตั้งค่ารายการลิงก์ได้จากหน้าข้อมูลโรงเรียน)", name),
-				Status:     "published",
-			},
-			{
-				Title:      "ติดต่อเรา",
-				Slug:       "contact",
-				LayoutType: "blocks",
-				LayoutData: defaultContactLayoutData,
-				Content:    fmt.Sprintf("ที่อยู่ เบอร์โทรศัพท์ อีเมล และเวลาทำการของ%s (สามารถแก้ไขได้จากหน้าตั้งค่าระบบ)", name),
-				Status:     "published",
-			},
-		}
+		initialPages := buildDefaultPages(name)
 		if err := database.Create(&initialPages).Error; err != nil {
 			return err
 		}

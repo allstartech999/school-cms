@@ -145,8 +145,19 @@ func TestSetupWizardFlow_WithSampleContent(t *testing.T) {
 	var postCount, pageCount int64
 	db.DB.Model(&models.Post{}).Count(&postCount)
 	db.DB.Model(&models.Page{}).Count(&pageCount)
-	if postCount != 3 || pageCount != 3 {
-		t.Errorf("expected 3 sample posts and 3 pages, got posts=%d pages=%d", postCount, pageCount)
+	if postCount != 3 || pageCount != 6 {
+		t.Errorf("expected 3 sample posts and 6 starter pages, got posts=%d pages=%d", postCount, pageCount)
+	}
+	menu := GetNavigationMenuInternal()
+	var foundAboutChildren int
+	for _, item := range menu {
+		if item.ID == "about" {
+			foundAboutChildren = len(item.Children)
+			break
+		}
+	}
+	if foundAboutChildren != 3 {
+		t.Errorf("expected 'about' menu to include 3 seeded sub-pages (history, basic-info, personnel), got %d", foundAboutChildren)
 	}
 	settings := GetSiteSettingsInternal()
 	if settings.SchoolName != "โรงเรียนก้าวหน้าวิทยา" || settings.ThemePreset != "royal-blue" {

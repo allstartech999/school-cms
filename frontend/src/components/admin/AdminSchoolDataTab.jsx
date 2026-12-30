@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
-import { Globe, Users, BookOpen, Building2, MapPin } from 'lucide-react';
+import { Globe, Building2, MapPin } from 'lucide-react';
 import AdminEServicesManager from './AdminEServicesManager';
-import AdminPersonnelManager from './AdminPersonnelManager';
-import AdminSchoolProfileManager from './AdminSchoolProfileManager';
 import AdminSchoolMapManager from './AdminSchoolMapManager';
 
 function countJsonArray(raw) {
@@ -10,18 +8,6 @@ function countJsonArray(raw) {
   try {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.length : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function countPersonnel(raw) {
-  if (!raw || typeof raw !== 'string') return 0;
-  try {
-    const parsed = JSON.parse(raw);
-    const d = parsed?.director?.name ? 1 : 0;
-    const t = Array.isArray(parsed?.teachers) ? parsed.teachers.length : 0;
-    return d + t;
   } catch {
     return 0;
   }
@@ -38,13 +24,13 @@ export default function AdminSchoolDataTab({
   mediaList = [],
   onMediaUploaded,
   showNotification,
-  onOpenIdentitySettings,
 }) {
-  const [section, setSection] = useState(initialSection || 'eservices'); // eservices | personnel | profile | map
+  const normalizeSection = (value) => (value === 'map' ? 'map' : 'eservices');
+  const [section, setSection] = useState(() => normalizeSection(initialSection)); // eservices | map
   const [lastInitial, setLastInitial] = useState(initialSection);
   if (initialSection !== lastInitial) {
     setLastInitial(initialSection);
-    if (initialSection) setSection(initialSection);
+    if (initialSection) setSection(normalizeSection(initialSection));
   }
 
   const changeSection = (next) => {
@@ -53,7 +39,6 @@ export default function AdminSchoolDataTab({
   };
 
   const eServiceCount = countJsonArray(siteSettings?.e_services_json);
-  const personnelCount = countPersonnel(siteSettings?.personnel_json);
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -65,7 +50,7 @@ export default function AdminSchoolDataTab({
           </div>
           <div>
             <h2 className="text-sm sm:text-base font-bold text-neutral-900">
-              จัดการข้อมูลโรงเรียน (E-Service, บุคลากร และประวัติ)
+              จัดการข้อมูลโรงเรียน (E-Service และแผนที่)
             </h2>
             <p className="text-xs text-neutral-500">
               แก้ไขข้อมูลทั้งหมดของสถานศึกษาผ่านแบบฟอร์มที่เข้าใจง่าย
@@ -85,32 +70,6 @@ export default function AdminSchoolDataTab({
           >
             <Globe className="w-3.5 h-3.5" />
             <span>ระบบ E-Service ({eServiceCount})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => changeSection('personnel')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
-              section === 'personnel'
-                ? 'bg-neutral-900 text-white shadow-sm'
-                : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>โครงสร้างและบุคลากร ({personnelCount})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => changeSection('profile')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
-              section === 'profile'
-                ? 'bg-neutral-900 text-white shadow-sm'
-                : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>ประวัติ เอกลักษณ์ & โซเชียล</span>
           </button>
 
           <button
@@ -138,33 +97,6 @@ export default function AdminSchoolDataTab({
           mediaList={mediaList}
           onMediaUploaded={onMediaUploaded}
           showNotification={showNotification}
-        />
-      )}
-
-      {section === 'personnel' && (
-        <AdminPersonnelManager
-          key={`ps-${dataVersion}`}
-          siteSettings={siteSettings}
-          onSavePatch={onSavePatch}
-          saving={saving}
-          token={token}
-          mediaList={mediaList}
-          onMediaUploaded={onMediaUploaded}
-          showNotification={showNotification}
-        />
-      )}
-
-      {section === 'profile' && (
-        <AdminSchoolProfileManager
-          key={`pr-${dataVersion}`}
-          siteSettings={siteSettings}
-          onSavePatch={onSavePatch}
-          saving={saving}
-          token={token}
-          mediaList={mediaList}
-          onMediaUploaded={onMediaUploaded}
-          showNotification={showNotification}
-          onOpenIdentitySettings={onOpenIdentitySettings}
         />
       )}
 

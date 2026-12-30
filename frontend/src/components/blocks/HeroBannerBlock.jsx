@@ -78,23 +78,25 @@ export default function HeroBannerBlock({
 
   if (isFullscreen) {
     const bgSrc = imageUrl || '/images/placeholder-news.svg';
+    const hasRealBgImage = Boolean(bgSrc && bgSrc !== '/images/placeholder-news.svg');
     const sectionRadius = fullBleed ? '' : 'rounded-3xl my-6 shadow-xl';
     const paddingTop = fullBleed ? 'pt-24 sm:pt-28 pb-14 sm:pb-20' : 'py-16 sm:py-24';
 
     return (
       <section className={`relative overflow-hidden bg-emerald-950 text-white ${sectionRadius}`}>
-        <img
-          src={bgSrc}
-          alt={effectiveHeading || 'แบนเนอร์หน้าแรก'}
-          className="absolute inset-0 w-full h-full object-cover"
-          onError={(e) => {
-            e.target.onerror = null;
-            e.target.src = '/images/placeholder-news.svg';
-          }}
-        />
+        {hasRealBgImage && (
+          <img
+            src={bgSrc}
+            alt={effectiveHeading || 'แบนเนอร์หน้าแรก'}
+            className="absolute inset-0 w-full h-full object-cover"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+          />
+        )}
         <div
           className="absolute inset-0 bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-950 pointer-events-none"
-          style={{ opacity: clampedOpacity / 100 }}
+          style={{ opacity: hasRealBgImage ? clampedOpacity / 100 : 1 }}
         />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.12),transparent_55%)] pointer-events-none" />
 

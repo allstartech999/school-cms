@@ -184,6 +184,18 @@ func TestApplyHomepageConfigDefaults(t *testing.T) {
 }
 
 func TestDefaultHomepageConfigUsesBlocks(t *testing.T) {
+	expectedTypes := []string{
+		"contact_info_bar",
+		"announcement_ticker",
+		"hero_banner",
+		"quick_links_grid",
+		"e_services_grid",
+		"news_feed",
+		"pride_showcase",
+		"director_message",
+		"school_map",
+	}
+
 	var defCfg models.HomepageConfig
 	if err := json.Unmarshal([]byte(DefaultHomepageConfig), &defCfg); err != nil {
 		t.Fatalf("Failed to unmarshal DefaultHomepageConfig: %v", err)
@@ -192,13 +204,26 @@ func TestDefaultHomepageConfigUsesBlocks(t *testing.T) {
 	if defCfg.LayoutMode != "blocks" {
 		t.Errorf("Expected DefaultHomepageConfig LayoutMode='blocks', got '%s'", defCfg.LayoutMode)
 	}
-	var blocks []map[string]any
-	if err := json.Unmarshal([]byte(defCfg.CustomBlocks), &blocks); err != nil {
-		t.Fatalf("Expected DefaultHomepageConfig CustomBlocks to be valid JSON array: %v", err)
+
+	checkBlockOrder := func(label, rawJSON string) {
+		t.Helper()
+		var blocks []map[string]any
+		if err := json.Unmarshal([]byte(rawJSON), &blocks); err != nil {
+			t.Fatalf("%s: expected valid JSON array: %v", label, err)
+		}
+		if len(blocks) != len(expectedTypes) {
+			t.Fatalf("%s: expected %d starter blocks, got %d", label, len(expectedTypes), len(blocks))
+		}
+		for i, want := range expectedTypes {
+			got, _ := blocks[i]["type"].(string)
+			if got != want {
+				t.Errorf("%s: block[%d] expected type %q, got %q", label, i, want, got)
+			}
+		}
 	}
-	if len(blocks) == 0 {
-		t.Errorf("Expected DefaultHomepageConfig CustomBlocks to contain starter blocks")
-	}
+
+	checkBlockOrder("DefaultHomepageConfig", defCfg.CustomBlocks)
+	checkBlockOrder("defaultHomepageCustomBlocks", defaultHomepageCustomBlocks("โรงเรียนทดสอบ", "ยินดีต้อนรับ", "วิสัยทัศน์", ""))
 }
 
 func TestBuildDefaultNavigationMenuOmitsMissingAboutPages(t *testing.T) {

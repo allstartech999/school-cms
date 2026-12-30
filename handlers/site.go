@@ -38,7 +38,7 @@ const (
   "intro_animation": "none",
   "intro_once_per_session": true,
   "layout_mode": "blocks",
-  "custom_blocks": "[{\"type\":\"announcement_ticker\",\"props\":{\"badge\":\"ประกาศด่วน\",\"text\":\"\",\"linkText\":\"ดูประกาศทั้งหมด\",\"linkUrl\":\"/news\",\"tone\":\"emerald\"}},{\"type\":\"hero_banner\",\"props\":{\"variant\":\"fullscreen\",\"badge\":\"ยินดีต้อนรับสู่เว็บไซต์สถานศึกษา\",\"heading\":\"\",\"subheading\":\"\",\"ctaText\":\"ระบบบริการออนไลน์ (E-Service)\",\"ctaUrl\":\"/eservice\",\"secondaryCtaText\":\"ข่าวสารและกิจกรรม\",\"secondaryCtaUrl\":\"/news\",\"imageUrl\":\"/images/placeholder-news.svg\",\"overlayOpacity\":70}},{\"type\":\"quick_links_grid\",\"props\":{\"title\":\"\",\"subtitle\":\"\",\"columns\":4,\"items\":[{\"icon\":\"Sparkles\",\"color\":\"emerald\",\"title\":\"ข่าวสารและกิจกรรม\",\"description\":\"ติดตามข่าวประชาสัมพันธ์ล่าสุด\",\"url\":\"/news\"},{\"icon\":\"FileText\",\"color\":\"blue\",\"title\":\"เอกสารและประกาศ\",\"description\":\"คำสั่งและระเบียบการสำคัญ\",\"url\":\"/news\"},{\"icon\":\"Globe\",\"color\":\"amber\",\"title\":\"E-Service\",\"description\":\"ระบบบริการออนไลน์โรงเรียน\",\"url\":\"/eservice\"},{\"icon\":\"Phone\",\"color\":\"rose\",\"title\":\"ติดต่อเรา\",\"description\":\"ที่อยู่ เบอร์โทร และแผนที่\",\"url\":\"/contact\"}]}},{\"type\":\"news_feed\",\"props\":{\"title\":\"ข่าวสารและกิจกรรมล่าสุด\",\"subtitle\":\"ติดตามความเคลื่อนไหวและกิจกรรมของสถานศึกษา\",\"category\":\"\",\"limit\":6,\"layout\":\"grid\",\"viewAllText\":\"ดูข่าวทั้งหมด\",\"viewAllUrl\":\"/news\"}},{\"type\":\"e_services_grid\",\"props\":{\"badge\":\"ระบบสารสนเทศออนไลน์\",\"title\":\"บริการ E-Service\",\"subtitle\":\"ศูนย์รวมระบบสารสนเทศและบริการออนไลน์สำหรับนักเรียน ครู และผู้ปกครอง\",\"columns\":3,\"showFilter\":false,\"showSearch\":false,\"showImages\":false}},{\"type\":\"director_message\",\"props\":{\"badge\":\"สารจากผู้บริหาร\",\"quote\":\"\",\"name\":\"\",\"role\":\"\",\"photo\":\"\",\"ctaText\":\"ทำเนียบบุคลากร\",\"ctaUrl\":\"/pages/personnel\",\"syncFromSettings\":true}}]"
+  "custom_blocks": "[{\"type\":\"contact_info_bar\",\"props\":{\"phone\":\"\",\"email\":\"\",\"officeHours\":\"\",\"showPhone\":true,\"showEmail\":true,\"showOfficeHours\":true,\"tone\":\"emerald\",\"syncFromSettings\":true}},{\"type\":\"announcement_ticker\",\"props\":{\"badge\":\"ประกาศด่วน\",\"text\":\"\",\"linkText\":\"ดูประกาศทั้งหมด\",\"linkUrl\":\"/news\",\"tone\":\"emerald\"}},{\"type\":\"hero_banner\",\"props\":{\"variant\":\"fullscreen\",\"badge\":\"ยินดีต้อนรับสู่เว็บไซต์สถานศึกษา\",\"heading\":\"\",\"subheading\":\"\",\"ctaText\":\"ระบบบริการออนไลน์ (E-Service)\",\"ctaUrl\":\"/eservice\",\"secondaryCtaText\":\"ข่าวสารและกิจกรรม\",\"secondaryCtaUrl\":\"/news\",\"imageUrl\":\"/images/placeholder-news.svg\",\"overlayOpacity\":70}},{\"type\":\"quick_links_grid\",\"props\":{\"title\":\"\",\"subtitle\":\"\",\"columns\":4,\"items\":[{\"icon\":\"Sparkles\",\"color\":\"emerald\",\"title\":\"ข่าวสารและกิจกรรม\",\"description\":\"ติดตามข่าวประชาสัมพันธ์ล่าสุด\",\"url\":\"/news\"},{\"icon\":\"FileText\",\"color\":\"blue\",\"title\":\"เอกสารและประกาศ\",\"description\":\"คำสั่งและระเบียบการสำคัญ\",\"url\":\"/news\"},{\"icon\":\"Globe\",\"color\":\"amber\",\"title\":\"E-Service\",\"description\":\"ระบบบริการออนไลน์โรงเรียน\",\"url\":\"/eservice\"},{\"icon\":\"Phone\",\"color\":\"rose\",\"title\":\"ติดต่อเรา\",\"description\":\"ที่อยู่ เบอร์โทร และแผนที่\",\"url\":\"/contact\"}]}},{\"type\":\"e_services_grid\",\"props\":{\"badge\":\"ระบบสารสนเทศออนไลน์\",\"title\":\"บริการ E-Service\",\"subtitle\":\"ศูนย์รวมระบบสารสนเทศและบริการออนไลน์สำหรับนักเรียน ครู และผู้ปกครอง\",\"columns\":3,\"showFilter\":false,\"showSearch\":false,\"showImages\":false}},{\"type\":\"news_feed\",\"props\":{\"title\":\"ข่าวสารและกิจกรรมล่าสุด\",\"subtitle\":\"ติดตามความเคลื่อนไหวและกิจกรรมของสถานศึกษา\",\"category\":\"\",\"limit\":6,\"layout\":\"grid\",\"viewAllText\":\"ดูข่าวทั้งหมด\",\"viewAllUrl\":\"/news\"}},{\"type\":\"pride_showcase\",\"props\":{\"badge\":\"Pride & Awards\",\"title\":\"ผลงานและความภาคภูมิใจ\",\"category\":\"\",\"limit\":4,\"viewAllText\":\"ทั้งหมด\",\"viewAllUrl\":\"/news\"}},{\"type\":\"director_message\",\"props\":{\"badge\":\"สารจากผู้บริหาร\",\"quote\":\"\",\"name\":\"\",\"role\":\"\",\"photo\":\"\",\"ctaText\":\"ทำเนียบบุคลากร\",\"ctaUrl\":\"/pages/personnel\",\"syncFromSettings\":true}},{\"type\":\"school_map\",\"props\":{}}]"
 }`
 )
 
@@ -47,6 +47,19 @@ func defaultHomepageCustomBlocks(schoolName, badge, subheading, imageURL string)
 		imageURL = "/images/placeholder-news.svg"
 	}
 	blocks := []map[string]any{
+		{
+			"type": "contact_info_bar",
+			"props": map[string]any{
+				"phone":            "",
+				"email":            "",
+				"officeHours":      "",
+				"showPhone":        true,
+				"showEmail":        true,
+				"showOfficeHours":  true,
+				"tone":             "emerald",
+				"syncFromSettings": true,
+			},
+		},
 		{
 			"type": "announcement_ticker",
 			"props": map[string]any{
@@ -87,6 +100,18 @@ func defaultHomepageCustomBlocks(schoolName, badge, subheading, imageURL string)
 			},
 		},
 		{
+			"type": "e_services_grid",
+			"props": map[string]any{
+				"badge":      "ระบบสารสนเทศออนไลน์",
+				"title":      "บริการ E-Service",
+				"subtitle":   "ศูนย์รวมระบบสารสนเทศและบริการออนไลน์สำหรับนักเรียน ครู และผู้ปกครอง",
+				"columns":    3,
+				"showFilter": false,
+				"showSearch": false,
+				"showImages": false,
+			},
+		},
+		{
 			"type": "news_feed",
 			"props": map[string]any{
 				"title":       "ข่าวสารและกิจกรรมล่าสุด",
@@ -99,15 +124,14 @@ func defaultHomepageCustomBlocks(schoolName, badge, subheading, imageURL string)
 			},
 		},
 		{
-			"type": "e_services_grid",
+			"type": "pride_showcase",
 			"props": map[string]any{
-				"badge":      "ระบบสารสนเทศออนไลน์",
-				"title":      "บริการ E-Service",
-				"subtitle":   "ศูนย์รวมระบบสารสนเทศและบริการออนไลน์สำหรับนักเรียน ครู และผู้ปกครอง",
-				"columns":    3,
-				"showFilter": false,
-				"showSearch": false,
-				"showImages": false,
+				"badge":       "Pride & Awards",
+				"title":       "ผลงานและความภาคภูมิใจ",
+				"category":    "",
+				"limit":       4,
+				"viewAllText": "ทั้งหมด",
+				"viewAllUrl":  "/news",
 			},
 		},
 		{
@@ -122,6 +146,10 @@ func defaultHomepageCustomBlocks(schoolName, badge, subheading, imageURL string)
 				"ctaUrl":           "/pages/personnel",
 				"syncFromSettings": true,
 			},
+		},
+		{
+			"type":  "school_map",
+			"props": map[string]any{},
 		},
 	}
 	b, err := json.Marshal(blocks)

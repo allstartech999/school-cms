@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Calendar, Eye, ArrowRight, Newspaper, Loader2 } from 'lucide-react';
 import { fetchPosts } from '../../api';
 import InlineText from '../admin/inline/InlineText';
+import OptimizedImage from '../OptimizedImage';
 
 export default function NewsFeedBlock({
   title = 'ข่าวสารและประชาสัมพันธ์ล่าสุด',
@@ -205,21 +206,15 @@ export default function NewsFeedBlock({
               className="group text-left bg-white rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-lg hover:-translate-y-0.5 transition duration-300 overflow-hidden flex flex-col cursor-pointer"
             >
               <div className="aspect-16/10 bg-slate-100 overflow-hidden relative">
-                {post.image_url ? (
-                  <img
-                    src={post.image_url}
-                    alt={post.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                    onError={(e) => {
-                      e.target.onerror = null;
-                      e.target.src = '/images/placeholder-news.svg';
-                    }}
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-300">
-                    <Newspaper className="w-10 h-10" />
-                  </div>
-                )}
+                <OptimizedImage
+                  src={post.image_url || '/images/placeholder-news.svg'}
+                  alt={post.title}
+                  width={600}
+                  quality={75}
+                  responsive={true}
+                  fallbackSrc="/images/placeholder-news.svg"
+                  className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                />
                 {post.category && (
                   <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 text-emerald-800 text-[11px] font-bold shadow-xs">
                     {post.category}
